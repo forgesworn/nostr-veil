@@ -3,9 +3,9 @@ import { lsagSign } from '@forgesworn/ring-sig'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { canonicalMessageV2, createTrustCircle, electionIdV2 } from '../../src/proof/circle.js'
-import { contributeAssertion, contributeAssertionAsync } from '../../src/proof/contribute.js'
+import { contributeAssertion, contributeAssertionAsync, contributeIdentifierAssertion } from '../../src/proof/contribute.js'
 import type { LsagSigner } from '../../src/proof/contribute.js'
-import { aggregateContributions } from '../../src/proof/aggregate.js'
+import { aggregateContributions, aggregateIdentifierContributions } from '../../src/proof/aggregate.js'
 import { verifyFederation } from '../../src/proof/federate.js'
 import { verifyProof } from '../../src/proof/verify.js'
 import type { Contribution, TrustCircle } from '../../src/proof/types.js'
@@ -41,10 +41,16 @@ function signedDirectly(ring: TrustCircle, subject: string, signers: number[]): 
   })
 }
 
+/** A kind 30385 proof about `identifier`, signed by the members named, through the builders */
+function identifierProof(ring: TrustCircle, identifier: string, signers: number[]) {
+  const contributions = signers.map(member =>
+    contributeIdentifierAssertion(ring, identifier, 'isbn', { rank: 80 + member }, keys[member], ring.members.indexOf(members[member]), { proofVersion: 'v2' }))
+  return aggregateIdentifierContributions(ring, identifier, 'isbn', contributions, { proofVersion: 'v2' })
+}
+
 describe('a proof about a member of its ring', () => {
-  it.each(spellings)('finds the subject in the ring when it is written in %s', (_name, spell) => {
-    const subject = spell(members[0])
-    const event = aggregateContributions(circle, subject, signedDirectly(circle, subject, [0, 1, 2]), { proofVersion: 'v2' })
+  it('finds a member subject in the ring', () => {
+    const event = aggregateContributions(circle, members[0], signedDirectly(circle, members[0], [0, 1, 2]), { proofVersion: 'v2' })
     const proof = verifyProof(event)
 
     expect(proof.valid).toBe(true)
@@ -54,26 +60,48 @@ describe('a proof about a member of its ring', () => {
     expect(verifyProof(event, { rejectSubjectInRing: true }).errors).toContain('Subject is a veil-ring member')
   })
 
+  // A kind 30382 subject is a pubkey in 64 lowercase hex, so a member's key
+  // written another way is turned away before the ring is read
+  it.each(spellings.slice(1))('turns away a kind 30382 proof whose member subject is written in %s', (_name, spell) => {
+    // The builders refuse such a subject, so it is put in place of the key after building
+    const event = aggregateContributions(circle, members[0], signedDirectly(circle, members[0], [0, 1, 2]), { proofVersion: 'v2' })
+    const subject = spell(members[0])
+    const proof = verifyProof({ ...event, tags: event.tags.map(tag => (tag[0] === 'd' || tag[0] === 'p' ? [tag[0], subject] : tag)) })
+
+    expect(proof.valid).toBe(false)
+    expect(proof.errors).toEqual(['Kind 30382 d tag must be a 64-character lowercase hex pubkey'])
+  })
+
+  // A kind 30385 subject is free text, so a member's key can stand there in
+  // any case, and is still found in the ring
+  it.each(spellings)('finds a member key written in %s as a kind 30385 subject', (_name, spell) => {
+    const proof = verifyProof(identifierProof(circle, spell(members[0]), [1, 2]))
+
+    expect(proof.valid).toBe(true)
+    expect(proof.subjectInRing).toBe(true)
+    expect(proof.distinctSigners).toBe(2)
+    expect(proof.independentSigners).toBe(1)
+  })
+
   it.each(spellings)('finds it in a federation when it is written in %s', (_name, spell) => {
     const scoped = createTrustCircle(members, { scope: 'subject-in-ring.example' })
-    const subject = spell(members[0])
-    const event = aggregateContributions(scoped, subject, signedDirectly(scoped, subject, [0, 1, 2]), { proofVersion: 'v2' })
-    const federation = verifyFederation([event])
+    const federation = verifyFederation([identifierProof(scoped, spell(members[0]), [1, 2])])
 
     expect(federation.valid).toBe(true)
     expect(federation.subjectInRing).toBe(true)
-    expect(federation.independentSigners).toBe(2)
+    expect(federation.independentSigners).toBe(1)
   })
 
   // A member key is 64 characters, so only a subject that long is lower-cased
   it('never lower-cases a subject that cannot be a member key', () => {
-    const subject = members[0]
-    const event = aggregateContributions(circle, subject, signedDirectly(circle, subject, [0, 1, 2]), { proofVersion: 'v2' })
-    const long = { ...event, tags: event.tags.map(tag => (tag[0] === 'd' ? ['d', 'İ'.repeat(70)] : tag)) }
+    // Built before toLowerCase is watched: the builders lower-case on their own
+    const proof = identifierProof(circle, 'isbn:9780141036144', [1, 2])
+    const long = { ...proof, tags: proof.tags.map(tag => (tag[0] === 'd' ? ['d', 'İ'.repeat(70)] : tag)) }
     const lowerCase = String.prototype.toLowerCase
     const lowered: number[] = []
     String.prototype.toLowerCase = function (this: string) { lowered.push(this.length); return lowerCase.call(this) }
     try {
+      verifyProof(proof, { limits: { maxSubjectLength: Number.POSITIVE_INFINITY } })
       verifyProof(long, { limits: { maxSubjectLength: Number.POSITIVE_INFINITY } })
     } finally {
       String.prototype.toLowerCase = lowerCase
@@ -84,11 +112,13 @@ describe('a proof about a member of its ring', () => {
 
   it('does not find a subject that is no member, in any case', () => {
     const outsider = bytesToHex(schnorr.getPublicKey(hexToBytes('44'.repeat(32))))
+    const proof = verifyProof(aggregateContributions(circle, outsider, signedDirectly(circle, outsider, [0, 1, 2]), { proofVersion: 'v2' }))
+    expect(proof.subjectInRing).toBe(false)
+    expect(proof.independentSigners).toBe(3)
     for (const [, spell] of spellings) {
-      const subject = spell(outsider)
-      const proof = verifyProof(aggregateContributions(circle, subject, signedDirectly(circle, subject, [0, 1, 2]), { proofVersion: 'v2' }))
-      expect(proof.subjectInRing).toBe(false)
-      expect(proof.independentSigners).toBe(3)
+      const identifier = verifyProof(identifierProof(circle, spell(outsider), [1, 2]))
+      expect(identifier.subjectInRing).toBe(false)
+      expect(identifier.independentSigners).toBe(2)
     }
   })
 })

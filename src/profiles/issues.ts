@@ -516,6 +516,7 @@ const IN_MANIFEST = String.raw`(?:manifest\[\d+\]: )?`
 const FAMILY_MESSAGES: ReadonlyArray<[RegExp, VerificationIssueCode]> = [
   [/^event\[\d+\] assertion has expired \(NIP-40 expiration \d+\)$/u, 'assertion.expired'],
   [/^event\[\d+\] missing veil-ring tag$/u, 'proof.invalid'],
+  [/^Kind 30382 d tag must be a 64-character lowercase hex pubkey$/u, 'proof.invalid'],
   [/^event\[\d+\] (?:missing|duplicate) [depak] tag$/u, 'nip85.syntax_invalid'],
   [new RegExp(`^${IN_MANIFEST}manifest issuedAt is in the future$`, 'u'), 'circle.manifest_issued_at_future'],
   [new RegExp(`^${IN_MANIFEST}(?:manifest version must be 1|manifest (?:name|purpose) must be non-empty|manifest status must be active, revoked, or superseded|(?:issuedAt|expiresAt) must be a non-negative Unix timestamp|expiresAt must be greater than issuedAt)$`, 'u'), 'circle.manifest_invalid'],

@@ -122,6 +122,12 @@ function signingInputs(
 
   const proofVersion = options?.proofVersion ?? 'v1'
   const context = proofVersion === 'v2' ? v2Context(subject, options) : undefined
+  // A v2 signature is bound to its kind, and on kind 30382 the subject is a
+  // pubkey, which verifyProof requires as 64 lowercase hex. A v1 signature is
+  // not bound to a kind, so the aggregator checks it instead.
+  if (context?.kind === NIP85_KINDS.USER && !(typeof subject === 'string' && HEX64_RE.test(subject))) {
+    throw new ValidationError('subject must be a 64-character lowercase hex string')
+  }
   const message = context === undefined
     ? canonicalMessage(circle.circleId, subject, signed)
     : canonicalMessageV2(circle.circleId, subject, signed, context)
