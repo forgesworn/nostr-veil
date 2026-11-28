@@ -552,8 +552,12 @@ export async function fetchOsvVulnerabilityReport(
   })
   if (!response.ok) throw new Error(`OSV returned HTTP ${response.status}`)
 
+  // OSV answers {} for a clean package and { vulns: [...] } otherwise. A body
+  // that is neither is not an answer, so it is not read as a clean one
   const body = record(await response.json())
-  const vulnerabilities = Array.isArray(body?.vulns) ? body.vulns : []
+  if (body === undefined) throw new Error('OSV returned a body that is not a JSON object')
+  if (body.vulns !== undefined && !Array.isArray(body.vulns)) throw new Error('OSV returned vulns that are not a list')
+  const vulnerabilities: unknown[] = Array.isArray(body.vulns) ? body.vulns : []
   const high = vulnerabilities.filter(item => osvVulnerabilitySeverity(item) === 'high').length
   const critical = vulnerabilities.filter(item => osvVulnerabilitySeverity(item) === 'critical').length
   return {
@@ -606,6 +610,9 @@ async function fetchPackageArtefactDigest(
 export async function collectPackageReleaseCompanionEvidence(
   options: CollectPackageReleaseCompanionEvidenceOptions,
 ): Promise<CompanionEvidence[]> {
+  const givenSbom = given(options.sbom)
+  const givenReport = given(options.vulnerabilityReport)
+  const givenDigest = given(options.artefactDigest)
   const at = checkedAt(options.checkedAt)
   let subject: NpmSubjectParts
   try {
@@ -628,18 +635,27 @@ export async function collectPackageReleaseCompanionEvidence(
   }
 
   if (options.verifyProvenance !== undefined) {
-    const provenance = await options.verifyProvenance(packageVersion, {
-      packageVersion,
-      subject: options.subject,
-    })
+    // The caller's check can throw or reject, as a real one does on a failed
+    // attestation: either fails the provenance evidence, and only that
+    let provenance: NpmPackageVersionEvidence['provenance']
+    try {
+      provenance = await options.verifyProvenance(packageVersion, {
+        packageVersion,
+        subject: options.subject,
+      })
+    } catch {
+      provenance = undefined
+    }
     packageVersion = {
       ...packageVersion,
       provenance,
     }
   }
 
-  let sbom = options.sbom
-  if (sbom === undefined && options.sbomUrl !== undefined) {
+  let sbom = options.sbom === undefined ? undefined : (await givenSbom).value
+  // Each fallback is for an observation not given. One given that rejects or
+  // comes to nothing fails the evidence it was for, and is never fetched over
+  if (options.sbom === undefined && options.sbomUrl !== undefined) {
     try {
       sbom = await fetchJsonSbomEvidence(options.sbomUrl, {
         fetch,
@@ -649,8 +665,8 @@ export async function collectPackageReleaseCompanionEvidence(
     }
   }
 
-  let vulnerabilityReport = options.vulnerabilityReport
-  if (vulnerabilityReport === undefined && options.osv !== undefined && options.osv !== false) {
+  let vulnerabilityReport = options.vulnerabilityReport === undefined ? undefined : (await givenReport).value
+  if (options.vulnerabilityReport === undefined && options.osv !== undefined && options.osv !== false) {
     try {
       vulnerabilityReport = await fetchOsvVulnerabilityReport(options.subject, {
         ...(typeof options.osv === 'object' ? options.osv : {}),
@@ -661,8 +677,8 @@ export async function collectPackageReleaseCompanionEvidence(
     }
   }
 
-  let artefactDigest = options.artefactDigest
-  if (artefactDigest === undefined && options.fetchArtefactDigest === true && subject.digest !== undefined) {
+  let artefactDigest = options.artefactDigest === undefined ? undefined : (await givenDigest).value
+  if (options.artefactDigest === undefined && options.fetchArtefactDigest === true && subject.digest !== undefined) {
     try {
       artefactDigest = await fetchPackageArtefactDigest(packageVersion.dist?.tarball, subject.digest.algorithm, fetch)
     } catch {
@@ -678,6 +694,49 @@ export async function collectPackageReleaseCompanionEvidence(
     subject: options.subject,
     vulnerabilityReport,
   })
+}
+
+/**
+ * Whether a check of fetched observations passes. They come from a registry,
+ * a web server or a relay, so one that is malformed fails the check that
+ * reads it, and that check only, rather than throw.
+ */
+function passes(check: () => boolean): boolean {
+  try {
+    return check() === true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * An observation a caller gave a collector, as given. A real promise, which a
+ * caller can pass by leaving out an await, is awaited as before, from any
+ * realm and as a subclass too, and one that rejects reads as no observation.
+ * It is read through the built-in then, which throws at once for anything
+ * that is not a real promise and never calls a then method of the value's
+ * own. Anything else is used as it is. The value comes back in a box, as a
+ * promise that resolved to it directly would read its then method. Called
+ * before a collector can return early, so a promise that rejects is always
+ * handled.
+ */
+function given<T>(value: T): Promise<{ value: T | undefined }> {
+  return new Promise((resolve) => {
+    try {
+      Promise.prototype.then.call(
+        value,
+        (settled: unknown) => resolve({ value: settled as T }),
+        () => resolve({ value: undefined }),
+      )
+    } catch {
+      resolve({ value })
+    }
+  })
+}
+
+/** A count of findings that is absent or zero; anything else is not none */
+function noneFound(count: unknown): boolean {
+  return count === undefined || count === 0
 }
 
 function provenanceVerified(value: NpmPackageVersionEvidence['provenance']): boolean {
@@ -732,9 +791,12 @@ function vulnerabilityReportMatches(subject: NpmSubjectParts, report: Vulnerabil
   if (report.subject !== subject.packageSubject && report.subject !== digestSubject) {
     return false
   }
-  if (report.ok === false) return false
-  if ((report.critical ?? 0) > 0 || (report.high ?? 0) > 0) return false
-  if ((report.vulnerabilities?.length ?? 0) > 0) return false
+  // A report is clean only as written: no ok that is not true, no count but
+  // zero, and no findings listed. Anything malformed is not a clean report.
+  if (report.ok !== undefined && report.ok !== true) return false
+  if (!noneFound(report.critical) || !noneFound(report.high)) return false
+  if (report.vulnerabilities !== undefined
+    && !(Array.isArray(report.vulnerabilities) && report.vulnerabilities.length === 0)) return false
   return true
 }
 
@@ -761,14 +823,14 @@ export function resolvePackageReleaseCompanionEvidence(
     return PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS.map(id => evidence(id, 'fail', options.subject, at, summary))
   }
 
-  const versionMatches = packageVersionMatches(subject, options.packageVersion)
-  const digestMatches = packageDigestMatches(subject, options.artefactDigest)
+  const versionMatches = passes(() => packageVersionMatches(subject, options.packageVersion))
+  const digestMatches = passes(() => packageDigestMatches(subject, options.artefactDigest))
   const provenancePasses = versionMatches
     && digestMatches
-    && provenanceVerified(options.packageVersion.provenance)
-    && (options.packageVersion.dist?.integrity !== undefined || options.packageVersion.dist?.shasum !== undefined)
-  const sbomPasses = versionMatches && sbomMatches(subject, options.sbom)
-  const vulnerabilityPasses = versionMatches && vulnerabilityReportMatches(subject, options.vulnerabilityReport)
+    && passes(() => provenanceVerified(options.packageVersion.provenance)
+      && (options.packageVersion.dist?.integrity !== undefined || options.packageVersion.dist?.shasum !== undefined))
+  const sbomPasses = versionMatches && passes(() => sbomMatches(subject, options.sbom))
+  const vulnerabilityPasses = versionMatches && passes(() => vulnerabilityReportMatches(subject, options.vulnerabilityReport))
 
   return [
     evidence(
@@ -870,8 +932,10 @@ export async function probeHttpsService(
   }
 }
 
-function hostnameFromUrl(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined
+function hostnameFromUrl(value: unknown): string | undefined {
+  // The URL parser reads anything as a string first, so a list of one URL
+  // would read as that URL
+  if (typeof value !== 'string') return undefined
   try {
     return new URL(value).hostname.toLowerCase().replace(/\.$/, '')
   } catch {
@@ -893,6 +957,9 @@ export function nip05DomainCompanionEvidenceRequirements(
 export async function collectNip05DomainCompanionEvidence(
   options: CollectNip05DomainCompanionEvidenceOptions,
 ): Promise<CompanionEvidence[]> {
+  const givenDocumentPromise = given(options.nip05Document)
+  const givenProbePromise = given(options.httpsProbe)
+  const givenDnsPromise = given(options.dnsOwnerCheck)
   const at = checkedAt(options.checkedAt)
   let subject: Nip05SubjectParts
   try {
@@ -902,33 +969,37 @@ export async function collectNip05DomainCompanionEvidence(
     return failedEvidence(NIP05_DOMAIN_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
   }
 
+  // Only what is not given is fetched, and what is given is read by given()
   const documentPromise = options.nip05Document !== undefined || subject.name === undefined
-    ? Promise.resolve(options.nip05Document)
+    ? Promise.resolve(undefined)
     : fetchNip05DocumentEvidence(options.subject, { fetch: options.fetch }).catch(() => undefined)
   const probePromise = options.httpsProbe !== undefined
-    ? Promise.resolve(options.httpsProbe)
+    ? Promise.resolve(undefined)
     : probeHttpsService(options.subject, { fetch: options.fetch })
-  const dnsPromise = options.dnsOwnerCheck !== undefined
-    ? Promise.resolve(options.dnsOwnerCheck)
-    : options.checkDnsOwner === undefined
-      ? Promise.resolve(undefined)
-      : Promise.resolve(options.checkDnsOwner(subject.domain)).then(result => {
-          if (typeof result === 'boolean') return { domain: subject.domain, matched: result }
-          return result
-        }).catch(() => undefined)
+  const dnsPromise = options.dnsOwnerCheck !== undefined || options.checkDnsOwner === undefined
+    ? Promise.resolve(undefined)
+    // Called on the options it came with, and inside the promise, so a check
+    // that throws at once is caught too
+    : new Promise<unknown>(resolve => resolve(options.checkDnsOwner!(subject.domain))).then(result => {
+        if (typeof result === 'boolean') return { domain: subject.domain, matched: result }
+        return result as DnsOwnerCheckEvidence | undefined
+      }).catch(() => undefined)
 
-  const [nip05Document, httpsProbe, dnsOwnerCheck] = await Promise.all([
+  const [fetchedDocument, probedHttps, checkedDns, givenDocument, givenProbe, givenDns] = await Promise.all([
     documentPromise,
     probePromise,
     dnsPromise,
+    givenDocumentPromise,
+    givenProbePromise,
+    givenDnsPromise,
   ])
 
   return resolveNip05DomainCompanionEvidence({
     checkedAt: at,
-    dnsOwnerCheck,
+    dnsOwnerCheck: options.dnsOwnerCheck !== undefined ? givenDns.value : checkedDns,
     expectedPubkey: options.expectedPubkey,
-    httpsProbe,
-    nip05Document,
+    httpsProbe: options.httpsProbe !== undefined ? givenProbe.value : probedHttps,
+    nip05Document: options.nip05Document !== undefined ? givenDocument.value : fetchedDocument,
     subject: options.subject,
   })
 }
@@ -945,16 +1016,21 @@ export function resolveNip05DomainCompanionEvidence(
     return NIP05_DOMAIN_COMPANION_EVIDENCE_IDS.map(id => evidence(id, 'fail', options.subject, at, summary))
   }
 
-  const resolvedPubkey = subject.name === undefined ? undefined : options.nip05Document?.names[subject.name]
-  const nip05Passes = subject.name !== undefined
-    && resolvedPubkey !== undefined
-    && HEX64_RE.test(resolvedPubkey)
-    && (options.expectedPubkey === undefined || options.expectedPubkey === resolvedPubkey)
-  const probeHost = hostnameFromUrl(options.httpsProbe?.url)
-  const probeUrlProvided = options.httpsProbe?.url !== undefined
-  const httpsPasses = options.httpsProbe?.ok === true
-    && (options.httpsProbe.status === undefined || (options.httpsProbe.status >= 200 && options.httpsProbe.status < 400))
-    && (!probeUrlProvided || probeHost === subject.domain)
+  const nip05Passes = passes(() => {
+    if (subject.name === undefined) return false
+    const resolvedPubkey: unknown = options.nip05Document?.names[subject.name]
+    return typeof resolvedPubkey === 'string'
+      && HEX64_RE.test(resolvedPubkey)
+      && (options.expectedPubkey === undefined || options.expectedPubkey === resolvedPubkey)
+  })
+  const httpsPasses = passes(() => {
+    const probe = options.httpsProbe
+    const status: unknown = probe?.status
+    const url: unknown = probe?.url
+    return probe?.ok === true
+      && (status === undefined || (typeof status === 'number' && status >= 200 && status < 400))
+      && (url === undefined || hostnameFromUrl(url) === subject.domain)
+  })
   let dnsDomain: string | undefined
   try {
     dnsDomain = options.dnsOwnerCheck === undefined
@@ -963,7 +1039,7 @@ export function resolveNip05DomainCompanionEvidence(
   } catch {
     dnsDomain = undefined
   }
-  const dnsPasses = options.dnsOwnerCheck?.matched === true && dnsDomain === subject.domain
+  const dnsPasses = passes(() => options.dnsOwnerCheck?.matched === true && dnsDomain === subject.domain)
 
   return [
     evidence(
@@ -1189,6 +1265,10 @@ export async function probeCorrectionChannel(
 export async function collectListLabelerCompanionEvidence(
   options: CollectListLabelerCompanionEvidenceOptions,
 ): Promise<CompanionEvidence[]> {
+  const givenListEventPromise = given(options.listEvent)
+  const givenCorrectionPromise = typeof options.correctionChannel === 'string'
+    ? Promise.resolve({ value: undefined })
+    : given(options.correctionChannel)
   const at = checkedAt(options.checkedAt)
   try {
     parseAddressSubject(options.subject)
@@ -1197,8 +1277,9 @@ export async function collectListLabelerCompanionEvidence(
     return failedEvidence(LIST_LABELER_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
   }
 
+  // Only what is not given is fetched, and what is given is read by given()
   const listEventPromise = options.listEvent !== undefined || options.relayUrl === undefined
-    ? Promise.resolve(options.listEvent)
+    ? Promise.resolve(undefined)
     : fetchAddressableEventFromRelay({
         WebSocket: options.WebSocket,
         relayUrl: options.relayUrl,
@@ -1208,14 +1289,19 @@ export async function collectListLabelerCompanionEvidence(
 
   const correctionPromise = typeof options.correctionChannel === 'string'
     ? probeCorrectionChannel(options.correctionChannel, { fetch: options.fetch })
-    : Promise.resolve(options.correctionChannel)
+    : Promise.resolve(undefined)
 
-  const [listEvent, correctionChannel] = await Promise.all([listEventPromise, correctionPromise])
+  const [fetchedListEvent, probedCorrection, givenListEvent, givenCorrection] = await Promise.all([
+    listEventPromise,
+    correctionPromise,
+    givenListEventPromise,
+    givenCorrectionPromise,
+  ])
 
   return resolveListLabelerCompanionEvidence({
     checkedAt: at,
-    correctionChannel,
-    listEvent,
+    correctionChannel: typeof options.correctionChannel === 'string' ? probedCorrection : givenCorrection.value,
+    listEvent: options.listEvent !== undefined ? givenListEvent.value : fetchedListEvent,
     requireSignature: options.requireSignature,
     sampleReview: options.sampleReview,
     subject: options.subject,
@@ -1230,16 +1316,24 @@ export function resolveListLabelerCompanionEvidence(
   let listRevisionPasses = false
   let addressMatches = false
   if (options.listEvent !== undefined) {
-    addressMatches = eventAddress(options.listEvent) === options.subject
-    const signaturePasses = !requireSignature || (isSignedEvent(options.listEvent) && verifySignedEvent(options.listEvent))
+    const listEvent = options.listEvent
+    addressMatches = passes(() => eventAddress(listEvent) === options.subject)
+    const signaturePasses = !requireSignature || passes(() => isSignedEvent(listEvent) && verifySignedEvent(listEvent))
     listRevisionPasses = addressMatches && signaturePasses
   }
-  const samplePasses = options.sampleReview !== undefined
-    && Number.isSafeInteger(options.sampleReview.reviewedItems)
-    && options.sampleReview.reviewedItems >= (options.sampleReview.requiredItems ?? 1)
-  const correctionPasses = options.correctionChannel !== undefined
-    && options.correctionChannel.reachable
-    && validHttpUrl(options.correctionChannel.url)
+  const samplePasses = passes(() => {
+    const review = options.sampleReview
+    if (review === undefined) return false
+    const required: unknown = review.requiredItems
+    return Number.isSafeInteger(review.reviewedItems)
+      && (required === undefined || Number.isSafeInteger(required))
+      && review.reviewedItems >= (required === undefined ? 1 : required as number)
+  })
+  const correctionPasses = passes(() => {
+    const channel = options.correctionChannel
+    const url: unknown = channel?.url
+    return channel !== undefined && channel.reachable === true && typeof url === 'string' && validHttpUrl(url)
+  })
 
   return [
     evidence(
