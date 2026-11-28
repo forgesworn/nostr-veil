@@ -270,6 +270,20 @@ collector/resolver helpers over hand-written `pass` records:
 `listLabelerCompanionEvidenceRequirements()` with
 `collectListLabelerCompanionEvidence()` or
 `resolveListLabelerCompanionEvidence()`.
+The resolvers and collectors read observations fetched from a registry, a
+web server or a relay. A malformed one cannot make them throw, or change any
+evidence but the one that reads it. A collector fetches only what it is not
+given, and uses what it is given as given. A real promise in place of an
+observation, from any realm or a subclass, is awaited through the built-in
+`then`, and fails the evidence it was for if it rejects; anything else is used
+as it is, and a `then` method of its own is never called. A given count, flag
+or URL counts only as written: a vulnerability count other than 0, an `ok` or
+`reachable` other than `true`, a findings list that is not empty, or a URL
+that is not a string, fails, and one left out reads as before. An OSV answer
+that is not a JSON object, or whose findings are not a list, fails the
+vulnerability evidence. A `checkDnsOwner` or `verifyProvenance` that throws or
+rejects when called fails the evidence it was for. This covers the resolvers
+and collectors, not the lower-level fetch helpers they call.
 Run `npm run test:companion-evidence` for the deterministic collector smoke
 test. Run `npm run test:companion-evidence:live` when you intentionally want
 live npm, OSV, NIP-05, HTTPS, and relay I/O; package checks may fail closed
