@@ -226,6 +226,18 @@ Freshness checks in `verifyCircleManifest`, `verifySignedDeploymentBundle`, `ver
 expiry and future-`issuedAt` checks run against the current time unless you
 pass an explicit `now` (intended for tests and historical verification).
 
+The lists an operator keeps of what must not pass, `revokedApplicantPubkeys`
+and `usedChallengeIds` for admission and `revokedCircleIds` for
+`verifyCircleManifest`, are read with each entry trimmed and in lower case, so
+a key written in any case still counts. An entry that is still not a
+64-character hex value, such as an `npub`, or a value that is not a list, fails
+what the list guards: the admission request is denied (an applicant on the
+readable part of the list is still revoked), the presentation fails, and the
+manifest fails as `circle.accepted_invalid`. That includes a list given as
+`null` or as a string, so leave the option out for no list. Pass an array or a
+`Set`: a one-shot iterator, such as a generator, is spent by the first call
+that reads it, and reads as an empty list after that.
+
 The built-in profiles include safety metadata for production UX and agentic
 integrations: `proofClaims`, `proofLimitations`, `requiredControls`, and
 `recommendedActions`. Use those fields to show what the proof actually supports
