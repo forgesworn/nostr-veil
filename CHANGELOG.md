@@ -1,3 +1,11 @@
+## 0.41.3 (2026-11-28)
+
+### Bug Fixes
+
+- never throw on a malformed evidence observation, or let it affect other evidence (#85)
+
+
+
 ## 0.41.2 (2026-11-28)
 
 ### Bug Fixes
