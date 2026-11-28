@@ -199,7 +199,7 @@ const VERIFICATION_ISSUE_EXPLANATION_INPUTS = {
     'operator-action',
   ),
   'circle.accepted_invalid': explanation(
-    'An accepted circle id in verifier configuration is malformed.',
+    'An accepted or revoked circle id in verifier configuration is malformed.',
     'Use createCircleManifest() or a valid 64-character circle id from the reviewed member list.',
     'operator-action',
   ),
@@ -504,6 +504,8 @@ const FIELD_MESSAGES: ReadonlyArray<[RegExp, VerificationIssueCode]> = [
   [new RegExp(`^${MANIFEST_AT}\\.(?:members|profileIds|revokedCircleIds|supersedes) must be a list of strings$`, 'u'), 'circle.manifest_field_invalid'],
   [new RegExp(`^${MANIFEST_AT}\\.(?:circleId|name|purpose) must be a string$`, 'u'), 'circle.manifest_field_invalid'],
   [new RegExp(`^${MANIFEST_AT}\\.issuedAt must be a number$`, 'u'), 'circle.manifest_field_invalid'],
+  [/^revokedCircleIds must be a list of circle ids$/u, 'circle.accepted_invalid'],
+  [/^revokedCircleIds\[\d+\] is not a 64-character hex circle id(?: \(and \d+ more\))?$/u, 'circle.accepted_invalid'],
 ]
 
 // A manifest's own messages, alone or as a resolved set names it. The date

@@ -69,6 +69,11 @@ whole relay policy engine.
 7. Call `verifyAdmissionRequest(vouch, bundle, challenge, presentation, {
    trustedPublishers, expectedAudience, usedChallengeIds, revokedApplicantPubkeys
    })`.
+   Both lists are read with each entry trimmed and in lower case. An entry that
+   is not a 64-character hex value, such as an `npub`, denies the request (an
+   applicant on the readable part of the list is still revoked), so keep them
+   to hex keys and challenge ids, and leave a list out rather than pass `null`.
+   Pass arrays or `Set`s: a one-shot iterator is spent by its first call.
 8. Act on the decision band: `admit`, `rate-limit`, `manual-review`, `deny`, or
    `revoke`.
 

@@ -4,6 +4,7 @@ import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { matches } from '../nip85/shape.js'
 import { isAuthenticBundle } from './authentic.js'
 import { stoppedAtField } from './fields.js'
+import { hexListKey, readHexList } from './hexlist.js'
 import { verifyProductionDeployment } from './production.js'
 import { NOW_INVALID, verificationTime, withoutRepeatedTimeError } from './time.js'
 import type { EventTemplate } from '../nip85/types.js'
@@ -209,13 +210,6 @@ function presentationDigest(payload: AdmissionPresentationPayload): Uint8Array {
   return digest(ADMISSION_PRESENTATION_TYPE, payload)
 }
 
-function usedChallengeSet(ids: Iterable<string> | undefined): Set<string> {
-  return ids === undefined ? new Set() : new Set(ids)
-}
-
-function revokedApplicantSet(pubkeys: Iterable<string> | undefined): Set<string> {
-  return pubkeys === undefined ? new Set() : new Set(pubkeys)
-}
 
 function firstRank(result: ProductionDeploymentVerification): number | null {
   const value = result.deployment.metrics.rank?.[0]
@@ -384,7 +378,12 @@ export function verifyAdmissionPresentation(
     errors.push('presentation createdAt is after challenge expiry')
   }
 
-  const replayed = usedChallengeSet(options.usedChallengeIds).has(challenge.id)
+  // The operator's list of used challenges, each id read in any case; one it
+  // cannot read fails the presentation rather than let a replay through
+  const used = readHexList(options.usedChallengeIds, 'usedChallengeIds', 'challenge ids', 'challenge id')
+  if (used.problem !== undefined) errors.push(used.problem)
+  const id = hexListKey(challenge.id)
+  const replayed = id !== undefined && used.values.has(id)
   if (replayed) errors.push('admission challenge has already been used')
 
   const signatureShapeValid = matches(HEX128_RE, presentation.signature)
@@ -457,12 +456,18 @@ export function verifyAdmissionRequest(
     errors.push('admission vouch subject does not match presentation applicant')
   }
 
-  const revoked = revokedApplicantSet(options.revokedApplicantPubkeys).has(applicant)
+  // The operator's revocation list, each key read in any case. An applicant on
+  // it is revoked even where another entry cannot be read, and a list with one
+  // it cannot read denies the rest, rather than admit someone it names
+  const revocations = readHexList(options.revokedApplicantPubkeys, 'revokedApplicantPubkeys', 'pubkeys', 'pubkey')
+  const applicantKey = hexListKey(applicant)
+  const revoked = applicantKey !== undefined && revocations.values.has(applicantKey)
   if (revoked) errors.push('admission applicant is revoked')
+  if (revocations.problem !== undefined) errors.push(revocations.problem)
 
   const rank = firstRank(deployment)
   const valid = presentationVerification.valid && deployment.valid && !revoked
-    && authentic && vouchedFor === applicant
+    && revocations.problem === undefined && authentic && vouchedFor === applicant
   const decision = revoked
     ? 'revoke'
     : valid

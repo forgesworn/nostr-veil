@@ -1,6 +1,7 @@
 import { computeCircleId } from '../proof/circle.js'
 import { CodedErrors, issuesOf } from './coded.js'
 import { manifestFieldProblems } from './fields.js'
+import { hexListKey, readHexList, type HexList } from './hexlist.js'
 import { NOW_INVALID, verificationTime } from './time.js'
 import type { VerificationIssueCode } from './issues.js'
 
@@ -227,7 +228,9 @@ export function verifyCircleManifest(
     return { circleId: typeof stated === 'string' && HEX64_RE.test(stated) ? stated : null, errors: found.errors, manifest, valid: false }
   }
   const now = verificationTime(options.now)
-  return verifyManifestAt(manifest, options, now, now === undefined)
+  // The caller's list of revoked circles, each id read in any case
+  const revoked = readHexList(options.revokedCircleIds, 'revokedCircleIds', 'circle ids', 'circle id')
+  return verifyManifestAt(manifest, options, now, now === undefined, revoked, true)
 }
 
 /**
@@ -241,10 +244,16 @@ function verifyManifestAt(
   options: VerifyCircleManifestOptions,
   now: number | undefined,
   reportTime: boolean,
+  revoked: HexList,
+  // Whether the manifest's own id is also looked up trimmed and in lower
+  // case, as a list read by readHexList holds its ids
+  readInAnyCase: boolean,
 ): CircleManifestVerification {
   const found = new CodedErrors()
   if (reportTime) found.add('verification.now_invalid', NOW_INVALID)
-  const revokedCircleIds = new Set(options.revokedCircleIds ?? [])
+  // A list of revoked circles the caller gave that cannot be read fails the
+  // manifest rather than let a revoked circle through
+  if (revoked.problem !== undefined) found.add('circle.accepted_invalid', revoked.problem)
 
   if (manifest.version !== 1) found.add('circle.manifest_invalid', 'manifest version must be 1')
   if (manifest.name.trim() === '') found.add('circle.manifest_invalid', 'manifest name must be non-empty')
@@ -284,7 +293,8 @@ function verifyManifestAt(
   if (manifest.status === 'superseded' && options.allowSuperseded !== true) {
     found.add('circle.superseded', 'manifest is superseded')
   }
-  if (revokedCircleIds.has(manifest.circleId)) {
+  const ownId = readInAnyCase ? hexListKey(manifest.circleId) : undefined
+  if (revoked.values.has(manifest.circleId) || (ownId !== undefined && revoked.values.has(ownId))) {
     found.add('circle.revoked', 'manifest circle is revoked by deployment policy')
   }
 
@@ -352,8 +362,7 @@ export function resolveCircleManifests(
     const verification = verifyManifestAt(manifest, {
       allowSuperseded: options.allowSuperseded,
       profileId: options.profileId,
-      revokedCircleIds: revoked,
-    }, now, false)
+    }, now, false, { values: revoked, problem: undefined }, false)
 
     if (!verification.valid) {
       // Each keeps the code it was raised with, and gains the manifest's place

@@ -1033,7 +1033,9 @@ challenge applicant pubkey.
 #### `verifyAdmissionPresentation(presentation, challenge, options?) → AdmissionPresentationVerification`
 
 Verify the applicant signature, challenge id, expected audience, expiry, and
-replay set for the admission presentation.
+replay set for the admission presentation. Each `usedChallengeIds` entry is
+read trimmed and in lower case. An entry that is not a 64-character hex
+challenge id, or a value that is not a list, fails the presentation.
 
 #### `verifyAdmissionRequest(events, bundle, challenge, presentation, options?) → AdmissionRequestVerification`
 
@@ -1041,7 +1043,16 @@ Verify the admission presentation together with an existing signed kind 30382
 vouch and signed deployment bundle. It returns a decision such as `admit`,
 `rate-limit`, `manual-review`, `deny`, or `revoke`. It does not grant relay
 access by itself; relay policy, sessions, revocation, logging, and transport
-privacy remain application controls.
+privacy remain application controls. Each `revokedApplicantPubkeys` entry is
+read trimmed and in lower case, so a key written in any case revokes. An entry
+that is not a 64-character hex pubkey, such as an `npub`, or a value that is
+not a list, denies the request, and an applicant on the list is revoked even
+where another entry cannot be read. A list given as `null` or as a string
+counts as one that is not a list, so leave the option out for no list. Pass an
+array or a `Set`: a one-shot iterator, such as a generator, is spent by the
+first call that reads it, and reads as an empty list after that. `verifyCircleManifest` reads its
+`revokedCircleIds` option the same way, and fails the manifest as
+`circle.accepted_invalid` on an entry it cannot read.
 
 `examples/admission-gate-relay.ts` is the opt-in live relay check. It publishes
 the signed NIP-85 kind 30382 vouch and a separate NIP-78 kind 30078 application
