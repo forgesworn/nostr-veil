@@ -411,6 +411,8 @@ export function aggregateContributions(
   contributions: Contribution[],
   options?: AggregateOptions
 ): EventTemplate {
+  // A kind 30382 subject is a pubkey, which verifyProof requires as 64 lowercase hex
+  assertHex64(subject, 'subject')
   return aggregateContributionsWithSubjectTags(circle, subject, contributions, options, [['p', subject]])
 }
 

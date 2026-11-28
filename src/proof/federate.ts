@@ -1,5 +1,5 @@
 import { computeCircleId } from './circle.js'
-import { verifyProof } from './verify.js'
+import { readAcceptedCircleIds, verifyProof } from './verify.js'
 import type { VerifyOptions } from './verify.js'
 import type { FederationVerification } from './types.js'
 
@@ -69,11 +69,32 @@ export function verifyFederation(
     }
   }
 
+  // The list of accepted circles is read once, so a one-shot iterator serves
+  // every event, and each event's check is handed the same read list
+  let perEvent = options
+  if (typeof options !== 'function' && options?.acceptedCircleIds !== undefined) {
+    const accepted = readAcceptedCircleIds(options.acceptedCircleIds)
+    if (accepted.problem !== undefined) {
+      return {
+        valid: false,
+        subject: null,
+        scope: null,
+        circleCount: 0,
+        totalSignatures: 0,
+        distinctSigners: 0,
+        subjectInRing: false,
+        independentSigners: 0,
+        errors: [accepted.problem],
+      }
+    }
+    perEvent = { ...options, acceptedCircleIds: accepted.ids }
+  }
+
   const scopedEvents: ScopedEvent[] = []
   let anySubjectInRing = false
   for (let i = 0; i < events.length; i++) {
     const event = events[i]
-    const proof = verifyProof(event, options)
+    const proof = verifyProof(event, perEvent)
     // Carry the flag even from an event that fails, so a failed federation still reports it
     if (proof.subjectInRing) anySubjectInRing = true
     if (!proof.valid) {

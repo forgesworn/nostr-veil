@@ -69,7 +69,8 @@ describe('verifyProof', () => {
   })
 
   it('returns invalid for non-veil events (no proof tags)', () => {
-    const event = { kind: 30382, tags: [['d', 'x'], ['rank', '50']], content: '' }
+    // A subject of the form kind 30382 needs, so the missing proof tags are what fail
+    const event = { kind: 30382, tags: [['d', 'ab'.repeat(32)], ['rank', '50']], content: '' }
     const result = verifyProof(event)
     expect(result.valid).toBe(false)
     expect(result.errors[0]).toMatch(/veil-ring/)

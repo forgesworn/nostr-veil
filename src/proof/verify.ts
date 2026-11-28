@@ -96,6 +96,16 @@ const VEIL_TAG_LENGTHS: ReadonlyArray<readonly [string, number]> = [
 ]
 
 export type VerifyOptions = AggregateFn | {
+  /**
+   * The circles whose proofs you accept, by circle id (`computeCircleId` of
+   * the sorted members). A proof that verifies says nothing about who is in
+   * the ring, as anyone can make a circle. A proof from a circle not on the
+   * list is turned away before any signature is checked, so junk from an
+   * unknown circle costs one hash and no LSAG check. Each id is 64-character
+   * lowercase hex. A value that is not a list, or an entry that is not such
+   * an id, fails every proof, and an empty list accepts no circle.
+   */
+  acceptedCircleIds?: Iterable<string>
   aggregateFn?: AggregateFn
   /**
    * Expected event kind. Strongly recommended for v1 proofs: their signatures
@@ -664,6 +674,48 @@ const ASSERTION_KINDS: ReadonlySet<number> = new Set([
   NIP85_KINDS.IDENTIFIER,
 ])
 
+/**
+ * Reads the `acceptedCircleIds` option, once. A list that cannot be read, or holds
+ * an entry that is not a circle id, is a list that cannot be trusted to name
+ * the circles meant, so it fails every proof rather than accept the rest.
+ */
+export function readAcceptedCircleIds(given: unknown): { ids?: Set<string>, problem?: string } {
+  if (given === undefined) return {}
+  const notAList = { problem: 'acceptedCircleIds must be a list of circle ids' }
+  // A string is iterable, but an id on its own is not a list of them
+  if (given === null || typeof given !== 'object') return notAList
+  // A list this function read already, handed on by verifyFederation
+  if (readLists.has(given as Set<string>)) return { ids: given as Set<string> }
+  const ids = new Set<string>()
+  let first = -1
+  let bad = 0
+  try {
+    // Read inside the guard: a proxy or a getter can throw on the read itself
+    if (typeof (given as Iterable<unknown>)[Symbol.iterator] !== 'function') return notAList
+    let index = 0
+    for (const entry of given as Iterable<unknown>) {
+      if (typeof entry === 'string' && HEX64_RE.test(entry)) {
+        ids.add(entry)
+      } else {
+        if (first === -1) first = index
+        bad++
+      }
+      index++
+    }
+  } catch {
+    return notAList
+  }
+  if (bad > 0) {
+    const more = bad > 1 ? ` (and ${bad - 1} more)` : ''
+    return { problem: `acceptedCircleIds[${first}] is not a 64-character lowercase hex circle id${more}` }
+  }
+  readLists.add(ids)
+  return { ids }
+}
+
+/** Lists of accepted circle ids already read, kept only by this module */
+const readLists = new WeakSet<Set<string>>()
+
 export function verifyProof(event: {
   kind: number
   tags: string[][]
@@ -681,6 +733,10 @@ export function verifyProof(event: {
   const limitsError = limitsProblem(limits)
   if (limitsError !== undefined) {
     return failure([limitsError])
+  }
+  const accepted = readAcceptedCircleIds(typeof options === 'function' ? undefined : options?.acceptedCircleIds)
+  if (accepted.problem !== undefined) {
+    return failure([accepted.problem])
   }
 
   // An event from a relay can be anything. One that is not an object has no
@@ -742,6 +798,11 @@ export function verifyProof(event: {
     return failure(['d tag has extra elements the circle did not sign'])
   }
   const subject = dTag[1]
+  // On kind 30382 the subject is a pubkey, which NIP-85 writes as 64
+  // lowercase hex, as the profiles have always required
+  if (event.kind === NIP85_KINDS.USER && !HEX64_RE.test(subject)) {
+    return failure(['Kind 30382 d tag must be a 64-character lowercase hex pubkey'])
+  }
 
   // NIP-85: p, e and a tags MAY repeat the d value as a relay hint. On every kind
   // each may appear at most once and must name the subject, so a proof cannot
@@ -826,6 +887,13 @@ export function verifyProof(event: {
     }
   }
 
+  // The ring is valid, so its circle can be named. A caller who accepts only
+  // some circles has the rest turned away here, before any signature is read
+  const circleId = computeCircleId(ring)
+  if (accepted.ids !== undefined && !accepted.ids.has(circleId)) {
+    return failure(['Circle is not accepted'], { circleSize: ring.length })
+  }
+
   // The ring is parsed and validated. A ring signature hides which member
   // signed, so a subject that is a ring member may have signed for itself.
   // Meaningful for kind 30382, where the subject is a pubkey. On other kinds
@@ -868,8 +936,8 @@ export function verifyProof(event: {
     return failure(errors, { circleSize, threshold, subjectInRing })
   }
 
-  // Circle ID is derived from the already-validated sorted ring
-  const expectedCircleId = computeCircleId(ring)
+  // Circle ID was derived from the already-validated sorted ring
+  const expectedCircleId = circleId
   // Scope comes from the veil-scope tag, or defaults to the circleId
   const scope = resolveScope(event.tags, expectedCircleId, errors)
   if (scope === null) {
