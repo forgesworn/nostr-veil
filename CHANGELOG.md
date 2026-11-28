@@ -1,3 +1,11 @@
+## 0.41.2 (2026-11-28)
+
+### Bug Fixes
+
+- read the operator's lists of what must not pass in any case, and fail closed on one it cannot read (#84)
+
+
+
 ## 0.41.1 (2026-11-28)
 
 ### Bug Fixes
