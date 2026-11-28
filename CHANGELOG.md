@@ -1,3 +1,11 @@
+## 0.42.0 (2026-11-28)
+
+### Features
+
+- turn away a proof from a circle not accepted before any signature is checked, and require a hex kind 30382 subject (#86)
+
+
+
 ## 0.41.3 (2026-11-28)
 
 ### Bug Fixes
