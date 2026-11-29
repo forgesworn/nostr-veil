@@ -293,6 +293,23 @@ that is not a JSON object, or whose findings are not a list, fails the
 vulnerability evidence. A `checkDnsOwner` or `verifyProvenance` that throws or
 rejects when called fails the evidence it was for. This covers the resolvers
 and collectors, not the lower-level fetch helpers they call.
+Every fetch has a deadline, the lower-level helpers' included: `timeoutMs`,
+30,000 ms unless set (the relay fetch keeps its 10,000), for the request and
+the read of its body. A fetch past it is told to stop through its `signal`
+and fails, and reads as unreachable from a probe. Where no `fetch` is given,
+the request is made with the global one and aborted once the helper settles,
+which lets go of a body it did not read; give a replaced global as `fetch` to
+have it treated as one given. A `fetch` given is handed the signal, aborted only at the
+deadline, and what it returns is left to it. A collector holds each `checkDnsOwner` or `verifyProvenance` call,
+and each observation given as a promise, to the same deadline, and one that
+has not settled by then fails the evidence it was for. Those checks are not
+told when their deadline passes, so one that does its own I/O should bound
+it. The package collector's waits run one after another. `null` reads as
+unset and `Infinity` lifts the deadline; any other `timeoutMs` that is not a
+non-negative number, a number written as a string included, fails the fetch,
+or all of a collector's evidence, before anything is fetched. An `osv`
+object's own `timeoutMs` is used for the OSV fetch, and one that is not a
+deadline fails the vulnerability evidence alone.
 Run `npm run test:companion-evidence` for the deterministic collector smoke
 test. Run `npm run test:companion-evidence:live` when you intentionally want
 live npm, OSV, NIP-05, HTTPS, and relay I/O; package checks may fail closed
