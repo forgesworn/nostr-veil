@@ -2,7 +2,7 @@ import { syntaxErrorKinds } from '../nip85/error-kinds.js'
 import { validateAssertionStrict } from '../nip85/validators.js'
 import { readableEvent, shown } from '../nip85/shape.js'
 import { isAggregateTagValue } from '../proof/aggregate.js'
-import { contributionBoundProblem, contributionBoundsProblem } from '../proof/bounds.js'
+import { contributionBoundsProblem } from '../proof/bounds.js'
 import { computeCircleId } from '../proof/circle.js'
 import { proofErrorKinds } from '../proof/error-kinds.js'
 import { verifyFederation } from '../proof/federate.js'
@@ -10,6 +10,7 @@ import { eventLimitExcess, limitExcessText, limitsProblem, resolveLimits } from 
 import { DEFAULT_VERIFY_LIMITS, readAcceptedCircleIds, verifyProof } from '../proof/verify.js'
 import { circleNotAccepted } from '../proof/turned-away.js'
 import { isUnixSecondsTagValue } from '../nip85/tags.js'
+import { boundsAsRead } from './bounds-read.js'
 import { subjectMatchesAnyFormat } from './canonical.js'
 import { CodedErrors } from './coded.js'
 import { profileFieldProblems } from './fields.js'
@@ -191,41 +192,6 @@ function proofCircleSet(
   // Read as the proof verifier reads a list, once, so that no event's check
   // reads it again
   return readAcceptedCircleIds(ids).ids ?? new Set(ids)
-}
-
-/**
- * The bounds as the proof checks read them, each at most once, so that the
- * turn-away and every event's proof check see the same values. Reading stops
- * where the checks stop, at the first fault:
- * - a bound that is an object, under a name that is not blank, is copied as
- *   its min, max, integer and required read, frozen and with no prototype,
- *   and reading stops after it if the checks find a fault in it;
- * - a bound that is null, a list or not an object, or one under a blank name,
- *   is kept as given, unread, and reading stops there;
- * - every bound after the first fault is kept as given, unread.
- * The proof verifier reports the first fault.
- */
-function boundsAsRead(bounds: ContributionBounds | undefined): ContributionBounds | undefined {
-  if (typeof bounds !== 'object' || bounds === null || Array.isArray(bounds)) return bounds
-  // No prototype, as the merged bounds have none
-  const read = Object.create(null) as Record<string, ContributionBound>
-  let fault = false
-  for (const [name, bound] of Object.entries(bounds)) {
-    if (fault || name.trim() === '' || typeof bound !== 'object' || bound === null || Array.isArray(bound)) {
-      read[name] = bound
-      fault = true
-      continue
-    }
-    const { min, max, integer, required } = bound as Record<string, unknown>
-    const copy = Object.create(null) as Record<string, unknown>
-    if (min !== undefined) copy.min = min
-    if (max !== undefined) copy.max = max
-    if (integer !== undefined) copy.integer = integer
-    if (required !== undefined) copy.required = required
-    read[name] = Object.freeze(copy) as ContributionBound
-    if (contributionBoundProblem(copy, name) !== undefined) fault = true
-  }
-  return Object.freeze(read)
 }
 
 /** The proof settings of a run, read once */

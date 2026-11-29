@@ -1,5 +1,6 @@
 import { verifySignedEvent } from '../signing.js'
 import { isReadableTag, isWellFormedTag } from '../nip85/shape.js'
+import { readBounds } from './bounds-read.js'
 import { CodedErrors, issuesOf } from './coded.js'
 import { deploymentFieldIssues } from './fields.js'
 import { resolveCircleManifests } from './manifest.js'
@@ -11,7 +12,7 @@ import { contributionBoundsProblem } from '../proof/bounds.js'
 import { eventLimitExcess, limitsProblem, resolveLimits } from '../proof/limits.js'
 import { DEFAULT_VERIFY_LIMITS } from '../proof/verify.js'
 import type { EventTemplate } from '../nip85/types.js'
-import type { AggregateFn, AggregateTagValue, ContributionBound, ContributionBounds } from '../proof/types.js'
+import type { AggregateFn, AggregateTagValue, ContributionBounds } from '../proof/types.js'
 import type { VerifyLimits } from '../proof/verify.js'
 import type { SignedEvent } from '../signing.js'
 import type { VerificationIssue, VerificationIssueCode } from './issues.js'
@@ -248,14 +249,19 @@ function checkedAggregate(aggregate: AggregateTagValue | undefined): AggregateTa
 
 function cloneContributionBounds(bounds: ContributionBounds | undefined): ContributionBounds | undefined {
   if (bounds === undefined) return undefined
-  const problem = contributionBoundsProblem(bounds)
+  // Each bound is read once, as the profile verifier reads it, so the policy
+  // keeps the bound that was checked
+  const { bounds: read, stop } = readBounds(bounds)
+  // A fault is named from the bound where reading stopped, in the order the
+  // bounds were given, so that no bound after it is read
+  const problem = contributionBoundsProblem(stop === undefined ? read : { [stop]: (read as Record<string, unknown>)[stop] })
   if (problem !== undefined) throw new Error(problem)
 
-  const cloned: Record<string, ContributionBound> = {}
-  for (const [name, bound] of Object.entries(bounds)) {
-    cloned[name] = Object.freeze({ ...bound })
-  }
-  return Object.freeze(cloned)
+  // Handed back as ordinary objects. Built from entries, not by assignment, so
+  // a bound named __proto__ is kept as a key
+  return Object.freeze(Object.fromEntries(
+    Object.entries(read as ContributionBounds).map(([name, bound]) => [name, Object.freeze({ ...bound })]),
+  ))
 }
 
 function assertEvidenceRequirement(requirement: CompanionEvidenceRequirement, index: number): CompanionEvidenceRequirement {
