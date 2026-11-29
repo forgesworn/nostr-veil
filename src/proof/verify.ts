@@ -23,6 +23,7 @@ import type {
 import { AGGREGATES, isAggregateName, isAggregateTagValue } from './aggregate.js'
 import { contributionBoundViolations, contributionBoundsProblem } from './bounds.js'
 import { proofErrorKinds } from './error-kinds.js'
+import { circleNotAccepted } from './turned-away.js'
 import { reservedMetricNameReason } from './metric-names.js'
 import { isUnixSecondsTagValue, PUBLISHER_TAGS } from '../nip85/tags.js'
 import { NIP85_KINDS } from '../nip85/types.js'
@@ -891,7 +892,7 @@ export function verifyProof(event: {
   // some circles has the rest turned away here, before any signature is read
   const circleId = computeCircleId(ring)
   if (accepted.ids !== undefined && !accepted.ids.has(circleId)) {
-    return failure(['Circle is not accepted'], { circleSize: ring.length })
+    return circleNotAccepted(ring.length)
   }
 
   // The ring is parsed and validated. A ring signature hides which member

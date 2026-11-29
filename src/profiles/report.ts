@@ -174,6 +174,16 @@ const BLANK_PROFILE = Object.freeze({
   recommendedActions: Object.freeze([]),
   requiredControls: Object.freeze([]),
 }) as unknown as ProductionDecisionProfileSummary
+const PROOF_TURNED_AWAY = 'An assertion names no circle the deployment accepts, so its proof was turned away before any of its signatures was checked.'
+/** The issues filed for a proof turned away for its circle, by the profile check and by the federation check */
+const TURNED_AWAY_MESSAGE = /^event\[\d+\] proof: Circle is not accepted$/u
+const FEDERATION_TURNED_AWAY_MESSAGE = /^federation: event\[\d+\]: Circle is not accepted$/u
+/** The policy faults the proof control reports beside its family's codes */
+const PROOF_POLICY_CODES: ReadonlySet<string> = new Set([
+  'policy.min_distinct_signers_invalid',
+  'policy.max_age_seconds_invalid',
+  'policy.max_future_seconds_invalid',
+])
 const ASSERTION_UNREADABLE = 'An assertion is too malformed to read, so this could not be checked.'
 const ASSERTION_OVER_LIMIT = 'An assertion is over the verifier\'s limits on its tags, tag names or subject, so it was turned away and this was not checked.'
 const LIMITS_INVALID = 'A limit given to the verifier is not a non-negative number, so this was not checked for any assertion.'
@@ -320,6 +330,24 @@ function productionControls(result: ProductionDeploymentVerification, issues: re
     || codes.has('policy.max_future_seconds_invalid')
     || assertionDateUnchecked
   const proofOrFreshnessFailed = proofKnownFailed || proofFamily(codes)
+  // A proof that did not verify cannot pass this, whatever the issues say
+  const proofUnverified = result.deployment.profileVerification.events
+    .some(item => record(item.proof).valid !== true)
+  // A proof turned away for its circle, before any of it was read, carries
+  // one issue of its own, with a message that quotes nothing from the event.
+  // The summary says so only where every issue of this control's family is
+  // one of those, so it never stands in for a failure it does not describe
+  const proofIssues = issues.filter(issue => typeof issue.code === 'string' && (
+    issue.code.startsWith('proof.')
+    || issue.code.startsWith('federation.')
+    || issue.code.startsWith('assertion.')
+    || PROOF_POLICY_CODES.has(issue.code)))
+  const turnedAwayIssue = (issue: ProductionDecisionIssue): boolean => typeof issue.message === 'string' && (
+    (issue.code === 'proof.invalid' && TURNED_AWAY_MESSAGE.test(issue.message))
+    || (issue.code === 'federation.invalid' && FEDERATION_TURNED_AWAY_MESSAGE.test(issue.message)))
+  const onlyTurnedAway = proofIssues.some(issue => issue.code === 'proof.invalid')
+    && !assertionDateUnchecked
+    && proofIssues.every(turnedAwayIssue)
   // A bound that is not a number was not applied, so its metric was not checked
   const metricKnownFailed = hasPrefix(knownCodes, 'metric.') || codes.has('policy.metric_policy_invalid')
   const metricPolicyFailed = metricKnownFailed || hasPrefix(codes, 'metric.')
@@ -409,14 +437,18 @@ function productionControls(result: ProductionDeploymentVerification, issues: re
     control(
       'proof-threshold',
       'Proof and threshold',
-      proofOrFreshnessFailed || unchecked ? 'fail' : 'pass',
-      proofKnownFailed
-        ? 'The proof, federation, threshold, or assertion freshness check failed.'
-        : unchecked
-          ? uncheckedSummary
-          : proofOrFreshnessFailed
-            ? UNKNOWN_FAMILY
-            : 'The nostr-veil proof, signer threshold, federation policy, and assertion freshness checks passed.',
+      proofOrFreshnessFailed || unchecked || proofUnverified ? 'fail' : 'pass',
+      onlyTurnedAway && !unchecked
+        ? PROOF_TURNED_AWAY
+        : proofKnownFailed
+          ? 'The proof, federation, threshold, or assertion freshness check failed.'
+          : unchecked
+            ? uncheckedSummary
+            : proofOrFreshnessFailed
+              ? UNKNOWN_FAMILY
+              : proofUnverified
+                ? 'The proof, federation, threshold, or assertion freshness check failed.'
+                : 'The nostr-veil proof, signer threshold, federation policy, and assertion freshness checks passed.',
     ),
     control(
       'metric-policy',
