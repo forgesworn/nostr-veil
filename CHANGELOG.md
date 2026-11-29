@@ -1,3 +1,11 @@
+## 0.43.0 (2026-11-29)
+
+### Features
+
+- give every companion evidence fetch, check and given promise a deadline
+
+
+
 ## 0.42.1 (2026-11-29)
 
 ### Bug Fixes
