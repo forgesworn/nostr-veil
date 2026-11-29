@@ -1,3 +1,11 @@
+## 0.43.1 (2026-11-29)
+
+### Bug Fixes
+
+- turn away a proof from a circle the policy does not accept before any of it is read
+
+
+
 ## 0.43.0 (2026-11-29)
 
 ### Features
