@@ -827,8 +827,10 @@ export function resolvePackageReleaseCompanionEvidence(
   const digestMatches = passes(() => packageDigestMatches(subject, options.artefactDigest))
   const provenancePasses = versionMatches
     && digestMatches
+    // A digest the registry states is a string that is not empty once
+    // trimmed; anything else states none
     && passes(() => provenanceVerified(options.packageVersion.provenance)
-      && (options.packageVersion.dist?.integrity !== undefined || options.packageVersion.dist?.shasum !== undefined))
+      && (statesDigest(options.packageVersion.dist?.integrity) || statesDigest(options.packageVersion.dist?.shasum)))
   const sbomPasses = versionMatches && passes(() => sbomMatches(subject, options.sbom))
   const vulnerabilityPasses = versionMatches && passes(() => vulnerabilityReportMatches(subject, options.vulnerabilityReport))
 
@@ -932,12 +934,22 @@ export async function probeHttpsService(
   }
 }
 
-function hostnameFromUrl(value: unknown): string | undefined {
-  // The URL parser reads anything as a string first, so a list of one URL
-  // would read as that URL
+/** Whether the value states a digest: a string that is not empty once trimmed */
+function statesDigest(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+/**
+ * The host of an https URL, read once, in lower case and without one trailing
+ * dot; none for a URL of another scheme. The URL parser reads anything as a
+ * string first, so a list of one URL would read as that URL: only a string is
+ * read.
+ */
+function httpsHostFromUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   try {
-    return new URL(value).hostname.toLowerCase().replace(/\.$/, '')
+    const parsed = new URL(value)
+    return parsed.protocol === 'https:' ? parsed.hostname.toLowerCase().replace(/\.$/, '') : undefined
   } catch {
     return undefined
   }
@@ -1027,9 +1039,11 @@ export function resolveNip05DomainCompanionEvidence(
     const probe = options.httpsProbe
     const status: unknown = probe?.status
     const url: unknown = probe?.url
+    // An HTTP status is a whole number, and an HTTPS probe is of an https URL
+    // on the subject's domain
     return probe?.ok === true
-      && (status === undefined || (typeof status === 'number' && status >= 200 && status < 400))
-      && (url === undefined || hostnameFromUrl(url) === subject.domain)
+      && (status === undefined || (Number.isSafeInteger(status) && (status as number) >= 200 && (status as number) < 400))
+      && (url === undefined || httpsHostFromUrl(url) === subject.domain)
   })
   let dnsDomain: string | undefined
   try {
@@ -1095,11 +1109,21 @@ function parseAddressSubject(subject: string): AddressSubjectParts {
   return { dTag, kind, pubkey }
 }
 
+/**
+ * The address an event names, exactly as it names it. Its kind is a number,
+ * and its kind, pubkey and d tag are already in the address's canonical form:
+ * one written any other way names another event, or none.
+ */
 function eventAddress(event: ListRevisionEvent): string | undefined {
-  const d = tagValue(event, 'd')
-  if (d === undefined) return undefined
+  const d: unknown = tagValue(event, 'd')
+  const kind: unknown = event.kind
+  const pubkey: unknown = event.pubkey
+  if (typeof d !== 'string' || typeof kind !== 'number' || !Number.isSafeInteger(kind) || typeof pubkey !== 'string') {
+    return undefined
+  }
+  const named = `${kind}:${pubkey}:${d}`
   try {
-    return canonicalAddressSubject(event.kind, event.pubkey, d)
+    return canonicalAddressSubject(kind, pubkey, d) === named ? named : undefined
   } catch {
     return undefined
   }
@@ -1324,10 +1348,13 @@ export function resolveListLabelerCompanionEvidence(
   const samplePasses = passes(() => {
     const review = options.sampleReview
     if (review === undefined) return false
+    // Counts are whole numbers of items, none of them below zero, and a
+    // review of no items is no review, whatever it was asked for
+    const reviewed: unknown = review.reviewedItems
     const required: unknown = review.requiredItems
-    return Number.isSafeInteger(review.reviewedItems)
-      && (required === undefined || Number.isSafeInteger(required))
-      && review.reviewedItems >= (required === undefined ? 1 : required as number)
+    return Number.isSafeInteger(reviewed)
+      && (required === undefined || (Number.isSafeInteger(required) && (required as number) >= 0))
+      && (reviewed as number) >= Math.max(1, required === undefined ? 1 : required as number)
   })
   const correctionPasses = passes(() => {
     const channel = options.correctionChannel
