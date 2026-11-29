@@ -525,6 +525,10 @@ const FAMILY_MESSAGES: ReadonlyArray<[RegExp, VerificationIssueCode]> = [
   // the fragment rules below would read them as a fault in a manifest
   [/^event\[\d+\] proof: (?:veil-ring requires at least 2 members|Signature at index \d+ signed message circleId mismatch)$/u, 'proof.invalid'],
   [/^federation: event\[\d+\]: (?:veil-ring requires at least 2 members|Signature at index \d+ signed message circleId mismatch)$/u, 'federation.invalid'],
+  // A proof turned away for its circle, as the profile check and the
+  // federation check report it
+  [/^event\[\d+\] proof: Circle is not accepted$/u, 'proof.invalid'],
+  [/^federation: event\[\d+\]: Circle is not accepted$/u, 'federation.invalid'],
 ]
 
 /**

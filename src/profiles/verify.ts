@@ -1,11 +1,14 @@
 import { syntaxErrorKinds } from '../nip85/error-kinds.js'
 import { validateAssertionStrict } from '../nip85/validators.js'
 import { readableEvent, shown } from '../nip85/shape.js'
+import { isAggregateTagValue } from '../proof/aggregate.js'
+import { contributionBoundProblem, contributionBoundsProblem } from '../proof/bounds.js'
 import { computeCircleId } from '../proof/circle.js'
 import { proofErrorKinds } from '../proof/error-kinds.js'
 import { verifyFederation } from '../proof/federate.js'
 import { eventLimitExcess, limitExcessText, limitsProblem, resolveLimits } from '../proof/limits.js'
-import { DEFAULT_VERIFY_LIMITS, verifyProof } from '../proof/verify.js'
+import { DEFAULT_VERIFY_LIMITS, readAcceptedCircleIds, verifyProof } from '../proof/verify.js'
+import { circleNotAccepted } from '../proof/turned-away.js'
 import { isUnixSecondsTagValue } from '../nip85/tags.js'
 import { subjectMatchesAnyFormat } from './canonical.js'
 import { CodedErrors } from './coded.js'
@@ -13,7 +16,7 @@ import { profileFieldProblems } from './fields.js'
 import { NOW_INVALID, verificationTime } from './time.js'
 import type { EventTemplate } from '../nip85/types.js'
 import type { ProofErrorKind } from '../proof/error-kinds.js'
-import type { ContributionBound, ContributionBounds } from '../proof/types.js'
+import type { ContributionBound, ContributionBounds, ProofVerification } from '../proof/types.js'
 import type { VerificationIssueCode } from './issues.js'
 import type {
   UseCaseProfile,
@@ -132,13 +135,10 @@ function singletonTagValue(event: EventTemplate, name: string, found: CodedError
 
 const HEX64 = /^[0-9a-f]{64}$/u
 
-function circleId(given: EventTemplate, event: EventTemplate, found: CodedErrors, prefix: string): string | null {
+/** The circle an event's ring names, with the ring's size, or null where it names none */
+function namedCircle(given: EventTemplate, event: EventTemplate): { id: string, size: number } | null {
   const rings = event.tags.filter(tag => tag[0] === 'veil-ring')
-  if (rings.length === 0) {
-    // No ring, no proof
-    found.add('proof.invalid', `${prefix} missing veil-ring tag`, prefix)
-    return null
-  }
+  if (rings.length === 0) return null
   // A ring names a circle only as one tag of two or more member keys in sorted
   // order, which the proof verifier requires too. The circle id joins the
   // members with ':', so a ring of 'A:B' would name the circle of A and B. A
@@ -151,7 +151,7 @@ function circleId(given: EventTemplate, event: EventTemplate, found: CodedErrors
   const ring = rings[0].slice(1)
   const named = ringTags === 1 && ring.length >= 2 && ring.every((member, index) =>
     typeof member === 'string' && HEX64.test(member) && (index === 0 || member > ring[index - 1]))
-  return named ? computeCircleId(ring) : null
+  return named ? { id: computeCircleId(ring), size: ring.length } : null
 }
 
 /**
@@ -170,6 +170,75 @@ function acceptedCircleSet(options: VerifyUseCaseProfileOptions): Set<string> | 
   return options.acceptedCircleIds === undefined
     ? undefined
     : new Set(options.acceptedCircleIds)
+}
+
+/**
+ * The circles a proof must come from to have its signatures checked, handed
+ * to the proof verifier and the federation check for the proofs the profile
+ * check does pass to them. The circle check turns away every circle outside
+ * the accepted set, unless the caller accepts any circle. Only an entry that
+ * can name a circle is handed down: no other matches one, and the proof
+ * verifier would fail every proof for it.
+ */
+function proofCircleSet(
+  acceptedCircles: Set<string> | undefined,
+  options: VerifyUseCaseProfileOptions,
+): Set<string> | undefined {
+  const ids = acceptedCircles !== undefined && acceptedCircles.size > 0
+    ? [...acceptedCircles].filter(id => typeof id === 'string' && HEX64.test(id))
+    : options.requireKnownCircle === false ? undefined : []
+  if (ids === undefined) return undefined
+  // Read as the proof verifier reads a list, once, so that no event's check
+  // reads it again
+  return readAcceptedCircleIds(ids).ids ?? new Set(ids)
+}
+
+/**
+ * The bounds as the proof checks read them, each at most once, so that the
+ * turn-away and every event's proof check see the same values. Reading stops
+ * where the checks stop, at the first fault:
+ * - a bound that is an object, under a name that is not blank, is copied as
+ *   its min, max, integer and required read, frozen and with no prototype,
+ *   and reading stops after it if the checks find a fault in it;
+ * - a bound that is null, a list or not an object, or one under a blank name,
+ *   is kept as given, unread, and reading stops there;
+ * - every bound after the first fault is kept as given, unread.
+ * The proof verifier reports the first fault.
+ */
+function boundsAsRead(bounds: ContributionBounds | undefined): ContributionBounds | undefined {
+  if (typeof bounds !== 'object' || bounds === null || Array.isArray(bounds)) return bounds
+  // No prototype, as the merged bounds have none
+  const read = Object.create(null) as Record<string, ContributionBound>
+  let fault = false
+  for (const [name, bound] of Object.entries(bounds)) {
+    if (fault || name.trim() === '' || typeof bound !== 'object' || bound === null || Array.isArray(bound)) {
+      read[name] = bound
+      fault = true
+      continue
+    }
+    const { min, max, integer, required } = bound as Record<string, unknown>
+    const copy = Object.create(null) as Record<string, unknown>
+    if (min !== undefined) copy.min = min
+    if (max !== undefined) copy.max = max
+    if (integer !== undefined) copy.integer = integer
+    if (required !== undefined) copy.required = required
+    read[name] = Object.freeze(copy) as ContributionBound
+    if (contributionBoundProblem(copy, name) !== undefined) fault = true
+  }
+  return Object.freeze(read)
+}
+
+/** The proof settings of a run, read once */
+interface ProofSettings {
+  requireAggregate: VerifyUseCaseProfileOptions['aggregate'] | UseCaseProfile['aggregate']
+  contributionBounds: ContributionBounds | undefined
+  sound: boolean
+}
+
+/** Whether this proof was turned away for its circle, by the profile check or the proof verifier, before any signature was read. */
+function turnedAwayForCircle(proof: ProofVerification): boolean {
+  return !proof.valid
+    && proof.errors.some((_error, position) => proofErrorKinds.of(proof.errors, position) === 'circle-not-accepted')
 }
 
 /**
@@ -203,6 +272,8 @@ function verifyEvent(
   index: number,
   options: VerifyUseCaseProfileOptions,
   acceptedCircles: Set<string> | undefined,
+  proofCircles: Set<string> | undefined,
+  proofSettings: () => ProofSettings,
   minDistinctSigners: number | undefined,
   now: number | undefined,
   maxAgeSeconds: number | undefined,
@@ -249,15 +320,33 @@ function verifyEvent(
     raise('profile.subject_hint_mismatch', `${profile.subjectTag} tag does not match expected subject hint`)
   }
 
-  const requireAggregate = options.aggregate ?? profile.aggregate
-  const contributionBounds = contributionBoundsFor(profile, options)
-  const proof = verifyProof(given, {
-    aggregateFn: options.aggregateFn,
-    ...(options.limits === undefined ? {} : { limits: options.limits }),
-    requireProofVersion: profile.proofVersion,
-    ...(requireAggregate === undefined ? {} : { requireAggregate }),
-    ...(contributionBounds === undefined ? {} : { contributionBounds }),
-  })
+  // Whether the circle check turns the event away: its ring names no circle
+  // the policy accepts, or the policy accepts none. It is decided once, here,
+  // and the circle check below reports it. An event whose ring names a circle
+  // so turned away has nothing of its proof read, its tags included, so what
+  // they hold cannot change what is reported of it
+  const circle = namedCircle(given, event)
+  const circleRejected = acceptedCircles === undefined || acceptedCircles.size === 0
+    ? options.requireKnownCircle !== false
+    : circle === null || !acceptedCircles.has(circle.id)
+  // A fault in the proof settings, which come from the policy, is reported
+  // for every event, as the proof verifier reports it before it reads any of
+  // the event
+  const settings = proofSettings()
+  const proof = circleRejected && circle !== null && settings.sound
+    ? circleNotAccepted(circle.size)
+    : verifyProof(given, {
+      aggregateFn: options.aggregateFn,
+      ...(options.limits === undefined ? {} : { limits: options.limits }),
+      requireProofVersion: profile.proofVersion,
+      ...(settings.requireAggregate === undefined ? {} : { requireAggregate: settings.requireAggregate }),
+      ...(settings.contributionBounds === undefined ? {} : { contributionBounds: settings.contributionBounds }),
+      ...(proofCircles === undefined ? {} : { acceptedCircleIds: proofCircles }),
+    })
+  // A proof turned away for its circle is reported as one that did not
+  // verify, as it did not, and is not counted against the threshold: nothing
+  // of it was read
+  const circleTurnedAway = turnedAwayForCircle(proof)
   if (!proof.valid) {
     proof.errors.forEach((error, position) => {
       raise(proofCode(proofErrorKinds.of(proof.errors, position)), `proof: ${error}`)
@@ -271,6 +360,7 @@ function verifyEvent(
   const setAside = proof.valid && proof.subjectInRing
   if (
     profile.federation === undefined
+    && !circleTurnedAway
     && minDistinctSigners !== undefined
     && (setAside ? proof.independentSigners : proof.distinctSigners) < minDistinctSigners
   ) {
@@ -310,19 +400,20 @@ function verifyEvent(
     raise('assertion.expired', `assertion has expired (NIP-40 expiration ${expiration})`)
   }
 
-  const eventCircleId = circleId(given, event, found, prefix)
-  if (acceptedCircles === undefined || acceptedCircles.size === 0) {
-    if (options.requireKnownCircle !== false) {
-      raise('circle.accepted_missing', 'no accepted circle IDs were supplied')
-    }
-  } else if (eventCircleId === null || !acceptedCircles.has(eventCircleId)) {
+  // No ring, no proof
+  if (!event.tags.some(tag => tag[0] === 'veil-ring')) raise('proof.invalid', 'missing veil-ring tag')
+  if (circleRejected) {
     // An event with no ring names no circle, so it is from none the policy
     // accepts. Left unchecked, the circle control would read it as passed.
-    raise('circle.unaccepted', 'circle is not accepted by deployment policy')
+    if (acceptedCircles === undefined || acceptedCircles.size === 0) {
+      raise('circle.accepted_missing', 'no accepted circle IDs were supplied')
+    } else {
+      raise('circle.unaccepted', 'circle is not accepted by deployment policy')
+    }
   }
 
   return {
-    circleId: eventCircleId,
+    circleId: circle?.id ?? null,
     event: given,
     proof,
     subject,
@@ -368,6 +459,32 @@ export function verifyUseCaseProfile(
   const eventList = normaliseEvents(events)
   const found = new CodedErrors()
   const acceptedCircles = acceptedCircleSet(options)
+  const proofCircles = proofCircleSet(acceptedCircles, options)
+  // The aggregate and the bounds on a contribution that the profile and the
+  // caller set, as the proof checks use them: read once, on the first event
+  // checked, so the turn-away and every event's proof check see the same
+  // values. A bound's fields are read only until the checks find a fault, and
+  // under a malformed aggregate no bound's fields are read. The proof verifier
+  // reports any it cannot apply.
+  let settings: ProofSettings | undefined
+  const proofSettings = (): ProofSettings => {
+    if (settings === undefined) {
+      const requireAggregate = options.aggregate ?? profile.aggregate
+      const aggregate: unknown = requireAggregate
+      const aggregateSound = aggregate === undefined || isAggregateTagValue(aggregate)
+      const merged = contributionBoundsFor(profile, options)
+      // Under a malformed aggregate the checks stop there: the bounds are
+      // merged, but no bound's fields are read
+      const contributionBounds = aggregateSound ? boundsAsRead(merged) : merged
+      settings = {
+        requireAggregate,
+        contributionBounds,
+        sound: aggregateSound
+          && (contributionBounds === undefined || contributionBoundsProblem(contributionBounds) === undefined),
+      }
+    }
+    return settings
+  }
   // Each event's tag count, tag names and subject are held to the limits
   // before any check reads its tags. An event over one is turned away whole.
   // A limit that is not one fails the run, and no event is checked at all.
@@ -419,6 +536,8 @@ export function verifyUseCaseProfile(
       index,
       options,
       acceptedCircles,
+      proofCircles,
+      proofSettings,
       minDistinctSigners,
       now,
       maxAgeSeconds,
@@ -427,13 +546,15 @@ export function verifyUseCaseProfile(
     )
   })
 
-  // The federation check verifies each proof again, under the same limits.
-  // Under a limit that is not one there is nothing it may read.
+  // The federation check verifies each proof again, under the same limits and
+  // from the same circles. Under a limit that is not one there is nothing it
+  // may read.
   const federation = profile.federation === undefined || limitsError !== undefined
     ? undefined
     : verifyFederation(eventList, {
       aggregateFn: options.aggregateFn,
       ...(options.limits === undefined ? {} : { limits: options.limits }),
+      ...(proofCircles === undefined ? {} : { acceptedCircleIds: proofCircles }),
     })
   if (federation !== undefined && profile.federation !== undefined) {
     if (!federation.valid) {
@@ -459,7 +580,11 @@ export function verifyUseCaseProfile(
       && verifiedEvents.every(item => item.proof.valid)
       && federation.circleCount >= profile.federation.minCircles
     const setAside = verified && federation.subjectInRing
-    if (minDistinctSigners !== undefined
+    // As for one proof, an event turned away for its circle was not read, and
+    // the circle check says why. The rest of its federation is not counted
+    // against the threshold in its place.
+    const circleTurnedAway = verifiedEvents.some(item => turnedAwayForCircle(item.proof))
+    if (!circleTurnedAway && minDistinctSigners !== undefined
       && (setAside ? federation.independentSigners : federation.distinctSigners) < minDistinctSigners) {
       found.add('federation.threshold_not_met', setAside
         ? `federation has fewer than ${minDistinctSigners} distinct signers once one is set aside, as the subject is a ring member and may have signed`
