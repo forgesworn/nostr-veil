@@ -99,16 +99,34 @@ export interface VulnerabilityFeedEvidence {
 export interface FetchNpmPackageVersionEvidenceOptions {
   fetch?: EvidenceFetch
   registryUrl?: string
+  /**
+   * How long the fetch and the read of its body may take, in milliseconds,
+   * before it fails: 30,000 unless set, `null` included. `Infinity` lifts the
+   * deadline, a longer one than a timer can hold is held at the longest, and
+   * any other value that is not a non-negative number, such as a number
+   * written as a string, fails the fetch unmade. Where no `fetch` is given,
+   * the request is made with the global fetch and aborted once the fetch
+   * settles, which lets go of a body it did not read. A `fetch` given, the
+   * global one included, is handed the signal, aborted only at the deadline,
+   * and what it returns is left to it. A signal the platform's Request turns
+   * away, as one from a global AbortController that is not its own, is not
+   * handed on.
+   */
+  timeoutMs?: number
 }
 
 export interface FetchJsonSbomEvidenceOptions {
   fetch?: EvidenceFetch
   subject?: string
+  /** As for {@link FetchNpmPackageVersionEvidenceOptions.timeoutMs} */
+  timeoutMs?: number
 }
 
 export interface FetchOsvVulnerabilityReportOptions {
   fetch?: EvidenceFetch
   url?: string
+  /** As for {@link FetchNpmPackageVersionEvidenceOptions.timeoutMs} */
+  timeoutMs?: number
 }
 
 export interface VerifyPackageProvenanceContext {
@@ -126,6 +144,16 @@ export interface CollectPackageReleaseCompanionEvidenceOptions {
   sbom?: SbomEvidence
   sbomUrl?: string
   subject: string
+  /**
+   * How long each fetch, check and given promise the collector waits on may
+   * take, in milliseconds: 30,000 unless set, `null` included. One that takes
+   * longer fails the evidence it was for. `Infinity` lifts the deadline, and
+   * any other value that is not a non-negative number fails all the
+   * evidence. An `osv` object's own `timeoutMs` is used for the OSV fetch,
+   * and one that is not a deadline fails the vulnerability evidence alone.
+   * The collector's waits run one after another.
+   */
+  timeoutMs?: number
   verifyProvenance?: (
     packageVersion: NpmPackageVersionEvidence,
     context: VerifyPackageProvenanceContext,
@@ -168,11 +196,15 @@ export interface ResolveNip05DomainCompanionEvidenceOptions {
 
 export interface FetchNip05DocumentEvidenceOptions {
   fetch?: EvidenceFetch
+  /** As for {@link FetchNpmPackageVersionEvidenceOptions.timeoutMs} */
+  timeoutMs?: number
 }
 
 export interface ProbeHttpsServiceOptions {
   fetch?: EvidenceFetch
   method?: string
+  /** As for {@link FetchNpmPackageVersionEvidenceOptions.timeoutMs}: a probe that fails reads as not ok */
+  timeoutMs?: number
 }
 
 export interface CollectNip05DomainCompanionEvidenceOptions {
@@ -184,6 +216,8 @@ export interface CollectNip05DomainCompanionEvidenceOptions {
   httpsProbe?: HttpsProbeEvidence
   nip05Document?: Nip05DocumentEvidence
   subject: string
+  /** As for {@link CollectPackageReleaseCompanionEvidenceOptions.timeoutMs} */
+  timeoutMs?: number
 }
 
 export interface ListRevisionEvent extends EventTemplate {
@@ -226,12 +260,20 @@ export interface NostrRelayWebSocketConstructor {
 export interface FetchAddressableEventFromRelayOptions {
   relayUrl: string
   subject: string
+  /**
+   * How long to wait on the relay, in milliseconds, before settling with what
+   * it has sent: 10,000 unless set, `null` included. `Infinity` lifts the
+   * deadline, and any other value that is not a non-negative number fails the
+   * fetch unmade.
+   */
   timeoutMs?: number
   WebSocket?: NostrRelayWebSocketConstructor
 }
 
 export interface ProbeCorrectionChannelOptions {
   fetch?: EvidenceFetch
+  /** As for {@link FetchNpmPackageVersionEvidenceOptions.timeoutMs}: a probe that fails reads as unreachable */
+  timeoutMs?: number
 }
 
 export interface CollectListLabelerCompanionEvidenceOptions {
@@ -243,6 +285,10 @@ export interface CollectListLabelerCompanionEvidenceOptions {
   requireSignature?: boolean
   sampleReview?: SampleReviewEvidence
   subject: string
+  /**
+   * As for {@link CollectPackageReleaseCompanionEvidenceOptions.timeoutMs}, the
+   * relay fetch included, which keeps the 10,000 it has always had unless set
+   */
   timeoutMs?: number
   WebSocket?: NostrRelayWebSocketConstructor
 }
@@ -297,12 +343,128 @@ function requirement(id: string, label: string, subject: string, options: Compan
   })
 }
 
+/** The fetch functions the library makes of the global one, for where no fetch is given */
+const ownFetches = new WeakSet<object>()
+
 function defaultFetch(): EvidenceFetch {
   const candidate = (globalThis as { fetch?: EvidenceFetch }).fetch
   if (typeof candidate !== 'function') {
     throw new Error('fetch is not available; pass an EvidenceFetch implementation')
   }
-  return candidate.bind(globalThis)
+  // A function the library makes itself, so no function of the caller's can
+  // be the one marked as its own
+  const own: EvidenceFetch = (input, init) => Reflect.apply(candidate, globalThis, [input, init]) as ReturnType<EvidenceFetch>
+  ownFetches.add(own)
+  return own
+}
+
+/**
+ * Whether a request made with this fetch is the library's own to close: one
+ * made with the global fetch where no fetch is given. Any fetch given is the
+ * caller's, the global one included, as it may keep, copy or pass on what it
+ * returns: its requests are left to it, and told to stop only at the deadline.
+ */
+function ownRequest(fetch: EvidenceFetch): boolean {
+  return ownFetches.has(fetch)
+}
+
+/** How long anything a resolver or collector waits on may take, unless the caller says otherwise */
+const DEFAULT_TIMEOUT_MS = 30_000
+/** The relay fetch's own default, which it has always had */
+const RELAY_TIMEOUT_MS = 10_000
+/** The longest a timer can be set for */
+const LONGEST_TIMER_MS = 2_147_483_647
+const TIMEOUT_INVALID = 'timeoutMs must be a non-negative number'
+
+/**
+ * The deadline in milliseconds, or none. Left out, or null, it is the default,
+ * as the relay fetch has always read it. Infinity lifts it, and a longer one
+ * than a timer can be set for is held at the longest. Any other value that is
+ * not a non-negative number is an error: a timer set with a word, NaN or a
+ * negative number fires at once.
+ */
+function deadlineFrom(value: unknown, fallback = DEFAULT_TIMEOUT_MS): { ms?: number, problem?: string } {
+  if (value === undefined || value === null) return { ms: fallback }
+  if (typeof value !== 'number' || Number.isNaN(value) || value < 0) return { problem: TIMEOUT_INVALID }
+  if (value === Infinity) return {}
+  return { ms: Math.min(value, LONGEST_TIMER_MS) }
+}
+
+/**
+ * Waits on work done outside the library: a fetch and the read of its body, a
+ * check the caller supplied, or a value the caller gave as a promise. It
+ * settles by the deadline whatever the work does. Work that takes longer is
+ * abandoned, told so through the signal where it takes one, and fails with an
+ * error that names it. What the work does after that is ignored, a late
+ * failure included. A request that is the library's own is aborted through
+ * the same signal once the work settles, which lets go of a body not read.
+ */
+function withinDeadline<T>(
+  what: string,
+  timeoutMs: unknown,
+  work: (signal: unknown) => T | PromiseLike<T>,
+  closeOnSettle = false,
+): Promise<T> {
+  const deadline = deadlineFrom(timeoutMs)
+  if (deadline.problem !== undefined) return Promise.reject(new Error(deadline.problem))
+  const Controller = (globalThis as { AbortController?: new () => { abort(): void, signal: unknown } }).AbortController
+  const controller = typeof Controller === 'function' ? new Controller() : undefined
+  // A listener the caller's fetch puts on the signal runs when it is aborted,
+  // and one that throws is raised by the platform, not here: the signal a
+  // caller's fetch is handed is aborted only at the deadline
+  const abandon = () => {
+    try {
+      controller?.abort()
+    } catch {
+      // Telling the work to stop is best-effort
+    }
+  }
+  return new Promise<T>((resolve, reject) => {
+    let settled = false
+    const timer = deadline.ms === undefined
+      ? undefined
+      : setTimeout(() => {
+          if (settled) return
+          settled = true
+          abandon()
+          reject(new Error(`${what} did not answer within ${deadline.ms} ms`))
+        }, deadline.ms)
+    const finish = (settle: () => void) => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      if (closeOnSettle) abandon()
+      settle()
+    }
+    // Started inside a promise, so work that throws at once settles this at
+    // once, its timer cleared, as work that fails does
+    new Promise<T>(started => started(work(signalForFetch(controller?.signal)))).then(
+      value => finish(() => resolve(value)),
+      (error: unknown) => finish(() => reject(error)),
+    )
+  })
+}
+
+/**
+ * The signal as a fetch can take it, or none. A global AbortController that is
+ * not the platform's own, as some test environments install, makes a signal
+ * the platform's fetch turns away, so one the platform's Request does not take
+ * is not handed on: a fetch that would have refused it then runs without one.
+ */
+function signalForFetch(signal: unknown): unknown {
+  const RequestClass = (globalThis as { Request?: new (input: string, init: { signal: unknown }) => unknown }).Request
+  if (signal === undefined || typeof RequestClass !== 'function') return signal
+  try {
+    new RequestClass('http://localhost/', { signal })
+    return signal
+  } catch {
+    return undefined
+  }
+}
+
+/** The request as given, with the signal that tells it to stop where there is one */
+function withSignal(init: EvidenceFetchInit, signal: unknown): EvidenceFetchInit {
+  return signal === undefined ? init : { ...init, signal }
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -442,13 +604,15 @@ export async function fetchNpmPackageVersionEvidence(
   const packageSubject = canonicalNpmPackageSubject(name, version)
   const subject = parseNpmPackageSubject(packageSubject)
   const fetch = options.fetch ?? defaultFetch()
-  const response = await fetch(npmRegistryPackageUrl(options.registryUrl ?? 'https://registry.npmjs.org', subject.name), {
-    method: 'GET',
-  })
-  if (!response.ok) {
-    throw new Error(`npm registry returned HTTP ${response.status} for ${subject.name}`)
-  }
-  return packageVersionEvidenceFromJson(await response.json(), subject.name, subject.version)
+  const url = npmRegistryPackageUrl(options.registryUrl ?? 'https://registry.npmjs.org', subject.name)
+  const body = await withinDeadline('npm registry', options.timeoutMs, async (signal) => {
+    const response = await fetch(url, withSignal({ method: 'GET' }, signal))
+    if (!response.ok) {
+      throw new Error(`npm registry returned HTTP ${response.status} for ${subject.name}`)
+    }
+    return response.json()
+  }, ownRequest(fetch))
+  return packageVersionEvidenceFromJson(body, subject.name, subject.version)
 }
 
 function normaliseSbomFromSpdx(value: Record<string, unknown>, subject?: string): SbomEvidence | undefined {
@@ -506,9 +670,14 @@ export async function fetchJsonSbomEvidence(
   options: FetchJsonSbomEvidenceOptions = {},
 ): Promise<SbomEvidence> {
   const fetch = options.fetch ?? defaultFetch()
-  const response = await fetch(url, { method: 'GET' })
-  if (!response.ok) throw new Error(`SBOM fetch returned HTTP ${response.status}`)
-  return normaliseSbomEvidence(await response.json(), options.subject)
+  const body = await withinDeadline('SBOM fetch', options.timeoutMs, async (signal) => {
+    const response = await fetch(url, withSignal({ method: 'GET' }, signal))
+    if (!response.ok) {
+      throw new Error(`SBOM fetch returned HTTP ${response.status}`)
+    }
+    return response.json()
+  }, ownRequest(fetch))
+  return normaliseSbomEvidence(body, options.subject)
 }
 
 function osvSeverity(value: unknown): 'critical' | 'high' | undefined {
@@ -539,22 +708,27 @@ export async function fetchOsvVulnerabilityReport(
 ): Promise<VulnerabilityFeedEvidence> {
   const npmSubject = parseNpmPackageSubject(subject)
   const fetch = options.fetch ?? defaultFetch()
-  const response = await fetch(options.url ?? 'https://api.osv.dev/v1/query', {
-    body: JSON.stringify({
-      package: {
-        ecosystem: 'npm',
-        name: npmSubject.name,
-      },
-      version: npmSubject.version,
-    }),
-    headers: { 'content-type': 'application/json' },
-    method: 'POST',
-  })
-  if (!response.ok) throw new Error(`OSV returned HTTP ${response.status}`)
+  const answer = await withinDeadline('OSV', options.timeoutMs, async (signal) => {
+    const response = await fetch(options.url ?? 'https://api.osv.dev/v1/query', withSignal({
+      body: JSON.stringify({
+        package: {
+          ecosystem: 'npm',
+          name: npmSubject.name,
+        },
+        version: npmSubject.version,
+      }),
+      headers: { 'content-type': 'application/json' },
+      method: 'POST',
+    }, signal))
+    if (!response.ok) {
+      throw new Error(`OSV returned HTTP ${response.status}`)
+    }
+    return response.json()
+  }, ownRequest(fetch))
 
   // OSV answers {} for a clean package and { vulns: [...] } otherwise. A body
   // that is neither is not an answer, so it is not read as a clean one
-  const body = record(await response.json())
+  const body = record(answer)
   if (body === undefined) throw new Error('OSV returned a body that is not a JSON object')
   if (body.vulns !== undefined && !Array.isArray(body.vulns)) throw new Error('OSV returned vulns that are not a list')
   const vulnerabilities: unknown[] = Array.isArray(body.vulns) ? body.vulns : []
@@ -597,13 +771,19 @@ async function fetchPackageArtefactDigest(
   tarballUrl: string | undefined,
   algorithm: string,
   fetch: EvidenceFetch,
+  timeoutMs: unknown,
 ): Promise<PackageArtefactDigestEvidence | undefined> {
   if (tarballUrl === undefined) return undefined
-  const response = await fetch(tarballUrl, { method: 'GET' })
-  if (!response.ok) throw new Error(`package artefact fetch returned HTTP ${response.status}`)
+  const bytes = await withinDeadline('package artefact fetch', timeoutMs, async (signal) => {
+    const response = await fetch(tarballUrl, withSignal({ method: 'GET' }, signal))
+    if (!response.ok) {
+      throw new Error(`package artefact fetch returned HTTP ${response.status}`)
+    }
+    return response.arrayBuffer()
+  }, ownRequest(fetch))
   return {
     algorithm,
-    digest: await digestHex(algorithm, await response.arrayBuffer()),
+    digest: await digestHex(algorithm, bytes),
   }
 }
 
@@ -621,6 +801,12 @@ export async function collectPackageReleaseCompanionEvidence(
     const summary = error instanceof Error ? error.message : 'package subject is invalid'
     return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
   }
+  // Each fetch, check and given promise below is waited on until the deadline
+  const { timeoutMs } = options
+  const deadline = deadlineFrom(timeoutMs)
+  if (deadline.problem !== undefined) {
+    return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, options.subject, at, deadline.problem)
+  }
 
   const fetch = options.fetch ?? defaultFetch()
   let packageVersion: NpmPackageVersionEvidence
@@ -628,6 +814,7 @@ export async function collectPackageReleaseCompanionEvidence(
     packageVersion = await fetchNpmPackageVersionEvidence(subject.name, subject.version, {
       fetch,
       registryUrl: options.registryUrl,
+      timeoutMs,
     })
   } catch (error) {
     const summary = error instanceof Error ? error.message : 'npm registry metadata fetch failed'
@@ -636,13 +823,14 @@ export async function collectPackageReleaseCompanionEvidence(
 
   if (options.verifyProvenance !== undefined) {
     // The caller's check can throw or reject, as a real one does on a failed
-    // attestation: either fails the provenance evidence, and only that
+    // attestation, or not settle: each fails the provenance evidence, and only that
     let provenance: NpmPackageVersionEvidence['provenance']
+    const checked = packageVersion
     try {
-      provenance = await options.verifyProvenance(packageVersion, {
-        packageVersion,
+      provenance = await withinDeadline('provenance check', timeoutMs, () => options.verifyProvenance!(checked, {
+        packageVersion: checked,
         subject: options.subject,
-      })
+      }))
     } catch {
       provenance = undefined
     }
@@ -652,35 +840,41 @@ export async function collectPackageReleaseCompanionEvidence(
     }
   }
 
-  let sbom = options.sbom === undefined ? undefined : (await givenSbom).value
+  let sbom = options.sbom === undefined ? undefined : (await givenWithin(givenSbom, timeoutMs)).value
   // Each fallback is for an observation not given. One given that rejects or
   // comes to nothing fails the evidence it was for, and is never fetched over
   if (options.sbom === undefined && options.sbomUrl !== undefined) {
     try {
       sbom = await fetchJsonSbomEvidence(options.sbomUrl, {
         fetch,
+        timeoutMs,
       })
     } catch {
       sbom = undefined
     }
   }
 
-  let vulnerabilityReport = options.vulnerabilityReport === undefined ? undefined : (await givenReport).value
+  let vulnerabilityReport = options.vulnerabilityReport === undefined
+    ? undefined
+    : (await givenWithin(givenReport, timeoutMs)).value
   if (options.vulnerabilityReport === undefined && options.osv !== undefined && options.osv !== false) {
     try {
+      // Read as a copy, as before, and its own deadline used where it sets one
+      const osv: FetchOsvVulnerabilityReportOptions = { ...(typeof options.osv === 'object' ? options.osv : {}) }
       vulnerabilityReport = await fetchOsvVulnerabilityReport(options.subject, {
-        ...(typeof options.osv === 'object' ? options.osv : {}),
+        ...osv,
         fetch,
+        timeoutMs: osv.timeoutMs ?? timeoutMs,
       })
     } catch {
       vulnerabilityReport = undefined
     }
   }
 
-  let artefactDigest = options.artefactDigest === undefined ? undefined : (await givenDigest).value
+  let artefactDigest = options.artefactDigest === undefined ? undefined : (await givenWithin(givenDigest, timeoutMs)).value
   if (options.artefactDigest === undefined && options.fetchArtefactDigest === true && subject.digest !== undefined) {
     try {
-      artefactDigest = await fetchPackageArtefactDigest(packageVersion.dist?.tarball, subject.digest.algorithm, fetch)
+      artefactDigest = await fetchPackageArtefactDigest(packageVersion.dist?.tarball, subject.digest.algorithm, fetch, timeoutMs)
     } catch {
       artefactDigest = undefined
     }
@@ -732,6 +926,11 @@ function given<T>(value: T): Promise<{ value: T | undefined }> {
       resolve({ value })
     }
   })
+}
+
+/** What {@link given} read, waited on until the deadline. One still unsettled then is none. */
+function givenWithin<T>(read: Promise<{ value: T | undefined }>, timeoutMs: unknown): Promise<{ value: T | undefined }> {
+  return withinDeadline('a given observation', timeoutMs, () => read).catch(() => ({ value: undefined }))
 }
 
 /** A count of findings that is absent or zero; anything else is not none */
@@ -905,9 +1104,15 @@ export async function fetchNip05DocumentEvidence(
 ): Promise<Nip05DocumentEvidence> {
   const parsed = parseNip05Subject(subject)
   const fetch = options.fetch ?? defaultFetch()
-  const response = await fetch(nip05DocumentUrl(parsed), { method: 'GET' })
-  if (!response.ok) throw new Error(`NIP-05 document returned HTTP ${response.status}`)
-  return nip05DocumentFromJson(await response.json())
+  const url = nip05DocumentUrl(parsed)
+  const body = await withinDeadline('NIP-05 document', options.timeoutMs, async (signal) => {
+    const response = await fetch(url, withSignal({ method: 'GET' }, signal))
+    if (!response.ok) {
+      throw new Error(`NIP-05 document returned HTTP ${response.status}`)
+    }
+    return response.json()
+  }, ownRequest(fetch))
+  return nip05DocumentFromJson(body)
 }
 
 export async function probeHttpsService(
@@ -923,7 +1128,10 @@ export async function probeHttpsService(
   }
   try {
     const fetch = options.fetch ?? defaultFetch()
-    const response = await fetch(url, { method: options.method ?? 'GET' })
+    const response = await withinDeadline('HTTPS probe', options.timeoutMs, async (signal) => {
+      const answer = await fetch(url, withSignal({ method: options.method ?? 'GET' }, signal))
+      return answer
+    }, ownRequest(fetch))
     return {
       ok: response.ok,
       status: response.status,
@@ -980,19 +1188,25 @@ export async function collectNip05DomainCompanionEvidence(
     const summary = error instanceof Error ? error.message : 'NIP-05/domain subject is invalid'
     return failedEvidence(NIP05_DOMAIN_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
   }
+  // Each fetch, check and given promise below is waited on until the deadline
+  const { timeoutMs } = options
+  const deadline = deadlineFrom(timeoutMs)
+  if (deadline.problem !== undefined) {
+    return failedEvidence(NIP05_DOMAIN_COMPANION_EVIDENCE_IDS, options.subject, at, deadline.problem)
+  }
 
   // Only what is not given is fetched, and what is given is read by given()
   const documentPromise = options.nip05Document !== undefined || subject.name === undefined
     ? Promise.resolve(undefined)
-    : fetchNip05DocumentEvidence(options.subject, { fetch: options.fetch }).catch(() => undefined)
+    : fetchNip05DocumentEvidence(options.subject, { fetch: options.fetch, timeoutMs }).catch(() => undefined)
   const probePromise = options.httpsProbe !== undefined
     ? Promise.resolve(undefined)
-    : probeHttpsService(options.subject, { fetch: options.fetch })
+    : probeHttpsService(options.subject, { fetch: options.fetch, timeoutMs })
   const dnsPromise = options.dnsOwnerCheck !== undefined || options.checkDnsOwner === undefined
     ? Promise.resolve(undefined)
     // Called on the options it came with, and inside the promise, so a check
     // that throws at once is caught too
-    : new Promise<unknown>(resolve => resolve(options.checkDnsOwner!(subject.domain))).then(result => {
+    : withinDeadline('DNS owner check', timeoutMs, () => options.checkDnsOwner!(subject.domain)).then((result: unknown) => {
         if (typeof result === 'boolean') return { domain: subject.domain, matched: result }
         return result as DnsOwnerCheckEvidence | undefined
       }).catch(() => undefined)
@@ -1001,9 +1215,9 @@ export async function collectNip05DomainCompanionEvidence(
     documentPromise,
     probePromise,
     dnsPromise,
-    givenDocumentPromise,
-    givenProbePromise,
-    givenDnsPromise,
+    givenWithin(givenDocumentPromise, timeoutMs),
+    givenWithin(givenProbePromise, timeoutMs),
+    givenWithin(givenDnsPromise, timeoutMs),
   ])
 
   return resolveNip05DomainCompanionEvidence({
@@ -1157,6 +1371,18 @@ function defaultWebSocket(): NostrRelayWebSocketConstructor {
   return candidate
 }
 
+/**
+ * The socket is the caller's or the platform's, so closing it is best-effort:
+ * one whose close throws must not keep the fetch from settling.
+ */
+function closeQuietly(ws: NostrRelayWebSocket): void {
+  try {
+    ws.close()
+  } catch {
+    // Nothing more can be done with a socket that cannot be closed
+  }
+}
+
 function relaySubscriptionId(): string {
   return `nostr-veil-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
@@ -1205,65 +1431,80 @@ export async function fetchAddressableEventFromRelay(
 ): Promise<SignedEvent | undefined> {
   const subject = parseAddressSubject(options.subject)
   const WebSocketImpl = options.WebSocket ?? defaultWebSocket()
-  const timeoutMs = options.timeoutMs ?? 10_000
+  const deadline = deadlineFrom(options.timeoutMs, RELAY_TIMEOUT_MS)
+  if (deadline.problem !== undefined) throw new Error(deadline.problem)
   const subscriptionId = relaySubscriptionId()
 
   return new Promise((resolve, reject) => {
     let settled = false
     let latest: SignedEvent | undefined
     const ws = new WebSocketImpl(options.relayUrl)
+    let timeout: ReturnType<typeof setTimeout> | undefined
     const finish = (value: SignedEvent | undefined) => {
       if (settled) return
       settled = true
-      clearTimeout(timeout)
+      if (timeout !== undefined) clearTimeout(timeout)
       try {
         ws.send(JSON.stringify(['CLOSE', subscriptionId]))
       } catch {
         // Closing is best-effort after the evidence result is known.
       }
-      ws.close()
+      closeQuietly(ws)
       resolve(value)
     }
-    const timeout = setTimeout(() => finish(latest), timeoutMs)
-
-    ws.addEventListener('open', () => {
-      ws.send(JSON.stringify([
-        'REQ',
-        subscriptionId,
-        {
-          '#d': [subject.dTag],
-          authors: [subject.pubkey],
-          kinds: [subject.kind],
-          limit: 5,
-        },
-      ]))
-    })
-
-    ws.addEventListener('message', (message) => {
-      const data = relayMessage(message.data)
-      if (data === undefined || data[1] !== subscriptionId) return
-
-      if (data[0] === 'EVENT') {
-        const event = signedEventFromRelay(data[2])
-        if (event === undefined || eventAddress(event) !== options.subject) return
-        if (latest === undefined || event.created_at > latest.created_at) latest = event
-        return
-      }
-
-      if (data[0] === 'EOSE' || data[0] === 'CLOSED') {
-        finish(latest)
-      }
-    })
-
-    ws.addEventListener('error', () => {
-      if (settled) return
+    // The socket is the caller's or the platform's. One that cannot be
+    // listened to cannot answer: it fails the fetch at once, and no timer is
+    // left running for it
+    try {
+      listen()
+    } catch (error) {
       settled = true
-      clearTimeout(timeout)
-      ws.close()
-      reject(new Error(`WebSocket error while fetching ${options.subject} from ${options.relayUrl}`))
-    })
+      closeQuietly(ws)
+      reject(error)
+      return
+    }
+    if (!settled && deadline.ms !== undefined) timeout = setTimeout(() => finish(latest), deadline.ms)
 
-    ws.addEventListener('close', () => finish(latest))
+    function listen(): void {
+      ws.addEventListener('open', () => {
+        ws.send(JSON.stringify([
+          'REQ',
+          subscriptionId,
+          {
+            '#d': [subject.dTag],
+            authors: [subject.pubkey],
+            kinds: [subject.kind],
+            limit: 5,
+          },
+        ]))
+      })
+
+      ws.addEventListener('message', (message) => {
+        const data = relayMessage(message.data)
+        if (data === undefined || data[1] !== subscriptionId) return
+
+        if (data[0] === 'EVENT') {
+          const event = signedEventFromRelay(data[2])
+          if (event === undefined || eventAddress(event) !== options.subject) return
+          if (latest === undefined || event.created_at > latest.created_at) latest = event
+          return
+        }
+
+        if (data[0] === 'EOSE' || data[0] === 'CLOSED') {
+          finish(latest)
+        }
+      })
+
+      ws.addEventListener('error', () => {
+        if (settled) return
+        settled = true
+        if (timeout !== undefined) clearTimeout(timeout)
+        closeQuietly(ws)
+        reject(new Error(`WebSocket error while fetching ${options.subject} from ${options.relayUrl}`))
+      })
+
+      ws.addEventListener('close', () => finish(latest))
+    }
   })
 }
 
@@ -1273,7 +1514,10 @@ export async function probeCorrectionChannel(
 ): Promise<CorrectionChannelEvidence> {
   try {
     const fetch = options.fetch ?? defaultFetch()
-    const response = await fetch(url, { method: 'GET' })
+    const response = await withinDeadline('correction channel', options.timeoutMs, async (signal) => {
+      const answer = await fetch(url, withSignal({ method: 'GET' }, signal))
+      return answer
+    }, ownRequest(fetch))
     return {
       reachable: response.ok,
       url,
@@ -1290,6 +1534,7 @@ export async function collectListLabelerCompanionEvidence(
   options: CollectListLabelerCompanionEvidenceOptions,
 ): Promise<CompanionEvidence[]> {
   const givenListEventPromise = given(options.listEvent)
+  const givenSampleReviewPromise = given(options.sampleReview)
   const givenCorrectionPromise = typeof options.correctionChannel === 'string'
     ? Promise.resolve({ value: undefined })
     : given(options.correctionChannel)
@@ -1300,6 +1545,12 @@ export async function collectListLabelerCompanionEvidence(
     const summary = error instanceof Error ? error.message : 'list subject is invalid'
     return failedEvidence(LIST_LABELER_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
   }
+  // Each fetch and given promise below is waited on until the deadline
+  const { timeoutMs } = options
+  const deadline = deadlineFrom(timeoutMs)
+  if (deadline.problem !== undefined) {
+    return failedEvidence(LIST_LABELER_COMPANION_EVIDENCE_IDS, options.subject, at, deadline.problem)
+  }
 
   // Only what is not given is fetched, and what is given is read by given()
   const listEventPromise = options.listEvent !== undefined || options.relayUrl === undefined
@@ -1308,18 +1559,19 @@ export async function collectListLabelerCompanionEvidence(
         WebSocket: options.WebSocket,
         relayUrl: options.relayUrl,
         subject: options.subject,
-        timeoutMs: options.timeoutMs,
+        timeoutMs,
       }).catch(() => undefined)
 
   const correctionPromise = typeof options.correctionChannel === 'string'
-    ? probeCorrectionChannel(options.correctionChannel, { fetch: options.fetch })
+    ? probeCorrectionChannel(options.correctionChannel, { fetch: options.fetch, timeoutMs })
     : Promise.resolve(undefined)
 
-  const [fetchedListEvent, probedCorrection, givenListEvent, givenCorrection] = await Promise.all([
+  const [fetchedListEvent, probedCorrection, givenListEvent, givenCorrection, givenSampleReview] = await Promise.all([
     listEventPromise,
     correctionPromise,
-    givenListEventPromise,
-    givenCorrectionPromise,
+    givenWithin(givenListEventPromise, timeoutMs),
+    givenWithin(givenCorrectionPromise, timeoutMs),
+    givenWithin(givenSampleReviewPromise, timeoutMs),
   ])
 
   return resolveListLabelerCompanionEvidence({
@@ -1327,7 +1579,7 @@ export async function collectListLabelerCompanionEvidence(
     correctionChannel: typeof options.correctionChannel === 'string' ? probedCorrection : givenCorrection.value,
     listEvent: options.listEvent !== undefined ? givenListEvent.value : fetchedListEvent,
     requireSignature: options.requireSignature,
-    sampleReview: options.sampleReview,
+    sampleReview: options.sampleReview === undefined ? undefined : givenSampleReview.value,
     subject: options.subject,
   })
 }
