@@ -1,3 +1,11 @@
+## 0.42.1 (2026-11-29)
+
+### Bug Fixes
+
+- count a companion evidence observation only as it is written
+
+
+
 ## 0.42.0 (2026-11-28)
 
 ### Features
