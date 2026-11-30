@@ -1,3 +1,11 @@
+## 0.44.0 (2026-11-30)
+
+### Features
+
+- sign a deployment policy as JSON writes it, refusing what is not plain data
+
+
+
 ## 0.43.4 (2026-11-30)
 
 ### Bug Fixes
