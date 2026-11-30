@@ -282,7 +282,9 @@ function assertEvidenceRequirement(requirement: CompanionEvidenceRequirement, in
   const given: unknown = requirement.id
   const id = typeof given === 'string' ? given.trim() : ''
   if (id === '') throw new Error(`companionEvidence[${index}].id must be non-empty`)
-  assertNonNegativeInteger(requirement.maxAgeSeconds ?? 0, `companionEvidence[${index}].maxAgeSeconds`)
+  // Read once, so the window stored is the one checked
+  const window: unknown = requirement.maxAgeSeconds
+  assertNonNegativeInteger((window ?? 0) as number, `companionEvidence[${index}].maxAgeSeconds`)
   // A null label or subject is read as unset, as a null window is below
   const label = requirement.label ?? undefined
   const expectedSubject = requirement.expectedSubject ?? undefined
@@ -295,12 +297,11 @@ function assertEvidenceRequirement(requirement: CompanionEvidenceRequirement, in
 
   // The check above reads a null window as none, and so does this: a null is
   // not stored, because the verifier rejects one in a policy read from JSON.
-  const window: unknown = requirement.maxAgeSeconds
   return Object.freeze({
     id,
     ...(label === undefined ? {} : { label }),
     ...(expectedSubject === undefined ? {} : { expectedSubject }),
-    ...(window === undefined || window === null ? {} : { maxAgeSeconds: requirement.maxAgeSeconds }),
+    ...(window === undefined || window === null ? {} : { maxAgeSeconds: window as number }),
     required: requirement.required ?? true,
   })
 }
@@ -451,8 +452,10 @@ export function createDeploymentPolicy(
   const maxAgeSeconds = options.maxAgeSeconds ?? profile.maxAgeSeconds
   const minDistinctSigners = options.minDistinctSigners ?? profile.minDistinctSigners
   assertNonNegativeInteger(maxAgeSeconds, 'maxAgeSeconds')
-  if (options.maxFutureSeconds !== undefined) {
-    assertNonNegativeInteger(options.maxFutureSeconds, 'maxFutureSeconds')
+  // Each option is read once, so what is stored is what was checked
+  const maxFutureSeconds = options.maxFutureSeconds
+  if (maxFutureSeconds !== undefined) {
+    assertNonNegativeInteger(maxFutureSeconds, 'maxFutureSeconds')
     // The allowance is the upper end of the freshness window. With the window
     // off no date is checked, so the value would be stored and never used.
     if (maxAgeSeconds === 0) {
@@ -483,6 +486,7 @@ export function createDeploymentPolicy(
   if (acceptedPublishers !== undefined && options.requireNostrSignature === false) {
     throw new Error('requireNostrSignature cannot be false when acceptedPublishers is set: an unsigned event has no publisher')
   }
+  const expectedSubjectTagValue = options.expectedSubjectTagValue
 
   const policy: UseCaseDeploymentPolicy = Object.freeze({
     acceptedCircleIds: rawCircleIds,
@@ -492,11 +496,11 @@ export function createDeploymentPolicy(
     circleManifests,
     ...(companionEvidence.length === 0 ? {} : { companionEvidence }),
     ...(contributionBounds === undefined ? {} : { contributionBounds }),
-    expectedSubject: options.expectedSubject,
-    ...(options.expectedSubjectTagValue == null ? {} : { expectedSubjectTagValue: options.expectedSubjectTagValue }),
+    expectedSubject,
+    ...(expectedSubjectTagValue == null ? {} : { expectedSubjectTagValue }),
     id: options.id ?? profile.id,
     maxAgeSeconds,
-    ...(options.maxFutureSeconds === undefined ? {} : { maxFutureSeconds: options.maxFutureSeconds }),
+    ...(maxFutureSeconds === undefined ? {} : { maxFutureSeconds }),
     metricPolicies: cloneMetricPolicies(options.metricPolicies),
     minDistinctSigners,
     profile,

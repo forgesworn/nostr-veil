@@ -23,7 +23,7 @@ import {
   verifyProductionDeployment,
   verifyUseCaseProfile,
 } from '../../src/index.js'
-import type { EventTemplate, UseCaseProfile } from '../../src/index.js'
+import type { EventTemplate, UseCaseDeploymentPolicy, UseCaseProfile } from '../../src/index.js'
 
 // A policy inside a signed bundle arrives as JSON, and nothing checked its
 // shape. A field of the wrong type made the verifier throw, or switched its
@@ -554,5 +554,97 @@ describe('a metric named after a member every object has', () => {
 
     const production = verifyProductionDeployment(event, bundleOf(policy), { now: NOW, trustedPublishers: [operator] })
     expect(() => createProductionDecisionReport(production)).not.toThrow()
+  })
+})
+
+// An option given through a getter is read once, so what is stored is what was
+// checked, and an option is not read once an earlier one is found at fault
+describe('an option read once', () => {
+  // Answers one value when first read, and another after
+  const changing = (given: object, key: string, first: unknown, later: unknown) => {
+    const read = { count: 0 }
+    const options = Object.defineProperty({ ...given }, key, {
+      enumerable: true,
+      get: () => {
+        read.count += 1
+        return read.count === 1 ? first : later
+      },
+    })
+    return { options, read }
+  }
+  // Counts its reads, and throws if read at all
+  const unread = (given: object, key: string) => {
+    const read = { count: 0 }
+    const options = Object.defineProperty({ ...given }, key, {
+      enumerable: true,
+      get: (): never => {
+        read.count += 1
+        throw new Error(`${key} was read`)
+      },
+    })
+    return { options, read }
+  }
+
+  it.each([
+    ['expectedSubject', subject, '', (policy: UseCaseDeploymentPolicy) => policy.expectedSubject],
+    ['maxFutureSeconds', 30, 31, (policy: UseCaseDeploymentPolicy) => policy.maxFutureSeconds],
+    ['expectedSubjectTagValue', subject, 'ee'.repeat(32), (policy: UseCaseDeploymentPolicy) => policy.expectedSubjectTagValue],
+  ] as Array<[string, unknown, unknown, (policy: UseCaseDeploymentPolicy) => unknown]>)('stores the %s it checked', (key, first, later, stored) => {
+    const { options, read } = changing(gate, key, first, later)
+    const policy = createDeploymentPolicy(userProfile, options as never)
+
+    expect(read.count).toBe(1)
+    expect(stored(policy)).toBe(first)
+  })
+
+  it('stores the companion window it checked', () => {
+    const { options: requirement, read } = changing({ id: 'check' }, 'maxAgeSeconds', 600, -1)
+    const policy = createDeploymentPolicy(userProfile, { ...gate, companionEvidence: [requirement as never] })
+
+    expect(read.count).toBe(1)
+    expect(policy.companionEvidence?.[0].maxAgeSeconds).toBe(600)
+  })
+
+  it.each([
+    ['issuedAt', NOW - 10, NOW + 500],
+    ['expiresAt', NOW + 600, NOW + 700],
+  ] as Array<['issuedAt' | 'expiresAt', number, number]>)('stores the manifest %s it checked', (key, first, later) => {
+    const { options, read } = changing({ ...manifestFields, members: [...circle.members] }, key, first, later)
+    const built = createCircleManifest(options as never)
+
+    expect(read.count).toBe(1)
+    expect(built[key]).toBe(first)
+  })
+
+  it.each([
+    ['maxFutureSeconds', { maxAgeSeconds: -1 }, 'maxAgeSeconds must be a non-negative integer'],
+    ['expectedSubjectTagValue', { acceptedPublishers: [subject], requireNostrSignature: false }, 'requireNostrSignature cannot be false when acceptedPublishers is set'],
+  ] as Array<[string, Record<string, unknown>, string]>)('reads no %s once an earlier option is found at fault', (key, earlier, message) => {
+    const { options, read } = unread({ ...gate, ...earlier }, key)
+
+    expect(() => createDeploymentPolicy(userProfile, options as never)).toThrow(message)
+    expect(read.count).toBe(0)
+  })
+
+  it('reads no companion window once the requirement\'s id is found at fault', () => {
+    const { options: requirement, read } = unread({ id: '' }, 'maxAgeSeconds')
+
+    expect(() => createDeploymentPolicy(userProfile, { ...gate, companionEvidence: [requirement as never] }))
+      .toThrow('companionEvidence[0].id must be non-empty')
+    expect(read.count).toBe(0)
+  })
+
+  it('reads no manifest expiry once its issue time is found at fault', () => {
+    const { options, read } = unread({ ...manifestFields, members: [...circle.members], issuedAt: -1 }, 'expiresAt')
+
+    expect(() => createCircleManifest(options as never)).toThrow('issuedAt must be a non-negative Unix timestamp')
+    expect(read.count).toBe(0)
+  })
+
+  it('names the earlier of two faults', () => {
+    expect(() => createDeploymentPolicy(userProfile, { ...gate, companionEvidence: [{ id: 'check', maxAgeSeconds: -1, label: '' }] }))
+      .toThrow('companionEvidence[0].maxAgeSeconds must be a non-negative integer')
+    expect(() => createCircleManifest({ ...manifestFields, members: [...circle.members], issuedAt: -1, expiresAt: -1 }))
+      .toThrow('issuedAt must be a non-negative Unix timestamp')
   })
 })

@@ -131,9 +131,13 @@ function manifestStatus(value: CircleManifestStatus | undefined): CircleManifest
 }
 
 export function createCircleManifest(options: CreateCircleManifestOptions): CircleManifest {
-  assertSafeUnix(options.issuedAt, 'issuedAt')
-  assertSafeUnix(options.expiresAt, 'expiresAt')
-  if (options.expiresAt !== undefined && options.expiresAt <= options.issuedAt) {
+  // Each date is read once, so what is stored is what was checked, and the
+  // expiry is not read once the issue time is found at fault
+  const issuedAt = options.issuedAt
+  assertSafeUnix(issuedAt, 'issuedAt')
+  const expiresAt = options.expiresAt
+  assertSafeUnix(expiresAt, 'expiresAt')
+  if (expiresAt !== undefined && expiresAt <= issuedAt) {
     throw new Error('expiresAt must be greater than issuedAt')
   }
 
@@ -148,8 +152,8 @@ export function createCircleManifest(options: CreateCircleManifestOptions): Circ
     circleId: computeCircleId([...members]),
     ...(contact === undefined ? {} : { contact }),
     ...(evidenceProcess === undefined ? {} : { evidenceProcess }),
-    ...(options.expiresAt === undefined ? {} : { expiresAt: options.expiresAt }),
-    issuedAt: options.issuedAt,
+    ...(expiresAt === undefined ? {} : { expiresAt }),
+    issuedAt,
     members,
     name: assertNonEmpty(options.name, 'name'),
     ...(policyUri === undefined ? {} : { policyUri }),
