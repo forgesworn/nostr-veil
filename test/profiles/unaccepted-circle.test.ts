@@ -233,11 +233,14 @@ describe('a proof from a circle the deployment does not accept', () => {
     const afterABadField = { acceptedCircleIds: [accepted.circleId], contributionBounds: { aaa: { min: 'x' }, zzz: unreadable }, now: NOW }
     const underABadAggregate = { acceptedCircleIds: [accepted.circleId], aggregate: 'nope', contributionBounds: { zzz: unreadable }, now: NOW }
     const underABlankName = { acceptedCircleIds: [accepted.circleId], contributionBounds: { ' ': unreadable, zzz: unreadable }, now: NOW }
+    const underAnEmptyName = { acceptedCircleIds: [accepted.circleId], contributionBounds: { '': unreadable, zzz: unreadable }, now: NOW }
     const proofErrors = (options: unknown) => (verifyUseCaseProfile(accepted.event, profile, options as never).errors ?? [])
       .filter(error => error.startsWith('event[0] proof: '))
 
     expect(proofErrors(afterABadBound)).toEqual(['event[0] proof: contributionBounds.aaa must be an object with min, max, integer or required'])
     expect(proofErrors(underABlankName)).toEqual(['event[0] proof: contributionBounds metric name must be non-empty'])
+    // A guard: an empty name stops reading as a blank one does
+    expect(proofErrors(underAnEmptyName)).toEqual(['event[0] proof: contributionBounds metric name must be non-empty'])
     expect(proofErrors(underABadAggregate)).toEqual(['event[0] proof: requireAggregate must be one of median, mean, sum, min, max or custom'])
     expect(proofErrors(afterABadField)).toEqual(['event[0] proof: contributionBounds.aaa.min must be a finite number'])
   })
