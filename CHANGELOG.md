@@ -1,3 +1,11 @@
+## 0.43.4 (2026-11-30)
+
+### Bug Fixes
+
+- read each option of the policy and manifest builders once
+
+
+
 ## 0.43.3 (2026-11-30)
 
 ### Bug Fixes
