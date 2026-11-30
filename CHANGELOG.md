@@ -1,3 +1,11 @@
+## 0.44.1 (2026-11-30)
+
+### Bug Fixes
+
+- read the accepted publishers and the bundle signer's options once
+
+
+
 ## 0.44.0 (2026-11-30)
 
 ### Features
