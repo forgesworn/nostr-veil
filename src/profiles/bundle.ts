@@ -64,21 +64,21 @@ export interface DeploymentBundleVerification {
 const HEX64_RE = /^[0-9a-f]{64}$/
 const HEX128_RE = /^[0-9a-f]{128}$/
 
-function assertHex64(value: string, label: string): void {
-  if (!HEX64_RE.test(value)) {
+function assertHex64(value: unknown, label: string): asserts value is string {
+  if (typeof value !== 'string' || !HEX64_RE.test(value)) {
     throw new Error(`${label} must be a 64-character lowercase hex string`)
   }
 }
 
-function assertSafeUnix(value: number | undefined, label: string): void {
-  if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+function assertSafeUnix(value: unknown, label: string): asserts value is number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     throw new Error(`${label} must be a non-negative Unix timestamp`)
   }
 }
 
-function assertNonEmpty(value: string, label: string): string {
-  if (value.trim() === '') throw new Error(`${label} must be non-empty`)
-  return value
+// A string, as the verifier turns away a bundle whose id is not one
+function assertNonEmpty(value: unknown, label: string): asserts value is string {
+  if (typeof value !== 'string' || value.trim() === '') throw new Error(`${label} must be non-empty`)
 }
 
 function stableStringify(value: unknown): string {
@@ -268,27 +268,34 @@ export function createSignedDeploymentBundle(
   policy: UseCaseDeploymentPolicy,
   options: CreateSignedDeploymentBundleOptions,
 ): SignedDeploymentBundle {
-  assertNonEmpty(options.id, 'id')
-  assertSafeUnix(options.issuedAt, 'issuedAt')
-  assertSafeUnix(options.expiresAt, 'expiresAt')
-  if (options.expiresAt !== undefined && options.expiresAt <= options.issuedAt) {
-    throw new Error('expiresAt must be greater than issuedAt')
+  // Each option is read once, in this order, so what is checked is what is
+  // signed and held, and none is read once an earlier one is found at fault
+  const id: unknown = options.id
+  assertNonEmpty(id, 'id')
+  const issuedAt: unknown = options.issuedAt
+  assertSafeUnix(issuedAt, 'issuedAt')
+  const expiresAt: unknown = options.expiresAt
+  if (expiresAt !== undefined) {
+    assertSafeUnix(expiresAt, 'expiresAt')
+    if (expiresAt <= issuedAt) throw new Error('expiresAt must be greater than issuedAt')
   }
-  assertHex64(options.privateKey, 'privateKey')
+  const privateKey: unknown = options.privateKey
+  assertHex64(privateKey, 'privateKey')
+  const key = hexToBytes(privateKey)
   // Signed and handed back as JSON writes it, frozen, so the bundle holds what was signed
   const signed = signedPolicy(policy)
 
-  const signer = bytesToHex(schnorr.getPublicKey(hexToBytes(options.privateKey)))
+  const signer = bytesToHex(schnorr.getPublicKey(key))
   const payload: DeploymentBundlePayload = {
     version: 1,
     type: DEPLOYMENT_BUNDLE_TYPE,
-    ...(options.expiresAt === undefined ? {} : { expiresAt: options.expiresAt }),
-    id: options.id,
-    issuedAt: options.issuedAt,
+    ...(expiresAt === undefined ? {} : { expiresAt }),
+    id,
+    issuedAt,
     policy: signed,
     signer,
   }
-  const signature = bytesToHex(schnorr.sign(deploymentBundleDigest(payload), hexToBytes(options.privateKey)))
+  const signature = bytesToHex(schnorr.sign(deploymentBundleDigest(payload), key))
 
   return Object.freeze({
     ...payload,

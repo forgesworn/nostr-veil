@@ -350,3 +350,141 @@ describe('signing a policy that is not plain data', () => {
     expect(signedCount).toBe(plain.length)
   })
 })
+
+// The signer reads each of its own options once, so what it checks is what it
+// signs and holds, and it returns no bundle that its own verifier turns away
+describe("the signer's own options", () => {
+  const at = packageAssertion.created_at ?? 0
+  const built = bundle().policy
+  const otherKey = '66'.repeat(32)
+  const pubOf = (key: string) => signEvent({ kind: 1, tags: [], content: '', created_at: 1 }, key).pubkey
+  type Options = Parameters<typeof createSignedDeploymentBundle>[1]
+  // Options read through getters, each giving its first answer on its first
+  // read and its second, where there is one, on any read after
+  const readCounted = (fields: Record<string, readonly unknown[]>) => {
+    const reads: Record<string, number> = {}
+    const options = {}
+    for (const [name, answers] of Object.entries(fields)) {
+      reads[name] = 0
+      Object.defineProperty(options, name, {
+        enumerable: true,
+        get: () => {
+          reads[name] += 1
+          return reads[name] === 1 || answers.length === 1 ? answers[0] : answers[1]
+        },
+      })
+    }
+    return { options: options as Options, reads }
+  }
+  const sound = { id: ['gate'], issuedAt: [at], expiresAt: [at + 600], privateKey: [BUNDLE_PUBLISHER_KEY] }
+
+  it('reads each option once', () => {
+    const { options, reads } = readCounted(sound)
+    createSignedDeploymentBundle(built, options)
+
+    expect(reads).toEqual({ id: 1, issuedAt: 1, expiresAt: 1, privateKey: 1 })
+  })
+
+  it('signs and holds the options it checked, with the key it checked', () => {
+    const { options } = readCounted({ id: ['gate', 'other'], issuedAt: [at, -5], expiresAt: [at + 600, undefined], privateKey: [BUNDLE_PUBLISHER_KEY, otherKey] })
+    const signedBundle = createSignedDeploymentBundle(built, options)
+    const verified = verifySignedDeploymentBundle(signedBundle, { now: at, trustedPublishers: [pubOf(BUNDLE_PUBLISHER_KEY)] })
+
+    expect([signedBundle.id, signedBundle.issuedAt, signedBundle.expiresAt, signedBundle.signer]).toEqual(['gate', at, at + 600, pubOf(BUNDLE_PUBLISHER_KEY)])
+    expect(verified.valid, verified.errors.join('; ')).toBe(true)
+  })
+
+  it('signs a bundle with no expiry, given none or an undefined one, and holds none', () => {
+    const signed: SignedDeploymentBundle[] = []
+    const sign = () => {
+      signed.push(createSignedDeploymentBundle(built, { id: 'gate', issuedAt: at, privateKey: BUNDLE_PUBLISHER_KEY }))
+      signed.push(createSignedDeploymentBundle(built, { id: 'gate', issuedAt: at, expiresAt: undefined, privateKey: BUNDLE_PUBLISHER_KEY }))
+    }
+
+    expect(sign).not.toThrow()
+    expect(signed.map(signedBundle => Object.hasOwn(signedBundle, 'expiresAt'))).toEqual([false, false])
+    expect(signed.map(signedBundle => verifySignedDeploymentBundle(signedBundle, { now: at, trustedPublishers: [signedBundle.signer] }).valid)).toEqual([true, true])
+  })
+
+  const refused: Array<[string, Record<string, unknown>, string]> = [
+    ['an id given as a String object', { id: new String('gate') }, 'id must be non-empty'],
+    ['an id given as an object with a trim method', { id: { trim: () => 'gate' } }, 'id must be non-empty'],
+    ['an id that is a number', { id: 5 }, 'id must be non-empty'],
+    ['an id left out', { id: undefined }, 'id must be non-empty'],
+    ['an issue time left out', { issuedAt: undefined }, 'issuedAt must be a non-negative Unix timestamp'],
+    ['an expiry of null', { expiresAt: null }, 'expiresAt must be a non-negative Unix timestamp'],
+    ['a key given as a String object', { privateKey: new String(BUNDLE_PUBLISHER_KEY) }, 'privateKey must be a 64-character lowercase hex string'],
+  ]
+
+  it.each(refused)('refuses %s', (_given, change, message) => {
+    const options = { id: 'gate', issuedAt: at, expiresAt: at + 600, privateKey: BUNDLE_PUBLISHER_KEY, ...change } as Options
+
+    expect(() => createSignedDeploymentBundle(built, options)).toThrow(message)
+  })
+
+  // A policy that is not plain data, so a fault in the options must be found first
+  const notPlain = { ...built, note: () => 1 }
+  const faults: Array<[string, Record<string, readonly unknown[]>, string, readonly string[]]> = [
+    ['an id', { id: [''] }, 'id must be non-empty', ['issuedAt', 'expiresAt', 'privateKey']],
+    ['an issue time', { issuedAt: [-1] }, 'issuedAt must be a non-negative Unix timestamp', ['expiresAt', 'privateKey']],
+    ['an expiry', { expiresAt: [at] }, 'expiresAt must be greater than issuedAt', ['privateKey']],
+    ['a key', { privateKey: ['zz'] }, 'privateKey must be a 64-character lowercase hex string', []],
+  ]
+
+  it.each(faults)('reads no option after %s found at fault, and finds it before the policy is read', (_given, change, message, unread) => {
+    const { options, reads } = readCounted({ ...sound, ...change })
+
+    expect(() => createSignedDeploymentBundle(notPlain as UseCaseDeploymentPolicy, options)).toThrow(message)
+    expect(unread.map(name => reads[name])).toEqual(unread.map(() => 0))
+  })
+
+  // Each option over values a caller can pass: whether the signer signs, and
+  // [first answer, answer after]. Where it signs, it holds what it read first,
+  // and its own verifier accepts the bundle as given and as JSON.
+  const kinds: Array<[string, string, 'signs' | 'refuses', readonly unknown[]]> = [
+    ['id', 'a String object', 'refuses', [new String('gate')]],
+    ['id', 'an object with a trim method', 'refuses', [{ trim: () => 'gate' }]],
+    ['id', 'blank', 'refuses', ['   ']],
+    ['id', 'a String object, then a string', 'refuses', [new String('gate'), 'gate']],
+    ['id', 'a string, then another', 'signs', ['gate', 'other']],
+    ['id', 'a string, then a number', 'signs', ['gate', 5]],
+    ['issuedAt', 'left out', 'refuses', [undefined]],
+    ['issuedAt', 'left out, then a time', 'refuses', [undefined, at]],
+    ['issuedAt', 'null', 'refuses', [null]],
+    ['issuedAt', 'a fraction', 'refuses', [at + 0.5]],
+    ['issuedAt', 'an unsafe integer', 'refuses', [2 ** 53]],
+    ['issuedAt', 'a Number object', 'refuses', [new Number(at)]],
+    ['issuedAt', 'a time, then a negative one', 'signs', [at, -5]],
+    ['expiresAt', 'left out', 'signs', [undefined]],
+    ['expiresAt', 'a string', 'refuses', [String(at + 600)]],
+    ['expiresAt', 'a fraction', 'refuses', [at + 600.5]],
+    ['expiresAt', 'an unsafe integer', 'refuses', [2 ** 53 + 2]],
+    ['expiresAt', 'a time, then none', 'signs', [at + 600, undefined]],
+    ['expiresAt', 'a time, then one before the issue time', 'signs', [at + 600, at - 1]],
+    ['privateKey', 'upper case', 'refuses', ['ab'.repeat(32).toUpperCase()]],
+    ['privateKey', 'a String object, then the key', 'refuses', [new String(BUNDLE_PUBLISHER_KEY), BUNDLE_PUBLISHER_KEY]],
+    ['privateKey', 'a key, then another', 'signs', [BUNDLE_PUBLISHER_KEY, otherKey]],
+  ]
+
+  it.each(kinds)('given %s as %s, %s', (name, _what, outcome, answers) => {
+    const { options } = readCounted({ ...sound, [name]: answers })
+    let signedBundle: SignedDeploymentBundle | undefined
+    let refusal: unknown
+    try {
+      signedBundle = createSignedDeploymentBundle(built, options)
+    } catch (error) {
+      refusal = error
+    }
+
+    expect(signedBundle === undefined ? 'refuses' : 'signs', String(refusal)).toBe(outcome)
+    if (signedBundle === undefined) return
+    const held = signedBundle
+    const checked = { id: 'gate', issuedAt: at, expiresAt: at + 600, privateKey: BUNDLE_PUBLISHER_KEY, [name]: answers[0] }
+    const verify = (given: SignedDeploymentBundle) => verifySignedDeploymentBundle(given, { now: at, trustedPublishers: [held.signer] })
+    const asObject = verify(held)
+    const asJson = verify(JSON.parse(JSON.stringify(held)) as SignedDeploymentBundle)
+
+    expect([asObject.valid, asJson.valid], asObject.errors.concat(asJson.errors).join('; ')).toEqual([true, true])
+    expect([held.id, held.issuedAt, held.expiresAt, held.signer]).toEqual([checked.id, checked.issuedAt, checked.expiresAt, pubOf(checked.privateKey as string)])
+  })
+})
