@@ -1,3 +1,11 @@
+## 0.43.3 (2026-11-30)
+
+### Bug Fixes
+
+- hold a deployment policy to each metric policy as it was checked
+
+
+
 ## 0.43.2 (2026-11-30)
 
 ### Bug Fixes
