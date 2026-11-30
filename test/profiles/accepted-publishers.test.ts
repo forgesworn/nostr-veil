@@ -270,6 +270,9 @@ describe('creating a policy that names its publishers', () => {
 
     expect(create([])).toThrow('acceptedPublishers must be a list of at least one publisher key')
     expect(create(PUBLISHER)).toThrow('acceptedPublishers must be a list of at least one publisher key')
+    expect(create(null)).toThrow('acceptedPublishers must be a list of at least one publisher key')
+    expect(create(new Set([PUBLISHER]))).toThrow('acceptedPublishers must be a list of at least one publisher key')
+    expect(create({ 0: PUBLISHER, length: 1 })).toThrow('acceptedPublishers must be a list of at least one publisher key')
     expect(create([PUBLISHER, 'npub1example']))
       .toThrow('acceptedPublishers[1] must be a 64-character lowercase hex string')
     expect(create([PUBLISHER.toUpperCase()]))

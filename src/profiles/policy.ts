@@ -354,15 +354,20 @@ function acceptedPublisherProblems(publishers: unknown): Array<{ message: string
 
 function checkedAcceptedPublishers(publishers: readonly string[] | undefined): readonly string[] | undefined {
   if (publishers === undefined) return undefined
-  const problems = acceptedPublisherProblems(publishers)
+  // Read once, by index as the check reads it, so the list stored is the list
+  // checked. A list's holes are read as undefined, as the check reads them.
+  const given: unknown = publishers
+  const read: unknown = Array.isArray(given) ? Array.from({ length: given.length }, (_, index) => given[index] as unknown) : given
+  const problems = acceptedPublisherProblems(read)
   if (problems.length > 0) throw new Error(problems.map(problem => problem.message).join('; '))
 
+  const checked = read as readonly string[]
   const seen = new Set<string>()
-  for (const [index, publisher] of publishers.entries()) {
+  for (const [index, publisher] of checked.entries()) {
     if (seen.has(publisher)) throw new Error(`acceptedPublishers[${index}] is duplicated`)
     seen.add(publisher)
   }
-  return Object.freeze([...publishers])
+  return Object.freeze(checked)
 }
 
 function acceptedCircleIds(ids: readonly string[]): readonly string[] {
