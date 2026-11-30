@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { assertion as packageAssertion } from '../../examples/use-cases/release-package-maintainer-reputation.js'
 import {
@@ -7,8 +9,10 @@ import {
   createSignedDeploymentBundle,
   signEvent,
   verifyDeploymentBundle,
+  verifyProductionDeployment,
+  verifySignedDeploymentBundle,
 } from '../../src/index.js'
-import type { EventTemplate, SignedDeploymentBundle } from '../../src/index.js'
+import type { EventTemplate, SignedDeploymentBundle, UseCaseDeploymentPolicy } from '../../src/index.js'
 
 const BUNDLE_PUBLISHER_KEY = '44'.repeat(32)
 const RELAY_PUBLISHER_KEY = '55'.repeat(32)
@@ -126,5 +130,223 @@ describe('signed deployment bundles', () => {
     expect(noTrustAnchor.valid).toBe(false)
     expect(noTrustAnchor.errors.join('; ')).toContain('no trusted bundle publishers configured')
     expect((noTrustAnchor.issues ?? []).map(issue => issue.code)).toContain('bundle.trusted_publishers_missing')
+  })
+})
+
+// A bundle signs its policy as JSON writes it and holds that copy, frozen, so a
+// verifier applies to the bundle what was signed. A policy that is not plain
+// data is refused, so nothing in it is dropped or changed without a word.
+describe('signing a policy that is not plain data', () => {
+  const at = packageAssertion.created_at ?? 0
+  const built = bundle().policy
+  const event = signEvent(packageAssertion, RELAY_PUBLISHER_KEY)
+  const sign = (policy: unknown) => createSignedDeploymentBundle(policy as UseCaseDeploymentPolicy, {
+    expiresAt: at + 600,
+    id: 'plain-data',
+    issuedAt: at,
+    privateKey: BUNDLE_PUBLISHER_KEY,
+  })
+  // The bundle decided as given and as read back from its JSON
+  const decided = (signedBundle: SignedDeploymentBundle) => {
+    const options = { now: at, trustedPublishers: [signedBundle.signer] }
+    const asObject = verifyProductionDeployment([event], signedBundle, options)
+    const asJson = verifyProductionDeployment([event], JSON.parse(JSON.stringify(signedBundle)) as SignedDeploymentBundle, options)
+    return { asObject: [asObject.decision, asObject.errors], asJson: [asJson.decision, asJson.errors] }
+  }
+  // As many objects as given, each holding the next
+  const nest = (levels: number): object => {
+    let inner: object = {}
+    for (let level = 1; level < levels; level += 1) inner = { next: inner }
+    return inner
+  }
+  // A value's own fields, each read from its descriptor, with nothing refused:
+  // what a bundle that signs the value must hold
+  const ownFields = (value: unknown): unknown => {
+    if (value === null || typeof value !== 'object') return value
+    const copy: object = Array.isArray(value) ? [] : {}
+    for (const name of Reflect.ownKeys(value)) {
+      const field = Object.getOwnPropertyDescriptor(value, name)
+      if (typeof name !== 'string' || field?.enumerable !== true || !('value' in field)) continue
+      Object.defineProperty(copy, name, { value: ownFields(field.value), enumerable: true, writable: true, configurable: true })
+    }
+    return copy
+  }
+  // Every object and list in a value
+  const parts = (value: unknown): unknown[] =>
+    value !== null && typeof value === 'object' ? [value, ...Object.values(value).flatMap(parts)] : []
+  // A proxy that answers a read of one name otherwise than its target holds it.
+  // JSON reads a value that way, and the signer reads its own fields.
+  const answering = (target: object, name: string, answer: unknown): object =>
+    new Proxy(target, { get: (inner, field) => (field === name ? answer : Reflect.get(inner, field)) })
+  // Names like numbers, made out of order, as any object lists those like indices first
+  const madeOutOfOrder = (target: object): object => {
+    for (const [index, name] of ['1', '0', 'b', '4294967294', '4294967295', '4294967296', '01', '-1'].entries()) {
+      Object.defineProperty(target, name, { value: index, enumerable: true, writable: true, configurable: true })
+    }
+    return target
+  }
+
+  // The assertion's rank is under 99, so each of these turns it away where read
+  class AtLeastNinetyNine {
+    get min() {
+      return 99
+    }
+  }
+  const circular: Record<string, unknown> = { min: 99 }
+  circular.self = circular
+  const shared = { required: true, min: 80, max: 100 }
+  const circleId = 'ab'.repeat(32)
+  const otherCircleId = 'cd'.repeat(32)
+  const rawJson = (JSON as unknown as { rawJSON?: (text: string) => object }).rawJSON
+
+  // Each row makes its policy afresh, as some hold proxies that count their reads
+  const refused: Array<[string, () => unknown, string]> = [
+    ['a class instance', () => ({ ...built, metricPolicies: { rank: new AtLeastNinetyNine() } }), 'policy.metricPolicies.rank is not a plain object or list'],
+    ['an object that inherits its fields', () => ({ ...built, metricPolicies: { rank: Object.create({ min: 99 }) as object } }), 'policy.metricPolicies.rank is not a plain object or list'],
+    ['a getter', () => ({ ...built, metricPolicies: { rank: { get min() { return 99 } } } }), 'policy.metricPolicies.rank.min is read through an accessor'],
+    ['a setter', () => ({ ...built, metricPolicies: { rank: Object.defineProperty({}, 'min', { enumerable: true, set: () => undefined }) } }), 'policy.metricPolicies.rank.min is read through an accessor'],
+    ['a field that is not enumerable', () => ({ ...built, metricPolicies: { rank: Object.defineProperty({}, 'min', { value: 99 }) } }), 'policy.metricPolicies.rank.min is not enumerable'],
+    ['a profile bound given by a class', () => ({ ...built, profile: { ...built.profile, metrics: built.profile.metrics.map((metric, index) => (index === 0 ? { ...metric, contribution: new AtLeastNinetyNine() } : metric)) } }), 'policy.profile.metrics[0].contribution is not a plain object or list'],
+    ['a boxed primitive', () => ({ ...built, note: new Boolean(true) }), 'policy.note is not a plain object or list'],
+    ['a boxed primitive passed off as an object', () => ({ ...built, note: Object.setPrototypeOf(new Boolean(true), Object.prototype) as object }), 'policy.note is written otherwise as JSON'],
+    ['a proxy whose own field reads otherwise', () => ({ ...built, metricPolicies: { rank: answering({ min: 80 }, 'min', 99) } }), 'policy.metricPolicies.rank.min is written otherwise as JSON'],
+    // Has no field when the signer reads it, and one when JSON writes it
+    ['a proxy whose fields change between reads', () => {
+      let reads = 0
+      return { ...built, metricPolicies: { rank: new Proxy({}, { ownKeys: () => ['min'], getOwnPropertyDescriptor: () => (reads++ === 0 ? undefined : { value: 99, enumerable: true, configurable: true, writable: true }), get: (target, name) => (name === 'min' ? 99 : Reflect.get(target, name)) }) } }
+    }, 'policy.metricPolicies.rank.min is written otherwise as JSON'],
+    ['a function', () => ({ ...built, rejectUnknownMetrics: () => true }), 'policy.rejectUnknownMetrics is a function'],
+    ['a function listed before a symbol', () => ({ ...built, metricPolicies: { rank: { a: () => 1, [Symbol('note')]: 1 } } }), 'policy.metricPolicies.rank.a is a function'],
+    ['a date', () => ({ ...built, circleManifests: [{ ...built.circleManifests?.[0], issuedAt: new Date(at * 1000) }] }), 'policy.circleManifests[0].issuedAt is not a plain object or list'],
+    ['a list holding undefined', () => ({ ...built, acceptedCircleIds: [undefined] }), 'policy.acceptedCircleIds[0] is undefined'],
+    ['a list with a gap', () => ({ ...built, acceptedCircleIds: Object.assign(new Array<string>(2), { 1: circleId }) }), 'policy.acceptedCircleIds has a gap'],
+    ['a list with a named field', () => ({ ...built, acceptedCircleIds: Object.assign([circleId], { note: 'unsigned' }) }), 'policy.acceptedCircleIds[note] is not an entry of its list'],
+    // Past the last index a list can have: a field, which could hide a gap
+    ['a list with a field named like an index', () => ({ ...built, acceptedCircleIds: Object.assign(new Array<string>(2), { 1: circleId, 4294967295: 'unsigned' }) }), 'policy.acceptedCircleIds[4294967295] is not an entry of its list'],
+    ['a list whose length is not a number', () => ({ ...built, acceptedCircleIds: new Proxy([circleId], { getOwnPropertyDescriptor: (target, name) => (name === 'length' ? { value: { valueOf: () => 1 }, writable: true, enumerable: false, configurable: false } : Reflect.getOwnPropertyDescriptor(target, name)) }) }), 'policy.acceptedCircleIds has a length that is not a number'],
+    ['a big integer', () => ({ ...built, minDistinctSigners: 1n }), 'policy.minDistinctSigners is a bigint'],
+    ['a value that holds itself', () => ({ ...built, metricPolicies: { rank: circular } }), 'policy.metricPolicies.rank.self holds itself'],
+    ['a field under a symbol', () => ({ ...built, metricPolicies: { rank: { min: 99, [Symbol('note')]: 1 } } }), 'policy.metricPolicies.rank has a field under a symbol'],
+    // Listed when the signer first lists the fields, and not after
+    ['a field under a symbol listed only once', () => {
+      const note = Symbol('note')
+      let listings = 0
+      return { ...built, metricPolicies: { rank: new Proxy({ min: 80, [note]: 1 }, { ownKeys: target => (listings++ === 0 ? Reflect.ownKeys(target) : ['min']) }) } }
+    }, 'policy.metricPolicies.rank has a field under a symbol'],
+    // Listed or read one way when the signer first reads them, and another way after
+    ['a proxy listing a field only after its first listing', () => {
+      let listings = 0
+      return { ...built, metricPolicies: { rank: new Proxy({ min: 80, max: 85 }, { ownKeys: target => (listings++ === 0 ? ['min'] : Reflect.ownKeys(target)) }) } }
+    }, 'policy.metricPolicies.rank.max is written otherwise as JSON'],
+    ['a proxy listing a field only on its first listing', () => {
+      let listings = 0
+      return { ...built, metricPolicies: { rank: new Proxy({ min: 80, max: 85 }, { ownKeys: target => (listings++ === 0 ? Reflect.ownKeys(target) : ['min']) }) } }
+    }, 'policy.metricPolicies.rank.max is written otherwise as JSON'],
+    ['a proxy whose field reads otherwise after its first read', () => {
+      let reads = 0
+      return { ...built, metricPolicies: { rank: new Proxy({ min: 99 }, { getOwnPropertyDescriptor: (target, name) => (name === 'min' && reads++ === 0 ? { value: 80, writable: true, enumerable: true, configurable: true } : Reflect.getOwnPropertyDescriptor(target, name)) }) } }
+    }, 'policy.metricPolicies.rank.min is written otherwise as JSON'],
+    ['a proxy listing a symbol before a function', () => ({ ...built, metricPolicies: { rank: new Proxy({ a: () => 1, [Symbol.for('note')]: 1 }, { ownKeys: () => [Symbol.for('note'), 'a'] }) } }), 'policy.metricPolicies.rank has a field under a symbol'],
+    // Made in another realm, as a vm context makes them, so with that realm's prototypes
+    ['an object made in another realm', () => ({ ...built, metricPolicies: { rank: runInNewContext('({ min: 99 })') as object } }), 'policy.metricPolicies.rank is not a plain object or list'],
+    ['a list made in another realm', () => ({ ...built, acceptedCircleIds: runInNewContext(`[${JSON.stringify(circleId)}]`) as string[] }), 'policy.acceptedCircleIds is not a plain object or list'],
+    ['a list given the object prototype', () => ({ ...built, acceptedCircleIds: Object.setPrototypeOf([circleId], Object.prototype) as string[] }), 'policy.acceptedCircleIds is not a plain object or list'],
+    ['an object given the list prototype', () => ({ ...built, metricPolicies: { rank: Object.setPrototypeOf({ min: 80 }, Array.prototype) as object } }), 'policy.metricPolicies.rank is not a plain object or list'],
+    ['a value nested past the limit', () => ({ ...built, note: nest(100) }), 'policy is nested more than 100 levels deep'],
+    ...(rawJson === undefined ? [] : [['a raw JSON value', () => ({ ...built, note: rawJson('7') }), 'policy.note is written otherwise as JSON'] as [string, () => unknown, string]]),
+    ['a list that JSON reads as longer', () => ({ ...built, acceptedCircleIds: answering([circleId], 'length', 2) }), 'policy.acceptedCircleIds is written otherwise as JSON'],
+    ['a list entry that JSON reads otherwise', () => ({ ...built, acceptedCircleIds: answering([circleId], '0', otherCircleId) }), 'policy.acceptedCircleIds[0] is written otherwise as JSON'],
+    ['a number that JSON reads as a string', () => ({ ...built, note: answering({ count: 2 }, 'count', '2') }), 'policy.note.count is written otherwise as JSON'],
+    ['a field that JSON leaves out', () => ({ ...built, metricPolicies: { rank: answering({ required: true, max: 85 }, 'max', undefined) } }), 'policy.metricPolicies.rank.max is written otherwise as JSON'],
+    ['an object that JSON writes as a list', () => ({ ...built, note: answering({ 0: circleId }, 'toJSON', () => [circleId]) }), 'policy.note is written otherwise as JSON'],
+    ['a policy that JSON writes as nothing', () => answering({ ...built }, 'toJSON', () => undefined), 'policy is written otherwise as JSON'],
+    // JSON writes the names as listed, and an object read back lists those like indices first
+    ['a proxy listing a name before one like an index', () => ({ ...built, note: new Proxy({ rank: 1, 0: 2 }, { ownKeys: () => ['rank', '0'] }) }), 'policy is written otherwise as JSON'],
+  ]
+  const plain: Array<[string, () => unknown]> = [
+    ['the policy as built', () => built],
+    ['an object with no prototype', () => ({ ...built, metricPolicies: Object.assign(Object.create(null) as object, { rank: { min: 80 } }) })],
+    ['a list with no prototype', () => ({ ...built, acceptedCircleIds: Object.setPrototypeOf([circleId], null) as string[] })],
+    ['an object made in another realm with no prototype', () => ({ ...built, metricPolicies: runInNewContext('const rank = Object.create(null); rank.min = 80; const map = Object.create(null); map.rank = rank; map') as object })],
+    ['a null', () => ({ ...built, note: null })],
+    ['negative zero', () => ({ ...built, note: -0 })],
+    ['a value held twice', () => ({ ...built, metricPolicies: { rank: shared, downloads: shared } })],
+    ['a value nested to the limit', () => ({ ...built, note: nest(99) })],
+    ['a field left undefined', () => ({ ...built, expectedSubjectTagValue: undefined })],
+    ['an entry of a map left undefined', () => ({ ...built, metricPolicies: { rank: undefined } })],
+    ['names like numbers made out of order', () => ({ ...built, note: madeOutOfOrder({}) })],
+    ['names like numbers made out of order, with no prototype', () => ({ ...built, note: madeOutOfOrder(Object.create(null) as object) })],
+    ['a proxy answering a field it does not own', () => ({ ...built, metricPolicies: { rank: answering({}, 'min', 99) } })],
+    ['a proxy listing a field it does not have', () => ({ ...built, metricPolicies: { rank: new Proxy({}, { ownKeys: () => ['min'], getOwnPropertyDescriptor: () => undefined }) } })],
+    ['an object with a field named length', () => ({ ...built, metricPolicies: { length: { min: 1 } } })],
+    ['a field named __proto__', () => ({ ...built, metricPolicies: JSON.parse('{"__proto__":{"min":99}}') as object })],
+    // Answers as its field holds it until the policy has been signed
+    ['a proxy that answers otherwise only after signing', () => {
+      let reads = 0
+      return { ...built, metricPolicies: { rank: new Proxy({ min: 80 }, { get: (target, name) => (name === 'min' ? (reads++ === 0 ? 80 : 1) : Reflect.get(target, name)) }) } }
+    }],
+    // Judged by the prototype and own fields it reports, as JSON judges it
+    ['a map passed off as an object', () => ({ ...built, note: Object.setPrototypeOf(new Map([['min', 99]]), Object.prototype) as object })],
+  ]
+
+  it.each(refused)('refuses %s, naming where it is', (_given, make, place) => {
+    expect(() => sign(make())).toThrow(`a signed policy must be plain data: ${place}`)
+  })
+
+  it.each(plain)('signs %s as JSON writes it, and holds what it signed', (_given, make) => {
+    const signedBundle = sign(make())
+    const options = { now: at, trustedPublishers: [signedBundle.signer] }
+    const sent = JSON.parse(JSON.stringify(signedBundle)) as SignedDeploymentBundle
+
+    expect(verifySignedDeploymentBundle(signedBundle, options).signatureValid).toBe(true)
+    expect(verifySignedDeploymentBundle(sent, options).signatureValid).toBe(true)
+    expect(JSON.stringify(signedBundle.policy)).toBe(JSON.stringify(ownFields(make())))
+    expect(isDeepStrictEqual(sent, signedBundle), 'the bundle as read back from its JSON').toBe(true)
+  })
+
+  it('leaves to JSON a value it cannot write, which fails with its own error', () => {
+    const box = Object.setPrototypeOf(Object(1n), Object.prototype) as object
+
+    expect(() => sign({ ...built, note: box })).toThrow(TypeError)
+  })
+
+  it('hands back a frozen copy of what it signed, which later changes to the policy do not reach', () => {
+    const rank = { min: 80 }
+    const policy = { ...built, metricPolicies: { rank } }
+    const signedBundle = sign(policy)
+    const before = decided(signedBundle)
+    // Read through, a maximum of 85 would turn the assertion's rank away
+    Object.setPrototypeOf(rank, { max: 85 })
+
+    expect(signedBundle.policy).not.toBe(policy)
+    expect(parts(signedBundle.policy).some(part => Array.isArray(part))).toBe(true)
+    expect(parts(signedBundle.policy).every(part => Object.isFrozen(part))).toBe(true)
+    expect(decided(signedBundle)).toEqual(before)
+    expect(before.asObject).toEqual(before.asJson)
+  })
+
+  it('keeps a field named __proto__ in the copy it signs', () => {
+    const signedBundle = sign({ ...built, metricPolicies: JSON.parse('{"__proto__":{"min":99}}') as object })
+
+    expect(Object.keys(signedBundle.policy.metricPolicies)).toEqual(['__proto__'])
+    expect(JSON.stringify(signedBundle.policy.metricPolicies)).toBe('{"__proto__":{"min":99}}')
+  })
+
+  it('signs only what it holds: the policy\'s own fields, as JSON writes them', () => {
+    let signedCount = 0
+    for (const [given, make] of [...refused.map(([label, shape]) => [label, shape] as [string, () => unknown]), ...plain]) {
+      let signedBundle: SignedDeploymentBundle
+      try {
+        signedBundle = sign(make())
+      } catch (error) {
+        // Only the refusal of what is not plain data is passed over
+        if (error instanceof Error && error.message.startsWith('a signed policy must be plain data: ')) continue
+        throw error
+      }
+      signedCount += 1
+      expect(JSON.stringify(signedBundle.policy), given).toBe(JSON.stringify(ownFields(make())))
+      expect(isDeepStrictEqual(JSON.parse(JSON.stringify(signedBundle)), signedBundle), given).toBe(true)
+    }
+    expect(signedCount).toBe(plain.length)
   })
 })

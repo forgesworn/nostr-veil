@@ -102,6 +102,130 @@ function stableStringify(value: unknown): string {
   })
 }
 
+/** What JSON carries as given */
+type PlainData = null | string | number | boolean | readonly PlainData[] | { readonly [name: string]: PlainData }
+
+/** How deeply a signed policy may nest its objects and lists */
+const MAX_POLICY_DEPTH = 100
+
+/**
+ * A plain copy of a value, its fields listed once and each read once from its
+ * own property, or a problem where the value is not plain data: strings,
+ * finite numbers, booleans and null, in lists and in objects whose prototype
+ * is this realm's plain one or none, every field of them an enumerable value
+ * under a name, nested no more than MAX_POLICY_DEPTH deep. A field that is
+ * undefined is left out, as JSON leaves it out, but an entry of a list that is
+ * undefined is a problem, as JSON would write null. A number that is not
+ * finite throws its own error: JSON would write it as null, so `1e999` and
+ * `null` would be signed as the same value.
+ */
+function plainCopy(value: unknown, path: string, holding: Set<object>, depth: number): { copy: PlainData } | { problem: string } {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return { copy: value }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('a signed value cannot hold a number that is not finite')
+    return { copy: value }
+  }
+  if (value === undefined) return { problem: `${path} is undefined` }
+  if (typeof value !== 'object') return { problem: `${path} is a ${typeof value}` }
+  if (holding.has(value)) return { problem: `${path} holds itself` }
+  if (depth >= MAX_POLICY_DEPTH) return { problem: `policy is nested more than ${MAX_POLICY_DEPTH} levels deep` }
+  const list = Array.isArray(value)
+  const prototype: unknown = Object.getPrototypeOf(value)
+  if (prototype !== null && prototype !== (list ? Array.prototype : Object.prototype)) {
+    return { problem: `${path} is not a plain object or list` }
+  }
+  holding.add(value)
+  try {
+    let length = 0
+    if (list) {
+      const given: unknown = Object.getOwnPropertyDescriptor(value, 'length')?.value
+      if (typeof given !== 'number') return { problem: `${path} has a length that is not a number` }
+      length = given
+    }
+    const entries: PlainData[] = []
+    const fields: Record<string, PlainData> = {}
+    // Listed once, so a proxy cannot list one set of fields for their names
+    // and another for their symbols
+    for (const name of Reflect.ownKeys(value)) {
+      if (typeof name === 'symbol') return { problem: `${path} has a field under a symbol` }
+      if (list && name === 'length') continue
+      const place = list ? `${path}[${name}]` : `${path}.${name}`
+      const field = Object.getOwnPropertyDescriptor(value, name)
+      // A name listed with no field, as a proxy can list one, is skipped, as JSON skips it
+      if (field === undefined) continue
+      if (!('value' in field)) return { problem: `${place} is read through an accessor` }
+      if (!field.enumerable) return { problem: `${place} is not enumerable` }
+      // A name past the list's length is a field, however it looks
+      if (list && !(/^(0|[1-9]\d*)$/u.test(name) && Number(name) < length)) {
+        return { problem: `${place} is not an entry of its list` }
+      }
+      // Left out, as JSON leaves it out, so in a map such as metricPolicies the
+      // entry is gone from the copy as it is from the JSON
+      if (!list && field.value === undefined) continue
+      const inner = plainCopy(field.value, place, holding, depth + 1)
+      if ('problem' in inner) return inner
+      if (list) entries[Number(name)] = inner.copy
+      // Defined, not assigned, so a field named __proto__ is kept as a field
+      else Object.defineProperty(fields, name, { value: inner.copy, enumerable: true, writable: true, configurable: true })
+    }
+    // A gap in a list is written as null
+    if (list && Object.keys(entries).length < length) return { problem: `${path} has a gap` }
+    return { copy: list ? entries : fields }
+  } finally {
+    holding.delete(value)
+  }
+}
+
+/** The first place two plain values differ as JSON writes them, where 0 and -0 are one number */
+function firstDifference(read: PlainData, written: PlainData, path: string): string | undefined {
+  if (read === null || written === null || typeof read !== 'object' || typeof written !== 'object') {
+    return read === written ? undefined : path
+  }
+  if (Array.isArray(read) !== Array.isArray(written)) return path
+  if (Array.isArray(read)) {
+    const entries = written as readonly PlainData[]
+    if (read.length !== entries.length) return path
+    for (const [index, entry] of read.entries()) {
+      const difference = firstDifference(entry, entries[index], `${path}[${index}]`)
+      if (difference !== undefined) return difference
+    }
+    return undefined
+  }
+  const fields = read as { readonly [name: string]: PlainData }
+  const writtenFields = written as { readonly [name: string]: PlainData }
+  for (const name of Object.keys(fields)) {
+    if (!Object.hasOwn(writtenFields, name)) return `${path}.${name}`
+    const difference = firstDifference(fields[name], writtenFields[name], `${path}.${name}`)
+    if (difference !== undefined) return difference
+  }
+  const extra = Object.keys(writtenFields).find(name => !Object.hasOwn(fields, name))
+  return extra === undefined ? undefined : `${path}.${extra}`
+}
+
+/**
+ * The policy as it is signed: JSON's own copy of it, frozen, so the bundle
+ * holds what was signed. The policy is refused where it is not plain data,
+ * where JSON's copy differs from its own fields as the walk read them, where
+ * JSON writes nothing, and where the copy writes back as other text than JSON
+ * wrote.
+ */
+function signedPolicy(policy: unknown): UseCaseDeploymentPolicy {
+  const read = plainCopy(policy, 'policy', new Set(), 0)
+  if ('problem' in read) throw new Error(`a signed policy must be plain data: ${read.problem}`)
+  const text: unknown = JSON.stringify(policy)
+  if (typeof text !== 'string') throw new Error('a signed policy must be plain data: policy is written otherwise as JSON')
+  const written = JSON.parse(text, (_name, value: unknown) =>
+    value !== null && typeof value === 'object' ? Object.freeze(value) : value) as PlainData
+  const difference = firstDifference(read.copy, written, 'policy')
+  if (difference !== undefined) {
+    throw new Error(`a signed policy must be plain data: ${difference} is written otherwise as JSON`)
+  }
+  if (JSON.stringify(written) !== text) {
+    throw new Error('a signed policy must be plain data: policy is written otherwise as JSON')
+  }
+  return written as unknown as UseCaseDeploymentPolicy
+}
+
 function deploymentBundleDigest(payload: DeploymentBundlePayload): Uint8Array {
   const encoded = new TextEncoder().encode(`${DEPLOYMENT_BUNDLE_TYPE}:v1\n${stableStringify(payload)}`)
   return sha256(encoded)
@@ -151,6 +275,8 @@ export function createSignedDeploymentBundle(
     throw new Error('expiresAt must be greater than issuedAt')
   }
   assertHex64(options.privateKey, 'privateKey')
+  // Signed and handed back as JSON writes it, frozen, so the bundle holds what was signed
+  const signed = signedPolicy(policy)
 
   const signer = bytesToHex(schnorr.getPublicKey(hexToBytes(options.privateKey)))
   const payload: DeploymentBundlePayload = {
@@ -159,7 +285,7 @@ export function createSignedDeploymentBundle(
     ...(options.expiresAt === undefined ? {} : { expiresAt: options.expiresAt }),
     id: options.id,
     issuedAt: options.issuedAt,
-    policy,
+    policy: signed,
     signer,
   }
   const signature = bytesToHex(schnorr.sign(deploymentBundleDigest(payload), hexToBytes(options.privateKey)))
