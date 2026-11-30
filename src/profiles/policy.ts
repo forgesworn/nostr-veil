@@ -226,18 +226,32 @@ function cloneMetricPolicies(
   policies: Readonly<Record<string, DeploymentMetricPolicy>> | undefined,
 ): Readonly<Record<string, DeploymentMetricPolicy>> {
   const entries = Object.entries(policies ?? {})
-  const cloned: Record<string, DeploymentMetricPolicy> = {}
+  const cloned: Array<[string, DeploymentMetricPolicy]> = []
 
   for (const [name, policy] of entries) {
     if (name.trim() === '') throw new Error('metric policy name must be non-empty')
     // A null entry or flag is read as unset and not stored: the verifier
     // rejects a null in a policy read from JSON
     if (policy === null) continue
-    assertMetricPolicy(name, policy)
-    cloned[name] = Object.freeze(Object.fromEntries(Object.entries(policy).filter(([, value]) => value !== null)))
+    cloned.push([name, metricPolicyAsRead(name, policy)])
   }
 
-  return Object.freeze(cloned)
+  // Built from entries, not by assignment, so a metric policy named __proto__
+  // is kept as a key
+  return Object.freeze(Object.fromEntries(cloned))
+}
+
+/**
+ * A metric policy as the checks read it, each field once, so that the policy
+ * keeps the one that was checked. Its bounds are read and checked first, and
+ * its flags only once the bounds pass. Only its four fields are kept, and
+ * none that is null or unset.
+ */
+function metricPolicyAsRead(name: string, policy: DeploymentMetricPolicy): DeploymentMetricPolicy {
+  const bounds: DeploymentMetricPolicy = { min: policy.min, max: policy.max }
+  assertMetricPolicy(name, bounds)
+  const read = { required: policy.required, min: bounds.min, max: bounds.max, integer: policy.integer }
+  return Object.freeze(Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined && value !== null)))
 }
 
 function checkedAggregate(aggregate: AggregateTagValue | undefined): AggregateTagValue | undefined {
