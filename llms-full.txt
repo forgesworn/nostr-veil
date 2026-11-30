@@ -959,9 +959,24 @@ decision report leaves the profile, the policy id and the subject blank;
 `deployment.policy` still holds it exactly as the bundle gave it. An authentic
 bundle that is expired still has its policy applied.
 
-The signature covers every key and value of the policy. A bundle cannot be
-signed with a number that is not finite inside it (`Infinity`, `NaN`): JSON
-has no form for one, and would write it as `null`.
+The signature covers every key and value of the policy.
+`createSignedDeploymentBundle` either throws or hands back, as
+`bundle.policy`, the policy exactly as JSON writes it, frozen, and that copy
+is what it signed. So `bundle.policy` is not the object you passed, and a
+later change to that object does not reach the bundle. It throws on a policy
+that is not plain data, for example one holding a value read through a getter
+or setter, a class instance such as a `Date`, an object that inherits its
+fields, a field that is not enumerable or sits under a symbol, a function, a
+big integer, a number that is not finite, a list with a gap, an `undefined`
+entry or a field of its own, a value that holds itself, an object or list made
+in another realm, such as a `vm` context, or values nested more than 100
+levels deep. JSON would drop or change many of these without a word: it leaves
+out an inherited field, a field under a symbol and a list's own field, and
+writes a gap, an `undefined` entry or a number that is not finite as `null`. A
+field left `undefined` is left out, as JSON leaves it out, and `-0` is written
+as `0`. For a proxy, or an object whose prototype has been changed, only the
+first promise holds. `createDeploymentPolicy` and `createCircleManifest` give
+plain data from plain inputs.
 
 ```ts
 const bundle = createSignedDeploymentBundle(policy, {
