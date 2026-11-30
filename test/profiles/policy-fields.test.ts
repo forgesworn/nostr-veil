@@ -597,6 +597,26 @@ describe('an option read once', () => {
     expect(stored(policy)).toBe(first)
   })
 
+  it.each([
+    ['a key that is not hex', 'not-a-publisher-key'],
+    ['a duplicate', subject],
+  ])('stores the accepted publisher it checked, not %s read later', (_later, later) => {
+    const other = 'ee'.repeat(32)
+    let reads = 0
+    // Sound for the shape and duplicate checks, and otherwise after
+    const acceptedPublishers = Object.defineProperty([subject, other], 1, {
+      enumerable: true,
+      get: () => {
+        reads += 1
+        return reads <= 2 ? other : later
+      },
+    })
+    const policy = createDeploymentPolicy(userProfile, { ...gate, acceptedPublishers })
+
+    expect(reads).toBe(1)
+    expect(policy.acceptedPublishers).toEqual([subject, other])
+  })
+
   it('stores the companion window it checked', () => {
     const { options: requirement, read } = changing({ id: 'check' }, 'maxAgeSeconds', 600, -1)
     const policy = createDeploymentPolicy(userProfile, { ...gate, companionEvidence: [requirement as never] })
