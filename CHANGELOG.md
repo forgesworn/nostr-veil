@@ -1,3 +1,11 @@
+## 0.43.2 (2026-11-30)
+
+### Bug Fixes
+
+- hold a deployment policy to each contribution bound as the profile verifier reads it
+
+
+
 ## 0.43.1 (2026-11-29)
 
 ### Bug Fixes
