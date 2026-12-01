@@ -412,7 +412,7 @@ interface ProofContext {
 }
 ```
 
-v2 signs assertion kind plus subject hint tag/value and uses those fields in the election ID. The typed helpers (`contributeEventAssertion`, `contributeAddressableAssertion`, `contributeIdentifierAssertion`) sign v2 by default; `contributeAssertion` stays v1 by default, since it cannot know the kind. Aggregators follow the contributions' version unless `proofVersion` is given, and throw on a mix.
+v2 signs assertion kind plus subject hint tag/value and uses those fields in the election ID. The typed helpers (`contributeEventAssertion`, `contributeAddressableAssertion`, `contributeIdentifierAssertion`) sign v2 by default; `contributeAssertion` stays v1 by default, since it cannot know the kind. A `proofVersion` given to a contribute helper left out, `undefined` or `null` signs the default, and any value but `'v1'` or `'v2'` throws `proofVersion must be v1 or v2`. Aggregators follow the contributions' version unless `proofVersion` is given, and throw on a mix.
 
 ## API Reference
 
@@ -640,7 +640,7 @@ Produce an anonymous ring-signed contribution to a trust circle assertion.
 - **`memberIndex`** `number` -- 0-based index in `circle.members` (sorted order); always use `circle.members.indexOf(memberPubkey)`
 - **`options`** `ProofContext | undefined` — Omit for v1; pass `{ proofVersion: 'v2', kind, subjectTag, subjectTagValue }` for semantic binding
 - **Returns** `Contribution` with ring signature, duplicate-detection token, and metrics
-- **Throws** if `memberIndex` is out of range (`Signer index out of range`), `metrics` is not an object (`metrics must be an object`), the private key doesn't match the pubkey at that index (`Private key does not match ring member at signerIndex`), a metric name is reserved (`Metric name "<name>" is reserved: ...`: a single character, `veil-*`, `__proto__`, or a Nostr tag with its own meaning such as `expiration`, `alt`, `client`, `nonce` or `content-warning`), or a metric name is empty (`metric name must be non-empty`)
+- **Throws** if `memberIndex` is out of range (`Signer index out of range`), `metrics` is not an object (`metrics must be an object`), the private key doesn't match the pubkey at that index (`Private key does not match ring member at signerIndex`), a metric name is reserved (`Metric name "<name>" is reserved: ...`: a single character, `veil-*`, `__proto__`, or a Nostr tag with its own meaning such as `expiration`, `alt`, `client`, `nonce` or `content-warning`), a metric name is empty (`metric name must be non-empty`), or `options.proofVersion` is given as anything but `v1` or `v2` (`proofVersion must be v1 or v2`)
 
 ```ts
 const contrib = contributeAssertion(circle, subjectPubkey, { rank: 85 }, alicePrivkey, circle.members.indexOf(alicePubkey))
