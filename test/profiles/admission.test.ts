@@ -13,7 +13,7 @@ import {
   verifyAdmissionPresentation,
   verifyAdmissionRequest,
 } from '../../src/index.js'
-import type { EventTemplate } from '../../src/index.js'
+import type { AdmissionPresentation, EventTemplate } from '../../src/index.js'
 
 const BUNDLE_PUBLISHER_KEY = '66'.repeat(32)
 const RELAY_PUBLISHER_KEY = '55'.repeat(32)
@@ -201,5 +201,74 @@ describe('relay/community admission reference flow', () => {
     expect(revoked.valid).toBe(false)
     expect(revoked.decision).toBe('revoke')
     expect(revoked.errors.join('; ')).toContain('applicant is revoked')
+  })
+})
+
+// The admission challenge builder returns no challenge that the verifier turns
+// away: what it holds of each option is of the type the verifier reads
+describe("the admission builders' own options", () => {
+  const nonce = 'ab'.repeat(32)
+  const sound = { applicantPubkey: subjectPubkey, audience, expiresAt: now + 60, issuedAt: now, nonce }
+  type Options = Parameters<typeof createAdmissionChallenge>[0]
+  const trimming = (result: unknown) => ({ trim: () => result })
+  const lowering = (result: unknown) => ({ toLowerCase: () => result })
+  const writingAsHex = { toLowerCase: () => ({ length: 64, toString: () => nonce }) }
+
+  // Each option over values a caller can pass, and whether the builder builds
+  const kinds: Array<[string, string, 'builds' | 'refuses', unknown]> = [
+    ['applicantPubkey', 'a String object', 'builds', new String(subjectPubkey)],
+    ['applicantPubkey', 'an object that lowers to the key', 'builds', lowering(subjectPubkey)],
+    ['applicantPubkey', 'an object that lowers to an object writing as the key', 'refuses', lowering({ toString: () => subjectPubkey })],
+    ['applicantPubkey', 'an object that lowers to a number', 'refuses', lowering(5)],
+    ['audience', 'a String object', 'builds', new String(audience)],
+    ['audience', 'an object that trims to the audience', 'builds', trimming(audience)],
+    ['audience', 'an object that trims to a number', 'refuses', trimming(5)],
+    ['audience', 'an object that trims to a list', 'refuses', trimming([audience])],
+    ['audience', 'blank', 'refuses', '  '],
+    ['audience', 'with a space inside', 'refuses', 'relay: wss://relay.example.com'],
+    ['nonce', 'a String object', 'builds', new String(nonce)],
+    ['nonce', 'an object that trims to a String object', 'builds', trimming(new String(nonce))],
+    ['nonce', 'an object that trims to an object writing as hex', 'refuses', trimming(writingAsHex)],
+    ['nonce', 'too short', 'refuses', 'ab'.repeat(8)],
+    ['nonce', 'of odd length', 'refuses', `${nonce}a`],
+  ]
+
+  it.each(kinds)('given %s as %s, %s', (name, _what, outcome, value) => {
+    let challenge: ReturnType<typeof createAdmissionChallenge> | undefined
+    let refusal: unknown
+    try {
+      challenge = createAdmissionChallenge({ ...sound, [name]: value } as Options)
+    } catch (error) {
+      refusal = error
+    }
+
+    expect(challenge === undefined ? 'refuses' : 'builds', String(refusal)).toBe(outcome)
+    if (challenge === undefined) return
+    const held = challenge
+    const presentation = createAdmissionPresentation(held, keys[3].priv, { createdAt: now + 1 })
+    const options = { now: now + 1, expectedAudience: audience, expectedApplicantPubkey: subjectPubkey }
+    const asGiven = verifyAdmissionPresentation(presentation, held, options)
+    const asJson = verifyAdmissionPresentation(
+      JSON.parse(JSON.stringify(presentation)) as AdmissionPresentation,
+      JSON.parse(JSON.stringify(held)) as typeof held,
+      options,
+    )
+
+    expect([asGiven.valid, asJson.valid], asGiven.errors.concat(asJson.errors).join('; ')).toEqual([true, true])
+  })
+
+  it.each([
+    ['an applicant key that lowers to an object', { applicantPubkey: lowering({ toString: () => subjectPubkey }) }, 'applicantPubkey must be a 64-character lowercase hex string'],
+    ['an audience that trims to a number', { audience: trimming(5) }, 'audience must be a string'],
+    ['a nonce that trims to an object', { nonce: trimming(writingAsHex) }, 'nonce must be at least 16 bytes of lowercase hex'],
+  ])('refuses %s', (_given, change, message) => {
+    expect(() => createAdmissionChallenge({ ...sound, ...change } as Options)).toThrow(message)
+  })
+
+  it('refuses a presentation key given as a String object, in its own words', () => {
+    const key = new String(keys[3].priv) as unknown as string
+
+    expect(() => createAdmissionPresentation(challengeFor(), key, { createdAt: now + 1 }))
+      .toThrow('privateKey must be a 64-character lowercase hex string')
   })
 })

@@ -106,8 +106,8 @@ function nowSeconds(): number {
   return Math.floor(Date.now() / 1000)
 }
 
-function assertHex64(value: string, label: string): void {
-  if (!HEX64_RE.test(value)) throw new Error(`${label} must be a 64-character lowercase hex string`)
+function assertHex64(value: unknown, label: string): asserts value is string {
+  if (typeof value !== 'string' || !HEX64_RE.test(value)) throw new Error(`${label} must be a 64-character lowercase hex string`)
 }
 
 function assertSafeUnix(value: number, label: string): void {
@@ -126,16 +126,19 @@ function assertPositiveInteger(value: number, label: string): void {
   }
 }
 
+// What is held is checked to be a string, as the verifier turns away a
+// challenge whose audience or nonce is not one
 function normaliseAudience(audience: string): string {
-  const value = audience.trim()
+  const value: unknown = audience.trim()
+  if (typeof value !== 'string') throw new Error('audience must be a string')
   if (value === '') throw new Error('audience must be non-empty')
   if (/\s/.test(value)) throw new Error('audience must not contain whitespace')
   return value
 }
 
 function normaliseNonce(nonce: string): string {
-  const value = nonce.trim().toLowerCase()
-  if (!/^[0-9a-f]{32,}$/.test(value) || value.length % 2 !== 0) {
+  const value: unknown = nonce.trim().toLowerCase()
+  if (typeof value !== 'string' || !/^[0-9a-f]{32,}$/.test(value) || value.length % 2 !== 0) {
     throw new Error('nonce must be at least 16 bytes of lowercase hex')
   }
   return value
