@@ -1,3 +1,11 @@
+## 0.44.2 (2026-12-01)
+
+### Bug Fixes
+
+- require the field types that manifest and admission verifiers read, and check a signing key first
+
+
+
 ## 0.44.1 (2026-11-30)
 
 ### Bug Fixes
