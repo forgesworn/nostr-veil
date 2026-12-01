@@ -1,3 +1,11 @@
+## 0.44.3 (2026-12-01)
+
+### Bug Fixes
+
+- check each contribution as verifyProof will read it before aggregating (#96)
+
+
+
 ## 0.44.2 (2026-12-01)
 
 ### Bug Fixes
