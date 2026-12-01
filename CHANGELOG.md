@@ -1,3 +1,11 @@
+## 0.45.0 (2026-12-01)
+
+### Features
+
+- refuse a proofVersion other than v1 or v2 when contributing (#97)
+
+
+
 ## 0.44.3 (2026-12-01)
 
 ### Bug Fixes
