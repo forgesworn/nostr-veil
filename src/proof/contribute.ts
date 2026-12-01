@@ -74,6 +74,7 @@ function typedOptions(
  * @returns A {@link Contribution} containing the LSAG signature, key image, and metrics
  * @throws If `memberIndex` is out of range or the private key doesn't match the pubkey at that index
  * @throws {ValidationError} If `metrics` is not an object, a function not being taken as one (`metrics must be an object`)
+ * @throws {ValidationError} If a metric name is empty (`metric name must be non-empty`), which `verifyProof` never accepts
  * @throws {ValidationError} If the member at `memberIndex` is the `subject`. A circle member cannot contribute to an assertion about themselves. A modified client can still do it, so verifiers should read `subjectInRing` and `independentSigners` from {@link verifyProof}.
  */
 export function contributeAssertion(
@@ -135,6 +136,8 @@ function signingInputs(
   const eid = context === undefined
     ? electionId(scope, subject)
     : electionIdV2(scope, subject, context)
+  // verifyProof turns away a signed metric with an empty name, whatever its limits
+  if (Object.hasOwn(signed, '')) throw new ValidationError('metric name must be non-empty')
 
   return { message, electionId: eid, metrics: signed }
 }
@@ -328,7 +331,7 @@ function checkedSignature(
  * @param signer - Holds the member's key; see {@link LsagSigner}
  * @param memberIndex - 0-based index of this member in `circle.members`
  * @returns A {@link Contribution}, as from {@link contributeAssertion}
- * @throws {ValidationError} If the member at `memberIndex` is the `subject`, `metrics` is not an object (a function is not taken as one), a member is not a string, ring-sig would refuse to sign the request (an election id over 512 bytes, members that are not a list, fewer than 2 or more than 1,000 of them or one twice, a `memberIndex` that is not an integer or not a position among them, or a message over 65,536 bytes), or the signer's answer, once settled, is not an LSAG signature, cannot be read, is for another message, election id or ring, is under an LSAG domain of its own, or does not verify. For members that are a plain list of strings, ring-sig's checks give the errors the local helpers give, in ring-sig's order, and a member key that is not hex, or not a curve point, throws the error ring-sig's own reading of it gives.
+ * @throws {ValidationError} If the member at `memberIndex` is the `subject`, `metrics` is not an object (a function is not taken as one), a metric name is empty, a member is not a string, ring-sig would refuse to sign the request (an election id over 512 bytes, members that are not a list, fewer than 2 or more than 1,000 of them or one twice, a `memberIndex` that is not an integer or not a position among them, or a message over 65,536 bytes), or the signer's answer, once settled, is not an LSAG signature, cannot be read, is for another message, election id or ring, is under an LSAG domain of its own, or does not verify. For members that are a plain list of strings, ring-sig's checks give the errors the local helpers give, in ring-sig's order, and a member key that is not hex, or not a curve point, throws the error ring-sig's own reading of it gives.
  * @throws {TypeError} If `circle.members` is null or undefined, or `memberIndex` cannot be used as an index at all, as in the local helpers
  * @throws Whatever the signer throws, or fails with while its answer settles, as it is: a member declining, say.
  */

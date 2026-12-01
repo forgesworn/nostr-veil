@@ -15,6 +15,8 @@ import type {
 import { contributionBoundViolations, contributionBoundsProblem } from './bounds.js'
 import { canonicalMessage, canonicalMessageV2, computeCircleId, electionId, electionIdV2 } from './circle.js'
 import { reservedMetricNameReason } from './metric-names.js'
+import { parseSignatureTag, parseSignedMessage } from './veil-sig.js'
+import type { VerifyLimits } from './verify.js'
 
 /**
  * Tags the publisher may set on a veil event. The circle does not sign them:
@@ -111,6 +113,35 @@ function serialiseSig(sig: Contribution['signature']): string {
     }
     return sorted
   })
+}
+
+/** No limit at all: the limits are the verifier's to choose. */
+const UNLIMITED: VerifyLimits = {
+  maxRingSize: Infinity,
+  maxSigPayloadBytes: Infinity,
+  maxSignedMessageBytes: Infinity,
+  maxMetricCount: Infinity,
+  maxMetricNameLength: Infinity,
+}
+
+/**
+ * What verifyProof would find wrong with a contribution's signature tag, read
+ * as it reads one with no limit applied, or `undefined` for nothing. So only
+ * what no verifier accepts, whatever its limits, is found.
+ */
+function verifierProblem(tag: string[], ring: string[], metrics: Record<string, number>, index: number): string | undefined {
+  const errors: string[] = []
+  const parsed = parseSignatureTag(tag, ring, index, UNLIMITED, errors)
+  if (parsed === null) return errors[0].replace(`Signature at index ${index} `, '')
+  // The verifier turns away an empty metric name under any limit, and with no
+  // limit its message would name one. The signed message holds these metrics.
+  if (Object.keys(metrics).includes('')) return 'metric name must be non-empty'
+  try {
+    parseSignedMessage(parsed.fullSig.message, UNLIMITED)
+  } catch (error) {
+    return (error as Error).message
+  }
+  return undefined
 }
 
 function publisherTags(options: AggregateOptions | undefined): string[][] {
@@ -339,9 +370,12 @@ function aggregateContributionsWithSubjectTags(
   }
   const aggregatedMetrics: Record<string, number> = {}
   for (const key of allMetricKeys) {
+    // Each value as verifyProof reads it back from the signed message, so that
+    // an aggregateFn is given here what verifyProof will give it
     const values = contributions
       .map(c => (Object.hasOwn(c.metrics, key) ? c.metrics[key] : undefined))
       .filter((v): v is number => v !== undefined)
+      .map(v => (v === 0 ? 0 : v))
     const aggregated = aggregateFn(values)
     if (!Number.isFinite(aggregated)) {
       throw new Error(`aggregateFn returned non-finite value for metric "${key}": ${aggregated}`)
@@ -351,6 +385,12 @@ function aggregateContributionsWithSubjectTags(
 
   const metricTags = Object.entries(aggregatedMetrics).map(([k, v]) => [k, String(v)])
   const sigTags = contributions.map(c => ['veil-sig', serialiseSig(c.signature), c.keyImage])
+  // Each signature tag is read here as verifyProof will read it, after every
+  // check above
+  for (let i = 0; i < sigTags.length; i++) {
+    const problem = verifierProblem(sigTags[i], circle.members, contributions[i].metrics, i)
+    if (problem !== undefined) throw new Error(`Contribution index ${i} would fail verifyProof: ${problem}`)
+  }
 
   const tags: string[][] = [
     ['d', subject],
@@ -378,7 +418,9 @@ function aggregateContributionsWithSubjectTags(
  * Aggregate multiple anonymous contributions into a single NIP-85 event.
  *
  * Validates all LSAG signatures and checks key image uniqueness before
- * aggregating metrics (default: median). The result is a standard NIP-85
+ * aggregating metrics (default: median), then reads each signature tag it
+ * would publish as `verifyProof` reads one, with no limit applied. The
+ * limits are the verifier's to choose. The result is a standard NIP-85
  * event with additional `veil-ring`, `veil-threshold`, `veil-agg`, `veil-sig`,
  * and -- for a circle with a federation scope -- `veil-scope` tags.
  *
@@ -404,6 +446,7 @@ function aggregateContributionsWithSubjectTags(
  *   large value. The typed helpers accept it too.
  * @returns An unsigned {@link EventTemplate} with proof tags — sign and publish as a standard Nostr event
  * @throws If any LSAG signature is invalid, duplicate key images are detected, an unknown aggregate name is supplied, a contribution is outside `contributionBounds`, or `expiration`, `alt` or the bounds are malformed
+ * @throws If `verifyProof` would turn away a contribution's signature tag whatever its limits. The error names the contribution's index (`Contribution index 1 would fail verifyProof: ...`), so it can be left out.
  */
 export function aggregateContributions(
   circle: TrustCircle,
