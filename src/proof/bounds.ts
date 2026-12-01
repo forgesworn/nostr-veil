@@ -1,7 +1,9 @@
 import type { ContributionBounds } from './types.js'
+import { isCollection } from './collection.js'
 
+/** An object whose bounds are its fields: not a list, and not a Map, Set or other collection */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && !isCollection(value)
 }
 
 /**

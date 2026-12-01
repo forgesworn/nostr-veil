@@ -3,6 +3,7 @@ import { validateAssertionStrict } from '../nip85/validators.js'
 import { readableEvent, shown } from '../nip85/shape.js'
 import { isAggregateTagValue } from '../proof/aggregate.js'
 import { contributionBoundsProblem } from '../proof/bounds.js'
+import { isCollection } from '../proof/collection.js'
 import { computeCircleId } from '../proof/circle.js'
 import { proofErrorKinds } from '../proof/error-kinds.js'
 import { verifyFederation } from '../proof/federate.js'
@@ -224,7 +225,7 @@ function contributionBoundsFor(
   const supplied: unknown = options.contributionBounds
   if (supplied !== undefined) {
     // A malformed value is passed through whole so verifyProof reports it
-    if (typeof supplied !== 'object' || supplied === null || Array.isArray(supplied)) {
+    if (typeof supplied !== 'object' || supplied === null || Array.isArray(supplied) || isCollection(supplied)) {
       return supplied as ContributionBounds
     }
     Object.assign(bounds, supplied)

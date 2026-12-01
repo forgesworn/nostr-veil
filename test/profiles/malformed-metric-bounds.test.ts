@@ -156,64 +156,46 @@ describe('a metric policy given in code', () => {
     }
   }
 
+  // The builder takes plain data only, as the bundle signer does. A policy
+  // built by hand is held to such a metric policy as before.
   it.each([
-    ['a class getter', () => new AtLeastSeventy()],
-    ['an inherited field', () => Object.create({ min: 70 }) as object],
-    ['a field that is not enumerable', () => Object.defineProperty({}, 'min', { value: 70 })],
-  ])('holds a policy to a metric policy given as %s, as a policy built by hand is held', (_given, rank) => {
-    const built = create({ rank: rank() })
-    const byHand = { ...built, metricPolicies: { rank: rank() as DeploymentMetricPolicy } }
+    ['a class getter', () => new AtLeastSeventy(), 'metricPolicies must be plain data: metricPolicies.rank is not a plain object or list'],
+    ['an inherited field', () => Object.create({ min: 70 }) as object, 'metricPolicies must be plain data: metricPolicies.rank is not a plain object or list'],
+    ['a field that is not enumerable', () => Object.defineProperty({}, 'min', { value: 70 }), 'metricPolicies must be plain data: metricPolicies.rank.min is not enumerable'],
+  ])('refuses a metric policy given as %s, though a policy built by hand is still held to it', (_given, rank, message) => {
+    expect(() => create({ rank: rank() })).toThrow(message)
+    const byHand = { ...create({ rank: { min: 70 } }), metricPolicies: { rank: rank() as DeploymentMetricPolicy } }
 
     expect(verifyDeploymentPolicy(lowScore, byHand, { now: NOW }).errors).toContain(below)
-    expect(verifyDeploymentPolicy(lowScore, built, { now: NOW }).errors).toContain(below)
-    expect(built.metricPolicies).toEqual({ rank: { min: 70 } })
   })
 
   it('reads each field once, so the policy holds the metric policy that was checked', () => {
     const reads: Record<string, number> = { min: 0, max: 0, required: 0, integer: 0 }
-    // Each answers soundly when first read, and with a fault after
-    const changing = (name: string, first: unknown): PropertyDescriptor => ({
-      enumerable: true,
-      get: () => {
-        reads[name] += 1
-        return reads[name] === 1 ? first : 'abc'
+    const first: Record<string, unknown> = { min: 70, max: 100, required: true, integer: true }
+    // Each field answers soundly when its descriptor is first read, and with
+    // a fault after or when read any other way
+    const rank = new Proxy({ ...first }, {
+      get: () => 'abc',
+      getOwnPropertyDescriptor: (target, name) => {
+        const field = String(name)
+        reads[field] += 1
+        return { value: reads[field] === 1 ? first[field] : 'abc', enumerable: true, writable: true, configurable: true }
       },
     })
-    const rank = Object.defineProperties({}, {
-      min: changing('min', 70),
-      max: changing('max', 100),
-      required: changing('required', true),
-      integer: changing('integer', true),
-    })
-    const built = create({ rank })
+    let built = create({ rank: { min: 0 } })
+    expect(() => { built = create({ rank }) }).not.toThrow()
 
     expect(reads).toEqual({ min: 1, max: 1, required: 1, integer: 1 })
     expect(built.metricPolicies).toEqual({ rank: { required: true, min: 70, max: 100, integer: true } })
     expect(Object.isFrozen(built.metricPolicies.rank)).toBe(true)
   })
 
-  it('reads no flag of a metric policy whose bound is malformed', () => {
-    const cannotBeRead = (): never => {
-      throw new Error('the flag cannot be read')
-    }
-    const unreadable = Object.defineProperties({ min: 'abc' }, {
-      required: { enumerable: true, get: cannotBeRead },
-      integer: { enumerable: true, get: cannotBeRead },
-    })
-
-    expect(() => create({ rank: unreadable })).toThrow('metricPolicies.rank.min must be a finite number')
+  it('names a malformed bound of a metric policy before its flags', () => {
+    expect(() => create({ rank: { min: 'abc', required: 'yes', integer: 'yes' } })).toThrow('metricPolicies.rank.min must be a finite number')
   })
 
-  it('reads the minimum of a metric policy before its maximum', () => {
-    const cannotBeRead = (name: string): PropertyDescriptor => ({
-      enumerable: true,
-      get: (): never => {
-        throw new Error(`${name} cannot be read`)
-      },
-    })
-    const rank = Object.defineProperties({}, { max: cannotBeRead('max'), min: cannotBeRead('min') })
-
-    expect(() => create({ rank })).toThrow('min cannot be read')
+  it('names the minimum of a metric policy before its maximum', () => {
+    expect(() => create({ rank: { max: 'abc', min: 'abc' } })).toThrow('metricPolicies.rank.min must be a finite number')
   })
 
   it('keeps only the fields the checks read, each with a value', () => {
@@ -223,22 +205,8 @@ describe('a metric policy given in code', () => {
     expect(Object.keys(built.metricPolicies.rank)).toEqual(['min'])
   })
 
-  it('keeps all four fields of a metric policy, however they are given, in one order', () => {
-    class Gate {
-      get integer() {
-        return true
-      }
-      get max() {
-        return 100
-      }
-      get min() {
-        return 0
-      }
-      get required() {
-        return true
-      }
-    }
-    const built = create({ rank: new Gate() })
+  it('keeps all four fields of a metric policy, in whatever order they are given, in one order', () => {
+    const built = create({ rank: { integer: true, max: 100, min: 0, required: true } })
 
     expect(built.metricPolicies).toEqual({ rank: { required: true, min: 0, max: 100, integer: true } })
     expect(Object.keys(built.metricPolicies.rank)).toEqual(['required', 'min', 'max', 'integer'])
@@ -253,29 +221,14 @@ describe('a metric policy given in code', () => {
     expect(Object.isFrozen(built.metricPolicies)).toBe(true)
   })
 
-  it('refuses a metric policy under a blank name, reading none of its fields', () => {
-    const unreadable = Object.defineProperty({}, 'min', {
-      enumerable: true,
-      get: (): never => {
-        throw new Error('the bound cannot be read')
-      },
-    })
-
-    expect(() => create({ ' ': unreadable })).toThrow('metric policy name must be non-empty')
+  it('refuses a metric policy under a blank name', () => {
+    expect(() => create({ ' ': { min: 70 } })).toThrow('metric policy name must be non-empty')
   })
 
-  it('names the first malformed bound in the order the metric policies are given, reading none after it', () => {
-    const read: string[] = []
-    const malformed = (name: string) => ({
-      get min() {
-        read.push(name)
-        return 'none'
-      },
-    })
+  it('names the first malformed bound in the order the metric policies are given', () => {
     // Lists the names sorted as text, so "10" comes before "9"
-    const sorted = new Proxy({ 9: malformed('9'), 10: malformed('10') }, { ownKeys: given => Reflect.ownKeys(given).sort() })
+    const sorted = new Proxy({ 9: { min: 'none' }, 10: { min: 'none' } }, { ownKeys: given => Reflect.ownKeys(given).sort() })
 
     expect(() => create(sorted)).toThrow('metricPolicies.10.min must be a finite number')
-    expect(read).toEqual(['10'])
   })
 })
