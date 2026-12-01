@@ -1,3 +1,5 @@
+import { schnorr } from '@noble/curves/secp256k1.js'
+import { hexToBytes } from '@noble/hashes/utils.js'
 import { isDeepStrictEqual } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
@@ -404,6 +406,41 @@ describe("the signer's own options", () => {
     expect(sign).not.toThrow()
     expect(signed.map(signedBundle => Object.hasOwn(signedBundle, 'expiresAt'))).toEqual([false, false])
     expect(signed.map(signedBundle => verifySignedDeploymentBundle(signedBundle, { now: at, trustedPublishers: [signedBundle.signer] }).valid)).toEqual([true, true])
+  })
+
+  // Zero, the group order, one above it and all ff are hex, but no secret key:
+  // each is found before the policy is read, in the curve library's own words
+  it.each([
+    ['zero', '00'.repeat(32)],
+    ['the group order', 'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141'],
+    ['one above the group order', 'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364142'],
+    ['all ff', 'ff'.repeat(32)],
+  ])('finds a key of %s, which is no secret key, before it reads the policy', (_given, privateKey) => {
+    let policyReads = 0
+    const counting = new Proxy({ ...built }, {
+      get: (target, name) => {
+        policyReads += 1
+        return Reflect.get(target, name)
+      },
+      getOwnPropertyDescriptor: (target, name) => {
+        policyReads += 1
+        return Reflect.getOwnPropertyDescriptor(target, name)
+      },
+      ownKeys: target => {
+        policyReads += 1
+        return Reflect.ownKeys(target)
+      },
+    })
+    let curveSays = ''
+    try {
+      schnorr.getPublicKey(hexToBytes(privateKey))
+    } catch (error) {
+      curveSays = (error as Error).message
+    }
+
+    expect(curveSays).not.toBe('')
+    expect(() => createSignedDeploymentBundle(counting as UseCaseDeploymentPolicy, { id: 'gate', issuedAt: at, privateKey })).toThrow(curveSays)
+    expect(policyReads).toBe(0)
   })
 
   const refused: Array<[string, Record<string, unknown>, string]> = [

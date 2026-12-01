@@ -71,13 +71,15 @@ export interface CircleManifestResolution {
 
 const HEX64_RE = /^[0-9a-f]{64}$/
 
-function assertHex64(value: string, label: string): void {
-  if (!HEX64_RE.test(value)) {
+function assertHex64(value: unknown, label: string): asserts value is string {
+  if (typeof value !== 'string' || !HEX64_RE.test(value)) {
     throw new Error(`${label} must be a 64-character lowercase hex string`)
   }
 }
 
-function assertNonEmpty(value: string, label: string): string {
+// A string, as the verifier turns away a manifest whose name or purpose is not one
+function assertNonEmpty(value: unknown, label: string): string {
+  if (typeof value !== 'string') throw new Error(`${label} must be a string`)
   if (value.trim() === '') throw new Error(`${label} must be non-empty`)
   return value
 }
@@ -88,9 +90,11 @@ function assertSafeUnix(value: number | undefined, label: string): void {
   }
 }
 
-function sortedUniqueHex(values: readonly string[], label: string): readonly string[] {
-  if (values.length === 0) throw new Error(`${label} must contain at least one value`)
+function sortedUniqueHex(values: Iterable<string>, label: string): readonly string[] {
+  // Copied once and checked as copied, so an empty Set or generator is refused
+  // as an empty list is
   const sorted = [...values].sort()
+  if (sorted.length === 0) throw new Error(`${label} must contain at least one value`)
   for (let i = 0; i < sorted.length; i++) {
     assertHex64(sorted[i], `${label}[${i}]`)
     if (i > 0 && sorted[i] === sorted[i - 1]) {
@@ -100,15 +104,24 @@ function sortedUniqueHex(values: readonly string[], label: string): readonly str
   return Object.freeze(sorted)
 }
 
-function optionalSortedUniqueHex(values: readonly string[] | undefined, label: string): readonly string[] | undefined {
-  if (values === undefined || values.length === 0) return undefined
-  return sortedUniqueHex(values, label)
+function optionalSortedUniqueHex(values: Iterable<string> | undefined, label: string): readonly string[] | undefined {
+  if (values === undefined) return undefined
+  // Left out when empty as copied, as an empty list is
+  const copy = [...values]
+  if (copy.length === 0) return undefined
+  return sortedUniqueHex(copy, label)
 }
 
 function profileIds(values: readonly string[]): readonly string[] {
-  if (values.length === 0) throw new Error('profileIds must contain at least one value')
+  const given: unknown = values
+  if (!Array.isArray(given)) throw new Error('profileIds must be a list')
+  const length = given.length
+  if (length === 0) throw new Error('profileIds must contain at least one value')
   const seen = new Set<string>()
-  return Object.freeze(values.map((id, index) => {
+  // Each entry read once, by index, so a hole is read as the undefined it holds
+  return Object.freeze(Array.from({ length }, (_, index) => {
+    const id: unknown = given[index]
+    if (typeof id !== 'string') throw new Error(`profileIds[${index}] must be a string`)
     if (id.trim() === '') throw new Error(`profileIds[${index}] must be non-empty`)
     if (seen.has(id)) throw new Error(`profileIds[${index}] is duplicated`)
     seen.add(id)
@@ -134,6 +147,8 @@ export function createCircleManifest(options: CreateCircleManifestOptions): Circ
   // Each date is read once, so what is stored is what was checked, and the
   // expiry is not read once the issue time is found at fault
   const issuedAt = options.issuedAt
+  // Required, as the verifier turns away a manifest with no issue time
+  if (issuedAt === undefined) throw new Error('issuedAt must be a non-negative Unix timestamp')
   assertSafeUnix(issuedAt, 'issuedAt')
   const expiresAt = options.expiresAt
   assertSafeUnix(expiresAt, 'expiresAt')

@@ -282,10 +282,12 @@ export function createSignedDeploymentBundle(
   const privateKey: unknown = options.privateKey
   assertHex64(privateKey, 'privateKey')
   const key = hexToBytes(privateKey)
+  // Derived before the policy is read, so a key that is hex but no secret key,
+  // such as zero, is found before the policy is
+  const signer = bytesToHex(schnorr.getPublicKey(key))
   // Signed and handed back as JSON writes it, frozen, so the bundle holds what was signed
   const signed = signedPolicy(policy)
 
-  const signer = bytesToHex(schnorr.getPublicKey(key))
   const payload: DeploymentBundlePayload = {
     version: 1,
     type: DEPLOYMENT_BUNDLE_TYPE,
