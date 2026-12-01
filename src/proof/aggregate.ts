@@ -16,6 +16,7 @@ import { contributionBoundViolations, contributionBoundsProblem } from './bounds
 import { canonicalMessage, canonicalMessageV2, computeCircleId, electionId, electionIdV2 } from './circle.js'
 import { reservedMetricNameReason } from './metric-names.js'
 import { parseSignatureTag, parseSignedMessage } from './veil-sig.js'
+import { DEFAULT_LSAG_DOMAIN } from './lsag-domain.js'
 import type { VerifyLimits } from './verify.js'
 
 /**
@@ -390,6 +391,12 @@ function aggregateContributionsWithSubjectTags(
   for (let i = 0; i < sigTags.length; i++) {
     const problem = verifierProblem(sigTags[i], circle.members, contributions[i].metrics, i)
     if (problem !== undefined) throw new Error(`Contribution index ${i} would fail verifyProof: ${problem}`)
+    // nostr-veil signs under ring-sig's own domain alone. The domain is read
+    // from the tag as it will be published.
+    const { domain } = JSON.parse(sigTags[i][1]) as { domain?: unknown }
+    if (domain !== undefined && domain !== DEFAULT_LSAG_DOMAIN) {
+      throw new Error(`Contribution index ${i} is signed under an LSAG domain nostr-veil does not use`)
+    }
   }
 
   const tags: string[][] = [
@@ -447,6 +454,7 @@ function aggregateContributionsWithSubjectTags(
  * @returns An unsigned {@link EventTemplate} with proof tags — sign and publish as a standard Nostr event
  * @throws If any LSAG signature is invalid, duplicate key images are detected, an unknown aggregate name is supplied, a contribution is outside `contributionBounds`, or `expiration`, `alt` or the bounds are malformed
  * @throws If `verifyProof` would turn away a contribution's signature tag whatever its limits. The error names the contribution's index (`Contribution index 1 would fail verifyProof: ...`), so it can be left out.
+ * @throws If a contribution is signed under an LSAG domain other than ring-sig's own (`Contribution index 1 is signed under an LSAG domain nostr-veil does not use`)
  */
 export function aggregateContributions(
   circle: TrustCircle,

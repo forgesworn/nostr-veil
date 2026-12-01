@@ -237,8 +237,10 @@ describe('what the external signer is asked, and what is kept of its answer', ()
 
     await expect(contributeAssertionAsync(circle, subject, { rank: 80 }, underDomain(`signer:${pubKeys[0]}`), index(0)))
       .rejects.toThrow('External signer signed under an LSAG domain nostr-veil does not use')
-    const contribution = await contributeAssertionAsync(circle, subject, { rank: 80 }, underDomain(undefined, true), index(0))
-    expect(Object.hasOwn(contribution.signature, 'domain')).toBe(false)
+    const written = await contributeAssertionAsync(circle, subject, { rank: 80 }, underDomain(undefined, true), index(0))
+      .then(contribution => contribution, (error: Error) => error)
+    expect(written).not.toBeInstanceOf(Error)
+    expect(Object.hasOwn((written as Contribution).signature, 'domain')).toBe(false)
   })
 
   it('keeps plain copies of the signature\'s lists, so nothing on the signer\'s own lists travels on', async () => {

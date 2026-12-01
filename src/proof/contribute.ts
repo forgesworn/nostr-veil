@@ -4,6 +4,7 @@ import { hexToBytes } from '@noble/hashes/utils.js'
 import { NIP85_KINDS } from '../nip85/types.js'
 import type { Contribution, ProofContext, ProofVersion, TrustCircle } from './types.js'
 import { canonicalMessage, canonicalMessageV2, electionId, electionIdV2 } from './circle.js'
+import { DEFAULT_LSAG_DOMAIN } from './lsag-domain.js'
 
 export type ContributionOptions = ProofContext
 export type TypedContributionOptions = { proofVersion?: ProofVersion }
@@ -165,8 +166,6 @@ const KEY_IMAGE_RE = /^[0-9a-f]{66}$/
 const MAX_ELECTION_ID_BYTES = 512
 /** The longest message ring-sig signs, in UTF-8 bytes. It does not export it either. */
 const MAX_MESSAGE_BYTES = 65_536
-/** ring-sig's own LSAG domain, which it leaves out of a signature made under it. */
-const DEFAULT_LSAG_DOMAIN = 'lsag-v1'
 
 const byteLength = (text: string): number => new TextEncoder().encode(text).length
 
