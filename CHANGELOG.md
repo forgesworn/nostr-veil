@@ -1,3 +1,11 @@
+## 0.47.0 (2026-12-01)
+
+### Features
+
+- refuse bounds given as a Map or Set, and take a policy builder's bounds as plain data (#100)
+
+
+
 ## 0.46.0 (2026-12-01)
 
 ### Features
