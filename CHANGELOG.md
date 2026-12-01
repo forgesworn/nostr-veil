@@ -1,3 +1,11 @@
+## 0.46.0 (2026-12-01)
+
+### Features
+
+- refuse a contribution signed under an LSAG domain other than ring-sig's own (#99)
+
+
+
 ## 0.45.1 (2026-12-01)
 
 ### Bug Fixes
