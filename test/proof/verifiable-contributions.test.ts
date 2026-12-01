@@ -142,12 +142,10 @@ describe('aggregating contributions as verifyProof reads them', () => {
   const accepted: Array<[string, () => Contribution[]]> = [
     ['three sound contributions', () => received('v2')],
     ['three sound contributions, v1', () => received('v1')],
-    ['a signature under a domain that is text', () => [signedElsewhere({ rank: 50 }, 0, 'v2', 'example-app'), ...received().slice(1)]],
     ['a signature under ring-sig\'s own domain, written out', () => [withDomain(fromMember({ rank: 50 }, 0), 'lsag-v1'), ...received().slice(1)]],
     ['a metric name of 65 characters', () => [fromMember({ ['m'.repeat(65)]: 50 }, 0), ...received().slice(1)]],
     ['129 metrics', () => [fromMember(Object.fromEntries(Array.from({ length: 129 }, (_, n) => [`m${n}`, 50])), 0), ...received().slice(1)]],
     ['a metric name of two spaces', () => [fromMember({ '  ': 50 }, 0), ...received().slice(1)]],
-    ['a signature under an empty domain', () => [signedElsewhere({ rank: 50 }, 0, 'v2', ''), ...received().slice(1)]],
     ['a metric name over the default payload and message sizes', () => [fromMember({ ['\\'.repeat(32500)]: 50 }, 0), ...received().slice(1)]],
   ]
 
@@ -285,5 +283,81 @@ describe('contributing a metric with an empty name', () => {
   it('still signs a name that is not empty', () => {
     const contribution = built(() => contributeAssertion(circle, subject, { '  ': 50 }, privKeys[0], at(0), { proofVersion: 'v2' }))
     expect(contribution.metrics).toEqual({ '  ': 50 })
+  })
+})
+
+describe('the LSAG domain a contribution is signed under', () => {
+  const OTHER = /^Contribution index 0 is signed under an LSAG domain nostr-veil does not use$/
+
+  it.each([
+    ['a domain that is text', 'v2', () => signedElsewhere({ rank: 50 }, 0, 'v2', 'example-app')],
+    ['a domain that is text, v1', 'v1', () => signedElsewhere({ rank: 50 }, 0, 'v1', 'example-app')],
+    ['an empty domain', 'v2', () => signedElsewhere({ rank: 50 }, 0, 'v2', '')],
+    ["ring-sig's own domain in other letters", 'v2', () => signedElsewhere({ rank: 50 }, 0, 'v2', 'LSAG-V1')],
+  ] as Array<[string, ProofVersion, () => Contribution]>)('refuses a contribution signed under %s', (_what, proofVersion, make) => {
+    expect(() => aggregateContributions(circle, subject, [make(), ...received(proofVersion).slice(1)])).toThrow(OTHER)
+  })
+
+  it("builds from contributions signed under ring-sig's own domain, left out or written out", () => {
+    expectVerifies(built(() => aggregateContributions(circle, subject, received())))
+    expectVerifies(built(() => aggregateContributions(circle, subject, [withDomain(fromMember({ rank: 50 }, 0), 'lsag-v1'), ...received().slice(1)])))
+  })
+
+  it('refuses through the typed helpers too', () => {
+    const context = { kind: 30383, subjectTag: 'e', subjectTagValue: eventId } as const
+    const message = canonicalMessageV2(circle.circleId, eventId, { rank: 50 }, context)
+    const signature = lsagSign(message, circle.members, at(0), privKeys[0], electionIdV2(circle.circleId, eventId, context), 'example-app')
+    const first = asJson({ signature, keyImage: signature.keyImage, metrics: { rank: 50 } })
+    const others = [1, 2].map(member => asJson(contributeEventAssertion(circle, eventId, { rank: 50 + member }, privKeys[member], at(member))))
+
+    expect(() => aggregateEventContributions(circle, eventId, [first, ...others])).toThrow(OTHER)
+  })
+
+  it('names the contribution at its own index', () => {
+    const contributions = [fromMember({ rank: 50 }, 0), signedElsewhere({ rank: 60 }, 1, 'v2', 'example-app'), fromMember({ rank: 70 }, 2)]
+
+    expect(() => aggregateContributions(circle, subject, contributions)).toThrow(/^Contribution index 1 is signed under an LSAG domain nostr-veil does not use$/)
+  })
+
+  it.each([
+    ['a domain with a space before it', () => signedElsewhere({ rank: 50 }, 0, 'v2', ' lsag-v1')],
+    ["ring-sig's own domain in full-width letters", () => signedElsewhere({ rank: 50 }, 0, 'v2', 'ｌｓａｇ－ｖ１')],
+    ["a domain that begins with ring-sig's own", () => signedElsewhere({ rank: 50 }, 0, 'v2', 'lsag-v1x')],
+  ] as Array<[string, () => Contribution]>)('refuses a contribution signed under %s too', (_what, make) => {
+    expect(() => aggregateContributions(circle, subject, [make(), ...received().slice(1)])).toThrow(OTHER)
+  })
+
+  it('names what verifyProof would turn away before the domain, within one contribution', () => {
+    const both = rewrittenKeyImage(signedElsewhere({ rank: 50 }, 0, 'v2', 'example-app'))
+    expect(() => aggregateContributions(circle, subject, [both, ...received().slice(1)])).toThrow(/^Contribution index 0 would fail verifyProof: key image is invalid$/)
+  })
+
+  it('reads the domain from the tag it would publish', () => {
+    const contribution = fromMember({ rank: 50 }, 0)
+    const answers: Array<string | undefined> = [undefined, 'example-app', 'example-app']
+    let reads = 0
+    Object.defineProperty(contribution.signature, 'domain', { get: () => (reads < answers.length ? answers[reads++] : 'lsag-v1'), enumerable: true })
+
+    expect(() => aggregateContributions(circle, subject, [contribution, ...received().slice(1)])).toThrow(OTHER)
+  })
+
+  it('leaves verifyProof accepting a signature under another domain, as before', () => {
+    const event = built(() => aggregateContributions(circle, subject, received()))
+    const other = signedElsewhere({ rank: 50 }, 0, 'v2', 'example-app')
+    const { c0, domain, electionId: eid, message, responses } = other.signature
+    const index = event.tags.findIndex(tag => tag[0] === 'veil-sig' && tag[2] === other.keyImage)
+    expect(index).toBeGreaterThan(-1)
+    event.tags[index] = ['veil-sig', JSON.stringify({ c0, domain, electionId: eid, message, responses }), other.keyImage]
+
+    expectVerifies(event)
+    expect(verifyProof(event).valid).toBe(true)
+  })
+
+  it('names the first contribution, in order, with either problem', () => {
+    const domainFirst = [signedElsewhere({ rank: 50 }, 0, 'v2', 'example-app'), withDomain(fromMember({ rank: 60 }, 1), null), fromMember({ rank: 70 }, 2)]
+    expect(() => aggregateContributions(circle, subject, domainFirst)).toThrow(OTHER)
+
+    const unreadableFirst = [withDomain(fromMember({ rank: 50 }, 0), null), signedElsewhere({ rank: 60 }, 1, 'v2', 'example-app'), fromMember({ rank: 70 }, 2)]
+    expect(() => aggregateContributions(circle, subject, unreadableFirst)).toThrow(/^Contribution index 0 would fail verifyProof: domain is invalid$/)
   })
 })
