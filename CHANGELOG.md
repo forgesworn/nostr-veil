@@ -1,3 +1,11 @@
+## 0.45.1 (2026-12-01)
+
+### Bug Fixes
+
+- read an empty list-like object in a circle manifest as 0.44.1 did (#98)
+
+
+
 ## 0.45.0 (2026-12-01)
 
 ### Features
