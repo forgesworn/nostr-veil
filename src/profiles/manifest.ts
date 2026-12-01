@@ -90,11 +90,44 @@ function assertSafeUnix(value: number | undefined, label: string): void {
   }
 }
 
+/** A list spread as 0.44.2 spread it, so that the engine words any error as it did, naming `values` */
+function spread(values: Iterable<unknown>): unknown[] {
+  return [...values]
+}
+
+/**
+ * A manifest's list as 0.44.2 copied it: iterated once, with the iterator
+ * method read from it once, as the spread reads it. One with no iterator
+ * method to call, which 0.44.2 refused as "values is not iterable", is read as
+ * 0.44.1 read it: as empty where its length, read once after the iterator
+ * method, is 0, and otherwise refused with that same error, a length that
+ * cannot be read included. `undefined` stands for empty.
+ */
+function listed(values: unknown): unknown[] | undefined {
+  const method: unknown = values === undefined || values === null
+    ? undefined
+    : (values as { [Symbol.iterator]?: unknown })[Symbol.iterator]
+  if (typeof method === 'function') {
+    return spread({ [Symbol.iterator]: () => Reflect.apply(method, values, []) as Iterator<unknown> })
+  }
+  if (values !== undefined && values !== null) {
+    let length: unknown
+    try {
+      length = (values as { length?: unknown }).length
+    } catch {
+      // 0.44.2 never read it, and refused the list as it is refused below
+    }
+    if (length === 0) return undefined
+  }
+  return spread(Object.create(null) as Iterable<unknown>)
+}
+
 function sortedUniqueHex(values: Iterable<string>, label: string): readonly string[] {
   // Copied once and checked as copied, so an empty Set or generator is refused
   // as an empty list is
-  const sorted = [...values].sort()
-  if (sorted.length === 0) throw new Error(`${label} must contain at least one value`)
+  const copy = listed(values)
+  if (copy === undefined || copy.length === 0) throw new Error(`${label} must contain at least one value`)
+  const sorted = (copy as string[]).sort()
   for (let i = 0; i < sorted.length; i++) {
     assertHex64(sorted[i], `${label}[${i}]`)
     if (i > 0 && sorted[i] === sorted[i - 1]) {
@@ -107,9 +140,9 @@ function sortedUniqueHex(values: Iterable<string>, label: string): readonly stri
 function optionalSortedUniqueHex(values: Iterable<string> | undefined, label: string): readonly string[] | undefined {
   if (values === undefined) return undefined
   // Left out when empty as copied, as an empty list is
-  const copy = [...values]
-  if (copy.length === 0) return undefined
-  return sortedUniqueHex(copy, label)
+  const copy = listed(values)
+  if (copy === undefined || copy.length === 0) return undefined
+  return sortedUniqueHex(copy as string[], label)
 }
 
 function profileIds(values: readonly string[]): readonly string[] {

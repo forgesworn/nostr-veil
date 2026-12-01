@@ -290,4 +290,146 @@ describe("the manifest builder's own options", () => {
   it.each(refused)('refuses %s', (_given, name, value, message) => {
     expect(() => createCircleManifest(withOption(name, value))).toThrow(message)
   })
+
+  // 0.44.2 copied each list by spreading it, so one with no iterator method to
+  // call threw "values is not iterable". 0.44.1 read one whose length was 0 as
+  // empty, and so it is read again. A list that can be iterated is copied as
+  // 0.44.2 copied it, and every other error is 0.44.2's.
+  const readAsEmpty: Array<[string, () => unknown]> = [
+    ['{ length: 0 }', () => ({ length: 0 })],
+    ['a frozen { length: 0 }', () => Object.freeze({ length: 0 })],
+    ['{ length: -0 }', () => ({ length: -0 })],
+    ['{ length: 0 } with an element beyond its length', () => ({ length: 0, 0: revoked })],
+    ['a proxy over { length: 0 }', () => new Proxy({ length: 0 }, {})],
+    ['an object whose length is a getter of 0', () => ({ get length() { return 0 } })],
+    ['an object inheriting a length of 0', () => Object.create({ length: 0 }) as object],
+    ['a class instance whose length is a getter of 0', () => new (class { get length() { return 0 } })()],
+    ['a function of no arguments', () => function none() { /* no arguments */ }],
+    ['{ length: 0 } whose iterator method is null', () => ({ length: 0, [Symbol.iterator]: null })],
+    ['{ length: 0 } whose iterator method is not a function', () => ({ length: 0, [Symbol.iterator]: 5 })],
+  ]
+
+  it.each(readAsEmpty)('leaves revoked and superseded circles given as %s out, as 0.44.1 did', (_what, make) => {
+    let created: CircleManifest | undefined
+    expect(() => { created = createCircleManifest({ ...sound, revokedCircleIds: make(), supersedes: make() } as Options) }).not.toThrow()
+
+    expect(created?.revokedCircleIds).toBeUndefined()
+    expect(created?.supersedes).toBeUndefined()
+    expect(verifyCircleManifest(created as CircleManifest, { now: at }).valid).toBe(true)
+  })
+
+  it.each(readAsEmpty)('refuses members given as %s as empty, as 0.44.1 did', (_what, make) => {
+    expect(() => createCircleManifest(withOption('members', make()))).toThrow(/^members must contain at least one value$/)
+  })
+
+  const yields = (values: readonly string[]): Array<[string, () => unknown]> => [
+    ['an object with an own length of 0 and an iterator', () => ({ length: 0, *[Symbol.iterator]() { yield* values } })],
+    ['an empty list with an iterator of its own', () => Object.assign([] as string[], { *[Symbol.iterator]() { yield* values } })],
+    ['a proxy over a list whose length descriptor says 0', () => new Proxy([...values], {
+      getOwnPropertyDescriptor: (target, name) => (name === 'length'
+        ? { value: 0, writable: true, enumerable: false, configurable: false }
+        : Reflect.getOwnPropertyDescriptor(target, name)),
+    })],
+    ['a proxy over { length: 0 } iterable only through its get trap', () => new Proxy({ length: 0 }, {
+      get: (target, name, receiver) => (name === Symbol.iterator ? function* () { yield* values } : Reflect.get(target, name, receiver)),
+    })],
+    ['a proxy over a list whose has trap throws', () => new Proxy([...values], { has: () => { throw new Error('has trap') } })],
+  ]
+
+  it.each([
+    ...yields([revoked]).map(([what, make]) => ['revokedCircleIds', what, make, [revoked]] as const),
+    ...yields([superseded]).map(([what, make]) => ['supersedes', what, make, [superseded]] as const),
+    ...yields(members).map(([what, make]) => ['members', what, make, [...members].sort()] as const),
+  ])('copies %s given as %s by iterating it, as 0.44.2 did', (name, _what, make, held) => {
+    let created: CircleManifest | undefined
+    expect(() => { created = createCircleManifest(withOption(name, make())) }).not.toThrow()
+
+    expect((created as unknown as Record<string, unknown>)[name]).toEqual(held)
+  })
+
+  it.each([
+    ['revokedCircleIds', '{ length: 1 }', () => ({ length: 1 }), 'values is not iterable'],
+    ['revokedCircleIds', '{ length: -1 }', () => ({ length: -1 }), 'values is not iterable'],
+    ['revokedCircleIds', "{ length: '' }", () => ({ length: '' }), 'values is not iterable'],
+    ['revokedCircleIds', "{ length: '0' }", () => ({ length: '0' }), 'values is not iterable'],
+    ['supersedes', 'a number', () => 5, 'values is not iterable'],
+    ['members', 'a function of one argument', () => (value: unknown) => value, 'values is not iterable'],
+    ['members', 'undefined', () => undefined, 'values is not iterable'],
+    ['members', 'null', () => null, 'values is not iterable'],
+    ['revokedCircleIds', 'an iterator method giving 5', () => ({ [Symbol.iterator]: () => 5 }), 'Result of the Symbol.iterator method is not an object'],
+    ['revokedCircleIds', '{ length: 0 } whose iterator has no next', () => ({ length: 0, [Symbol.iterator]: () => ({}) }), 'values is not iterable'],
+    ['revokedCircleIds', 'an iterator whose next gives 5', () => ({ [Symbol.iterator]: () => ({ next: () => 5 }) }), 'Iterator result 5 is not an object'],
+    ['revokedCircleIds', 'a revoked proxy', () => {
+      const { proxy, revoke } = Proxy.revocable([revoked], {})
+      revoke()
+      return proxy
+    }, "Cannot perform 'get' on a proxy that has been revoked"],
+    ['revokedCircleIds', 'an object whose length getter throws', () => ({ get length() { throw new RangeError('length getter') } }), 'values is not iterable'],
+    ['members', 'an object whose length getter throws', () => ({ get length() { throw new RangeError('length getter') } }), 'values is not iterable'],
+    ['supersedes', 'a proxy whose get trap for length throws', () => new Proxy({}, {
+      get: (target, name, receiver) => {
+        if (name === 'length') throw new Error('length trap')
+        return Reflect.get(target, name, receiver)
+      },
+    }), 'values is not iterable'],
+  ] as Array<[string, string, () => unknown, string]>)('refuses %s given as %s with the error 0.44.2 gave', (name, _what, make, message) => {
+    let thrown: unknown
+    try {
+      createCircleManifest(withOption(name, make()))
+    } catch (error) {
+      thrown = error
+    }
+
+    expect(thrown).toBeInstanceOf(message === 'values is not iterable' || message.startsWith('Result of') || message.startsWith('Iterator result') || message.startsWith('Cannot perform') ? TypeError : Error)
+    expect((thrown as Error).message).toBe(message)
+  })
+
+  it.each([
+    ['an iterator method whose own call, apply and bind throw', (values: readonly string[]) => {
+      const method = function* () { yield* values }
+      for (const name of ['call', 'apply', 'bind']) Object.defineProperty(method, name, { value: () => { throw new Error(`own ${name} read`) } })
+      return { [Symbol.iterator]: method }
+    }],
+    ['an iterator method that takes no arguments', (values: readonly string[]) => ({
+      *[Symbol.iterator](...given: unknown[]) {
+        if (given.length > 0) throw new Error('given arguments')
+        yield* values
+      },
+    })],
+  ] as Array<[string, (values: readonly string[]) => unknown]>)('copies a list with %s, calling it as 0.44.2 did', (_what, make) => {
+    let created: CircleManifest | undefined
+    expect(() => { created = createCircleManifest({ ...sound, revokedCircleIds: make([revoked]) } as Options) }).not.toThrow()
+
+    expect(created?.revokedCircleIds).toEqual([revoked])
+  })
+
+  it('reads the iterator method of a list once', () => {
+    const reads: PropertyKey[] = []
+    const revokedCircleIds = new Proxy([revoked], { get: (target, name, receiver) => { reads.push(name); return Reflect.get(target, name, receiver) } })
+    createCircleManifest({ ...sound, revokedCircleIds } as Options)
+
+    expect(reads.filter(name => name === Symbol.iterator)).toHaveLength(1)
+  })
+
+  it('refuses a list whose iterator method appears only when read again, as 0.44.2 read it once', () => {
+    let reads = 0
+    const revokedCircleIds = {
+      length: 1,
+      get [Symbol.iterator]() {
+        reads += 1
+        return reads === 1 ? undefined : function* () { yield revoked }
+      },
+    }
+
+    expect(() => createCircleManifest({ ...sound, revokedCircleIds } as unknown as Options)).toThrow('values is not iterable')
+    expect(reads).toBe(1)
+  })
+
+  it('reads the length of a list it cannot iterate once', () => {
+    let reads = 0
+    const revokedCircleIds = { get length() { reads += 1; return 0 } }
+    expect(() => createCircleManifest({ ...sound, revokedCircleIds } as Options)).not.toThrow()
+
+    expect(reads).toBe(1)
+  })
 })
