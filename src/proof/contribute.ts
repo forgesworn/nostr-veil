@@ -43,13 +43,27 @@ function v2Context(
   }
 }
 
+/**
+ * Throws unless a proofVersion is v1, v2, or left out (undefined or null),
+ * which signs the helper's default. Any other value was signed as the
+ * default, whatever version it named.
+ */
+function assertProofVersion(value: unknown): asserts value is ProofVersion | undefined | null {
+  if (value !== undefined && value !== null && value !== 'v1' && value !== 'v2') {
+    throw new ValidationError('proofVersion must be v1 or v2')
+  }
+}
+
 function typedOptions(
   options: TypedContributionOptions | undefined,
   kind: number,
   subjectTag: Required<ProofContext>['subjectTag'],
   subjectTagValue: string,
 ): ContributionOptions | undefined {
-  if (options?.proofVersion === 'v1') return options
+  // Read once, so the version checked is the version signed
+  const requested: unknown = options?.proofVersion
+  if (requested === 'v1') return { proofVersion: 'v1' }
+  assertProofVersion(requested)
   return {
     proofVersion: 'v2',
     kind,
@@ -75,6 +89,7 @@ function typedOptions(
  * @throws If `memberIndex` is out of range or the private key doesn't match the pubkey at that index
  * @throws {ValidationError} If `metrics` is not an object, a function not being taken as one (`metrics must be an object`)
  * @throws {ValidationError} If a metric name is empty (`metric name must be non-empty`), which `verifyProof` never accepts
+ * @throws {ValidationError} If `options.proofVersion` is given as anything but `v1` or `v2` (`proofVersion must be v1 or v2`). Left out or null, it is v1 here and v2 in the typed helpers.
  * @throws {ValidationError} If the member at `memberIndex` is the `subject`. A circle member cannot contribute to an assertion about themselves. A modified client can still do it, so verifiers should read `subjectInRing` and `independentSigners` from {@link verifyProof}.
  */
 export function contributeAssertion(
@@ -121,7 +136,9 @@ function signingInputs(
   }
   const signed = { ...metrics }
 
-  const proofVersion = options?.proofVersion ?? 'v1'
+  const requested: unknown = options?.proofVersion
+  assertProofVersion(requested)
+  const proofVersion = requested ?? 'v1'
   const context = proofVersion === 'v2' ? v2Context(subject, options) : undefined
   // A v2 signature is bound to its kind, and on kind 30382 the subject is a
   // pubkey, which verifyProof requires as 64 lowercase hex. A v1 signature is
@@ -331,7 +348,7 @@ function checkedSignature(
  * @param signer - Holds the member's key; see {@link LsagSigner}
  * @param memberIndex - 0-based index of this member in `circle.members`
  * @returns A {@link Contribution}, as from {@link contributeAssertion}
- * @throws {ValidationError} If the member at `memberIndex` is the `subject`, `metrics` is not an object (a function is not taken as one), a metric name is empty, a member is not a string, ring-sig would refuse to sign the request (an election id over 512 bytes, members that are not a list, fewer than 2 or more than 1,000 of them or one twice, a `memberIndex` that is not an integer or not a position among them, or a message over 65,536 bytes), or the signer's answer, once settled, is not an LSAG signature, cannot be read, is for another message, election id or ring, is under an LSAG domain of its own, or does not verify. For members that are a plain list of strings, ring-sig's checks give the errors the local helpers give, in ring-sig's order, and a member key that is not hex, or not a curve point, throws the error ring-sig's own reading of it gives.
+ * @throws {ValidationError} If the member at `memberIndex` is the `subject`, `metrics` is not an object (a function is not taken as one), `options.proofVersion` is given as anything but `v1` or `v2`, a metric name is empty, a member is not a string, ring-sig would refuse to sign the request (an election id over 512 bytes, members that are not a list, fewer than 2 or more than 1,000 of them or one twice, a `memberIndex` that is not an integer or not a position among them, or a message over 65,536 bytes), or the signer's answer, once settled, is not an LSAG signature, cannot be read, is for another message, election id or ring, is under an LSAG domain of its own, or does not verify. For members that are a plain list of strings, ring-sig's checks give the errors the local helpers give, in ring-sig's order, and a member key that is not hex, or not a curve point, throws the error ring-sig's own reading of it gives.
  * @throws {TypeError} If `circle.members` is null or undefined, or `memberIndex` cannot be used as an index at all, as in the local helpers
  * @throws Whatever the signer throws, or fails with while its answer settles, as it is: a member declining, say.
  */
