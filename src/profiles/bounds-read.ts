@@ -1,4 +1,5 @@
 import { contributionBoundProblem } from '../proof/bounds.js'
+import { isCollection } from '../proof/collection.js'
 import type { ContributionBound, ContributionBounds } from '../proof/types.js'
 
 /** The bounds as the checks read them, and where reading stopped */
@@ -24,14 +25,18 @@ export interface BoundsRead {
  * array indices first, as any ordinary object does, so for bounds given in
  * another order the fault is named by checking that bound alone.
  */
-export function readBounds(bounds: ContributionBounds | undefined): BoundsRead {
-  if (typeof bounds !== 'object' || bounds === null || Array.isArray(bounds)) return { bounds }
+export function readBounds(bounds: ContributionBounds | undefined, order?: readonly string[]): BoundsRead {
+  if (typeof bounds !== 'object' || bounds === null || Array.isArray(bounds) || isCollection(bounds)) return { bounds }
   // No prototype, so that a bound named __proto__ is kept as a key
   const read = Object.create(null) as Record<string, ContributionBound>
   let fault = false
   let stop: string | undefined
-  for (const [name, bound] of Object.entries(bounds)) {
-    if (fault || name.trim() === '' || typeof bound !== 'object' || bound === null || Array.isArray(bound)) {
+  // In the order given where the caller kept it, as a copy cannot keep it
+  const listed = order === undefined
+    ? Object.entries(bounds)
+    : order.map(name => [name, (bounds as Record<string, ContributionBound>)[name]] as const)
+  for (const [name, bound] of listed) {
+    if (fault || name.trim() === '' || typeof bound !== 'object' || bound === null || Array.isArray(bound) || isCollection(bound)) {
       if (!fault) stop = name
       read[name] = bound
       fault = true

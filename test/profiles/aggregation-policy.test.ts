@@ -225,30 +225,33 @@ describe('deployment policy aggregate and contribution bounds', () => {
     }
   }
 
+  // The builder takes plain data only, as the bundle signer does. The profile
+  // verifier, given such a bound, still holds the proof to it.
   it.each([
-    ['a class getter', () => new AtMostFifty()],
-    ['an inherited field', () => Object.create({ max: 50 }) as object],
-    ['a field that is not enumerable', () => Object.defineProperty({}, 'max', { value: 50 })],
-  ])('holds a policy to a bound given as %s, as the profile verifier reads it', (_given, bound) => {
+    ['a class getter', () => new AtMostFifty(), 'contributionBounds must be plain data: contributionBounds.rank is not a plain object or list'],
+    ['an inherited field', () => Object.create({ max: 50 }) as object, 'contributionBounds must be plain data: contributionBounds.rank is not a plain object or list'],
+    ['a field that is not enumerable', () => Object.defineProperty({}, 'max', { value: 50 }), 'contributionBounds must be plain data: contributionBounds.rank.max is not enumerable'],
+  ])('refuses a bound given as %s, though the profile verifier still reads it', (_given, bound, message) => {
     const contributionBounds = { rank: bound() } as ContributionBounds
-    const policy = createDeploymentPolicy(reputation, { ...base, contributionBounds })
     const over = 'event[0] proof: Signature at index 2 metric "rank" value 95 is above the contribution maximum 50'
 
+    expect(() => createDeploymentPolicy(reputation, { ...base, contributionBounds })).toThrow(message)
     expect(verifyUseCaseProfile(scores([20, 20, 95]), reputation, { ...reputationOptions, contributionBounds }).errors)
       .toContain(over)
-    expect(verifyDeploymentPolicy(scores([20, 20, 95]), policy, { now: NOW }).errors).toContain(over)
-    expect(policy.contributionBounds).toEqual({ rank: { max: 50 } })
   })
 
   it('reads each bound once, so the policy holds the bound that was checked', () => {
     let reads = 0
-    const changing = {
-      get max() {
+    // Answers soundly when first read, and with a wider bound after
+    const changing = new Proxy({ max: 50 }, {
+      get: () => 500,
+      getOwnPropertyDescriptor: (target, name) => {
         reads += 1
-        return reads === 1 ? 50 : 500
+        return { value: reads === 1 ? 50 : 500, enumerable: true, writable: true, configurable: true }
       },
-    }
-    const policy = createDeploymentPolicy(reputation, { ...base, contributionBounds: { rank: changing } })
+    })
+    let policy = createDeploymentPolicy(reputation, base)
+    expect(() => { policy = createDeploymentPolicy(reputation, { ...base, contributionBounds: { rank: changing } }) }).not.toThrow()
 
     expect(reads).toBe(1)
     expect(policy.contributionBounds).toEqual({ rank: { max: 50 } })
@@ -269,22 +272,8 @@ describe('deployment policy aggregate and contribution bounds', () => {
     expect(Object.keys(policy.contributionBounds?.rank ?? {})).toEqual(['max'])
   })
 
-  it('keeps all four fields of a bound, however they are given', () => {
-    class Ballot {
-      get min() {
-        return 0
-      }
-      get max() {
-        return 1
-      }
-      get integer() {
-        return true
-      }
-      get required() {
-        return true
-      }
-    }
-    const policy = createDeploymentPolicy(reputation, { ...base, contributionBounds: { rank: new Ballot() } as ContributionBounds })
+  it('keeps all four fields of a bound, in whatever order they are given', () => {
+    const policy = createDeploymentPolicy(reputation, { ...base, contributionBounds: { rank: { required: true, integer: true, max: 1, min: 0 } } })
 
     expect(policy.contributionBounds).toEqual({ rank: { min: 0, max: 1, integer: true, required: true } })
   })
@@ -292,23 +281,12 @@ describe('deployment policy aggregate and contribution bounds', () => {
   describe('malformed bounds given in an order of their own', () => {
     // Lists the metric names sorted as text, so "10" comes before "9"
     const sortedNames = <T extends object>(target: T): T => new Proxy(target, { ownKeys: given => Reflect.ownKeys(given).sort() })
-    const cannotBeRead = (): never => {
-      throw new Error('the bound cannot be read')
-    }
 
-    it('names the first fault in the order the bounds are given, reading no bound after it', () => {
-      const read: string[] = []
-      const malformed = (name: string) => ({
-        get min() {
-          read.push(name)
-          return 'none'
-        },
-      })
-      const contributionBounds = sortedNames({ 9: malformed('9'), 10: malformed('10') })
+    it('names the first fault in the order the bounds are given', () => {
+      const contributionBounds = sortedNames({ 9: { min: 'none' }, 10: { min: 'none' } })
 
       expect(() => createDeploymentPolicy(reputation, { ...base, contributionBounds: contributionBounds as never }))
         .toThrow('contributionBounds.10.min must be a finite number')
-      expect(read).toEqual(['10'])
     })
 
     it('names the first fault in the order given where a later bound is not an object', () => {
@@ -321,9 +299,8 @@ describe('deployment policy aggregate and contribution bounds', () => {
     it.each([
       ['a bound that is not an object', { 10: null }, 'contributionBounds.10 must be an object with min, max, integer or required'],
       ['a blank name', { '': {} }, 'contributionBounds metric name must be non-empty'],
-    ])('stops at %s, reading no bound after it', (_fault, first, message) => {
-      const unreadable = Object.defineProperty({}, 'min', { enumerable: true, get: cannotBeRead })
-      const contributionBounds = sortedNames({ ...first, 9: unreadable })
+    ])('names %s before a fault in a later bound', (_fault, first, message) => {
+      const contributionBounds = sortedNames({ ...first, 9: { min: 'none' } })
 
       expect(() => createDeploymentPolicy(reputation, { ...base, contributionBounds: contributionBounds as never }))
         .toThrow(message)

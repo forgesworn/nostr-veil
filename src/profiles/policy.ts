@@ -1,6 +1,8 @@
 import { verifySignedEvent } from '../signing.js'
 import { isReadableTag, isWellFormedTag } from '../nip85/shape.js'
 import { readBounds } from './bounds-read.js'
+import { isProblem, plainCopy, plainRules } from './plain-data.js'
+import { isCollection } from '../proof/collection.js'
 import { CodedErrors, issuesOf } from './coded.js'
 import { deploymentFieldIssues } from './fields.js'
 import { resolveCircleManifests } from './manifest.js'
@@ -222,10 +224,32 @@ function assertMetricPolicy(name: string, policy: DeploymentMetricPolicy): void 
   if (problems.length > 0) throw new Error(problems[0])
 }
 
+/**
+ * A map of bounds as the builder takes one: an object keyed by metric name,
+ * and plain data, as the bundle signer takes a policy. Every field of it and
+ * of its entries is read once, into the copy returned, which is all that is
+ * read after. Numbers are taken as given, and an entry that is undefined is
+ * kept, for the checks of each bound to name.
+ */
+function plainMap(value: unknown, label: string): { copy: Record<string, unknown>, order: string[] } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || isCollection(value)) {
+    throw new Error(`${label} must be an object keyed by metric name`)
+  }
+  // The names in the order given, which the copy, an ordinary object, cannot
+  // keep for names that look like indices
+  const order: string[] = []
+  const read = plainCopy(value, label, new Set(), 0, plainRules({ root: label, anyNumber: true, keepUndefinedFields: true, nullPrototype: true, order }))
+  if (isProblem(read)) throw new Error(`${label} must be plain data: ${read.problem}`)
+  return { copy: read.copy as Record<string, unknown>, order }
+}
+
 function cloneMetricPolicies(
   policies: Readonly<Record<string, DeploymentMetricPolicy>> | undefined,
 ): Readonly<Record<string, DeploymentMetricPolicy>> {
-  const entries = Object.entries(policies ?? {})
+  // Left out, or null, as no metric policies, as before
+  const given: unknown = policies
+  const map = given === undefined || given === null ? undefined : plainMap(given, 'metricPolicies')
+  const entries = map === undefined ? [] : map.order.map(name => [name, map.copy[name]] as const)
   const cloned: Array<[string, DeploymentMetricPolicy]> = []
 
   for (const [name, policy] of entries) {
@@ -233,7 +257,10 @@ function cloneMetricPolicies(
     // A null entry or flag is read as unset and not stored: the verifier
     // rejects a null in a policy read from JSON
     if (policy === null) continue
-    cloned.push([name, metricPolicyAsRead(name, policy)])
+    if (typeof policy !== 'object' || Array.isArray(policy)) {
+      throw new Error(`metricPolicies.${name} must be an object with min, max, integer or required`)
+    }
+    cloned.push([name, metricPolicyAsRead(name, policy as DeploymentMetricPolicy)])
   }
 
   // Built from entries, not by assignment, so a metric policy named __proto__
@@ -242,10 +269,10 @@ function cloneMetricPolicies(
 }
 
 /**
- * A metric policy as the checks read it, each field once, so that the policy
- * keeps the one that was checked. Its bounds are read and checked first, and
- * its flags only once the bounds pass. Only its four fields are kept, and
- * none that is null or unset.
+ * A metric policy as the checks read it from the builder's plain copy, each
+ * field once, so that the policy keeps the one that was checked. Its bounds
+ * are checked first, and its flags are taken once they pass. Only its four
+ * fields are kept, and none that is null or unset.
  */
 function metricPolicyAsRead(name: string, policy: DeploymentMetricPolicy): DeploymentMetricPolicy {
   const bounds: DeploymentMetricPolicy = { min: policy.min, max: policy.max }
@@ -263,11 +290,12 @@ function checkedAggregate(aggregate: AggregateTagValue | undefined): AggregateTa
 
 function cloneContributionBounds(bounds: ContributionBounds | undefined): ContributionBounds | undefined {
   if (bounds === undefined) return undefined
-  // Each bound is read once, as the profile verifier reads it, so the policy
-  // keeps the bound that was checked
-  const { bounds: read, stop } = readBounds(bounds)
-  // A fault is named from the bound where reading stopped, in the order the
-  // bounds were given, so that no bound after it is read
+  // Each bound is read once, from the plain copy, as the profile verifier
+  // reads it, so the policy keeps the bound that was checked
+  const map = plainMap(bounds, 'contributionBounds')
+  const { bounds: read, stop } = readBounds(map.copy as ContributionBounds, map.order)
+  // A fault is named from the bound where the checks stopped, in the order the
+  // bounds were given, so that no bound after it is checked
   const problem = contributionBoundsProblem(stop === undefined ? read : { [stop]: (read as Record<string, unknown>)[stop] })
   if (problem !== undefined) throw new Error(problem)
 

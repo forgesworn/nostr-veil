@@ -21,6 +21,7 @@
  */
 import { CodedErrors } from './coded.js'
 import type { VerificationIssue, VerificationIssueCode } from './issues.js'
+import { isCollection } from '../proof/collection.js'
 
 /**
  * The codes of a field of the wrong type in a policy, its profile or one of
@@ -48,6 +49,11 @@ type Fields = Record<string, unknown>
 
 function isObject(value: unknown): value is Fields {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** An object keyed by name, as a map of bounds must be: not a Map, Set or other collection, whose entries no field holds */
+function isKeyedObject(value: unknown): value is Fields {
+  return isObject(value) && !isCollection(value)
 }
 
 function isList(value: unknown): value is readonly unknown[] {
@@ -124,7 +130,7 @@ export function policyFieldProblems(policy: unknown): FieldProblem[] {
   problems.entries('companionEvidence', isObject, 'an object')
   problems.required('expectedSubject', isString, 'a string')
   problems.optional('expectedSubjectTagValue', isString, 'a string')
-  problems.required('metricPolicies', isObject, 'an object')
+  problems.required('metricPolicies', isKeyedObject, 'an object')
   // Each read as "is it true?", so a word or a number switched the check off
   // or on unasked
   problems.optional('allowSupersededCircleIds', isBoolean, 'true or false')
@@ -145,10 +151,10 @@ export function policyFieldProblems(policy: unknown): FieldProblem[] {
     }
   }
   const metricPolicies = policy.metricPolicies
-  if (isObject(metricPolicies)) {
+  if (isKeyedObject(metricPolicies)) {
     for (const [name, entry] of Object.entries(metricPolicies)) {
       const at = `metricPolicies.${name}`
-      if (!isObject(entry)) {
+      if (!isKeyedObject(entry)) {
         found.push({ path: at, message: `${at} must be an object` })
         continue
       }
@@ -201,7 +207,7 @@ export function profileFieldProblems(profile: unknown, at = 'profile'): FieldPro
       if (!isObject(metric)) continue
       const named = new Problems(`${at}.metrics[${index}]`, metric)
       named.required('name', isString, 'a string')
-      named.optional('contribution', isObject, 'an object')
+      named.optional('contribution', isKeyedObject, 'an object')
       found.push(...named.found)
     }
   }
