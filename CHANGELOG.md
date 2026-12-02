@@ -1,3 +1,11 @@
+## 0.48.0 (2026-12-02)
+
+### Features
+
+- read a field Object.prototype holds as left out (#102)
+
+
+
 ## 0.47.1 (2026-12-02)
 
 ### Bug Fixes
