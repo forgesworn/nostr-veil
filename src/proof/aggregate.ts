@@ -17,6 +17,8 @@ import { canonicalMessage, canonicalMessageV2, computeCircleId, electionId, elec
 import { reservedMetricNameReason } from './metric-names.js'
 import { parseSignatureTag, parseSignedMessage } from './veil-sig.js'
 import { DEFAULT_LSAG_DOMAIN, forRingSig } from './lsag-domain.js'
+import { DEFAULT_VERIFY_LIMITS, eventLimitExcess, givenLimits, limitExcessText, limitsProblem, resolveLimits } from './limits.js'
+import type { ResolvedLimits } from './limits.js'
 import { field, hasField, optionalField } from '../field.js'
 import type { VerifyLimits } from './verify.js'
 
@@ -41,17 +43,39 @@ export interface ContributionBoundsOptions {
   contributionBounds?: ContributionBounds
 }
 
+/** The limits the aggregator holds the event it builds to. */
+export interface AggregateLimitsOptions {
+  /**
+   * Refuse to build an event over one of these limits, read and resolved as
+   * `verifyProof` reads and resolves its own, over `DEFAULT_VERIFY_LIMITS`.
+   * `Infinity` lifts a limit, and a value that is not a limit throws as
+   * `verifyProof` reports it (`limits.maxRingSize must be a non-negative
+   * number`). Then a `d` tag or ring over a limit, which every contribution
+   * shares, throws `The aggregated event would fail verifyProof: ...`. Then a
+   * contribution over a limit throws, naming its index (`Contribution index 1
+   * would fail verifyProof: signed metric name exceeds maximum length (64)`),
+   * so the rest can be aggregated without it. Last, more tags than the limit
+   * on the template as returned throws `The aggregated event would fail
+   * verifyProof: ...`. Left out, or `undefined`, no limit is applied, as
+   * before. Any value but `undefined` is read as `verifyProof` reads it, so
+   * `null` applies the defaults, and so does `limits: enabled && myLimits`
+   * where `enabled` is false. The check covers the template as returned, so
+   * tags added to it afterwards are not checked.
+   */
+  limits?: Partial<VerifyLimits>
+}
+
 export type AggregateOptions = AggregateFn | ({
   aggregateFn?: AggregateFn
   aggregate?: AggregateName
   kind?: number
   proofVersion?: ProofVersion
-} & PublisherTagOptions & ContributionBoundsOptions)
+} & PublisherTagOptions & ContributionBoundsOptions & AggregateLimitsOptions)
 export type TypedAggregateOptions = AggregateFn | ({
   aggregateFn?: AggregateFn
   aggregate?: AggregateName
   proofVersion?: ProofVersion
-} & PublisherTagOptions & ContributionBoundsOptions)
+} & PublisherTagOptions & ContributionBoundsOptions & AggregateLimitsOptions)
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b)
@@ -117,7 +141,7 @@ function serialiseSig(sig: Contribution['signature']): string {
   })
 }
 
-/** No limit at all: the limits are the verifier's to choose. */
+/** No limit at all: unless the caller gives limits, they are the verifier's to choose. */
 const UNLIMITED: VerifyLimits = {
   maxRingSize: Infinity,
   maxSigPayloadBytes: Infinity,
@@ -127,22 +151,45 @@ const UNLIMITED: VerifyLimits = {
 }
 
 /**
- * What verifyProof would find wrong with a contribution's signature tag, read
- * as it reads one with no limit applied, or `undefined` for nothing. So only
- * what no verifier accepts, whatever its limits, is found.
+ * The limits given in `options`, read and resolved as verifyProof reads and
+ * resolves its own, or `undefined` where they are left out.
  */
-function verifierProblem(tag: string[], ring: string[], metrics: Record<string, number>, index: number): string | undefined {
+function limitsFrom(options: AggregateOptions | TypedAggregateOptions | undefined): ResolvedLimits | undefined {
+  const given = givenLimits(options)
+  return given === undefined ? undefined : resolveLimits(DEFAULT_VERIFY_LIMITS, given)
+}
+
+/**
+ * What verifyProof would find wrong with a contribution's signature tag, read
+ * as it reads one under `limits`, or `undefined` for nothing. Under no limit
+ * at all, only what no verifier accepts, whatever its limits, is found.
+ */
+function verifierProblem(tag: string[], ring: string[], metrics: Record<string, number>, index: number, limits: VerifyLimits): string | undefined {
   const errors: string[] = []
-  const parsed = parseSignatureTag(tag, ring, index, UNLIMITED, errors)
+  const parsed = parseSignatureTag(tag, ring, index, limits, errors)
   if (parsed === null) return errors[0].replace(`Signature at index ${index} `, '')
   // The verifier turns away an empty metric name under any limit, and with no
   // limit its message would name one. The signed message holds these metrics.
   if (Object.keys(metrics).includes('')) return 'metric name must be non-empty'
   try {
-    parseSignedMessage(parsed.fullSig.message, UNLIMITED)
+    parseSignedMessage(parsed.fullSig.message, limits)
   } catch (error) {
     return (error as Error).message
   }
+  return undefined
+}
+
+/**
+ * What verifyProof would find wrong under `limits` with what every
+ * contribution shares, or `undefined` for nothing: the `d` tag over the
+ * subject limit, or the ring over the ring limit. Leaving a contribution out
+ * cures neither. In verifyProof's words, and in the order it checks them.
+ */
+function sharedLimitProblem(subject: string, ring: string[], limits: ResolvedLimits): string | undefined {
+  // The d tag alone, read as verifyProof reads it, which counts the tags first
+  const excess = eventLimitExcess({ tags: [['d', subject]] }, { ...limits, maxTagCount: Infinity })
+  if (excess !== undefined) return `Event ${limitExcessText(excess)}`
+  if (ring.length > limits.maxRingSize) return `veil-ring exceeds maximum size (${limits.maxRingSize})`
   return undefined
 }
 
@@ -204,6 +251,16 @@ function resolveAggregate(options?: AggregateOptions): {
 function optionsWithKind(options: TypedAggregateOptions | undefined, kind: number): AggregateOptions {
   if (typeof options === 'function') return { aggregateFn: options, kind }
   return { ...options, kind }
+}
+
+/**
+ * The options a typed helper reads `limits` from: the copy it made, where the
+ * copy holds `limits`, as it does where the caller's own enumerable field
+ * holds it, so that its value is the one copying read; and otherwise the
+ * options as the caller gave them, which hold it any other way or not at all
+ */
+function limitsSource(copy: AggregateOptions, given: TypedAggregateOptions | undefined): AggregateOptions | TypedAggregateOptions | undefined {
+  return Object.hasOwn(copy, 'limits') ? copy : given
 }
 
 function assertHex64(value: string, label: string): void {
@@ -305,6 +362,10 @@ function aggregateContributionsWithSubjectTags(
   contributions: Contribution[],
   options: AggregateOptions | undefined,
   subjectTags: string[][],
+  // The options `limits` is read from, as verifyProof reads it, once. The
+  // typed helpers hand on as `options` a copy with the kind added, which holds
+  // only the caller's own enumerable fields, each read once in copying.
+  given: AggregateOptions | TypedAggregateOptions | undefined,
 ): EventTemplate {
   const { aggregateFn, aggName, kind, proofVersion: requested } = resolveAggregate(options)
   const contributionBounds = contributionBoundsFrom(options)
@@ -391,13 +452,29 @@ function aggregateContributionsWithSubjectTags(
   // Each signature tag is read here as verifyProof will read it, after every
   // check above
   for (let i = 0; i < sigTags.length; i++) {
-    const problem = verifierProblem(sigTags[i], circle.members, contributions[i].metrics, i)
+    const problem = verifierProblem(sigTags[i], circle.members, contributions[i].metrics, i, UNLIMITED)
     if (problem !== undefined) throw new Error(`Contribution index ${i} would fail verifyProof: ${problem}`)
     // nostr-veil signs under ring-sig's own domain alone. The domain is read
     // from the tag as it will be published.
     const domain = field(JSON.parse(sigTags[i][1]), 'domain')
     if (domain !== undefined && domain !== DEFAULT_LSAG_DOMAIN) {
       throw new Error(`Contribution index ${i} is signed under an LSAG domain nostr-veil does not use`)
+    }
+  }
+
+  // The caller's limits are read and applied only now, after every check
+  // above, so what is refused without them is refused with the same error
+  const limits = limitsFrom(given)
+  if (limits !== undefined) {
+    const malformed = limitsProblem(limits)
+    if (malformed !== undefined) throw new Error(malformed)
+    // What every contribution shares first, so that leaving out each in turn
+    // is not the way to find it
+    const shared = sharedLimitProblem(subject, circle.members, limits)
+    if (shared !== undefined) throw new Error(`The aggregated event would fail verifyProof: ${shared}`)
+    for (let i = 0; i < sigTags.length; i++) {
+      const problem = verifierProblem(sigTags[i], circle.members, contributions[i].metrics, i, limits)
+      if (problem !== undefined) throw new Error(`Contribution index ${i} would fail verifyProof: ${problem}`)
     }
   }
 
@@ -420,7 +497,15 @@ function aggregateContributionsWithSubjectTags(
   }
   tags.push(...sigTags)
 
-  return { kind, tags, content: '' }
+  const template: EventTemplate = { kind, tags, content: '' }
+  // Then the tags of the event as it is returned, which leaving out a
+  // contribution can bring within the limits: their count, and each name.
+  // Tags added afterwards are the publisher's own.
+  if (limits !== undefined) {
+    const excess = eventLimitExcess(template, limits)
+    if (excess !== undefined) throw new Error(`The aggregated event would fail verifyProof: Event ${limitExcessText(excess)}`)
+  }
+  return template
 }
 
 /**
@@ -429,9 +514,10 @@ function aggregateContributionsWithSubjectTags(
  * Validates all LSAG signatures and checks key image uniqueness before
  * aggregating metrics (default: median), then reads each signature tag it
  * would publish as `verifyProof` reads one, with no limit applied. The
- * limits are the verifier's to choose. The result is a standard NIP-85
- * event with additional `veil-ring`, `veil-threshold`, `veil-agg`, `veil-sig`,
- * and -- for a circle with a federation scope -- `veil-scope` tags.
+ * limits are the verifier's to choose, unless `limits` is given. The result
+ * is a standard NIP-85 event with additional `veil-ring`, `veil-threshold`,
+ * `veil-agg`, `veil-sig`, and -- for a circle with a federation scope --
+ * `veil-scope` tags.
  *
  * @param circle - Trust circle the contributions belong to
  * @param subject - The d-tag value (must match what contributors signed)
@@ -453,10 +539,20 @@ function aggregateContributionsWithSubjectTags(
  *   metric name. A contribution outside them throws. Set it whenever the
  *   aggregate is not median: a key image stops a second contribution, not one
  *   large value. The typed helpers accept it too.
+ * @param options.limits - Optional limits, as `verifyProof` takes them. Given,
+ *   the aggregator refuses to build an event over one of them, after every
+ *   other check: first a `d` tag or ring over a limit, which every
+ *   contribution shares, then a contribution over a limit, naming its index,
+ *   then the tags of the event as it is returned. Left out, a
+ *   contribution that only a limit turns away still aggregates, as before.
+ *   The typed helpers accept it too. The contribute helpers do not: they
+ *   build a contribution, not an event, and the aggregator checks each
+ *   contribution it is given.
  * @returns An unsigned {@link EventTemplate} with proof tags — sign and publish as a standard Nostr event
  * @throws If any LSAG signature is invalid, duplicate key images are detected, an unknown aggregate name is supplied, a contribution is outside `contributionBounds`, or `expiration`, `alt` or the bounds are malformed
  * @throws If `verifyProof` would turn away a contribution's signature tag whatever its limits. The error names the contribution's index (`Contribution index 1 would fail verifyProof: ...`), so it can be left out.
  * @throws If a contribution is signed under an LSAG domain other than ring-sig's own (`Contribution index 1 is signed under an LSAG domain nostr-veil does not use`)
+ * @throws If `limits` is given and holds a value that is not a limit (`limits.maxRingSize must be a non-negative number`), or the `d` tag or ring (`The aggregated event would fail verifyProof: ...`), a contribution (`Contribution index 1 would fail verifyProof: ...`) or the tags of the event as returned (`The aggregated event would fail verifyProof: ...`) is over one of them, checked in that order
  */
 export function aggregateContributions(
   circle: TrustCircle,
@@ -466,7 +562,7 @@ export function aggregateContributions(
 ): EventTemplate {
   // A kind 30382 subject is a pubkey, which verifyProof requires as 64 lowercase hex
   assertHex64(subject, 'subject')
-  return aggregateContributionsWithSubjectTags(circle, subject, contributions, options, [['p', subject]])
+  return aggregateContributionsWithSubjectTags(circle, subject, contributions, options, [['p', subject]], options)
 }
 
 /**
@@ -474,7 +570,8 @@ export function aggregateContributions(
  *
  * Emits `d` and `e` tags that both point at the event id.
  * The proof version follows the contributions (the typed contribute helpers
- * sign v2 by default), unless `proofVersion` is given.
+ * sign v2 by default), unless `proofVersion` is given. Takes the options of
+ * {@link aggregateContributions} except `kind`, including `limits`.
  */
 export function aggregateEventContributions(
   circle: TrustCircle,
@@ -483,13 +580,8 @@ export function aggregateEventContributions(
   options?: TypedAggregateOptions,
 ): EventTemplate {
   assertHex64(eventId, 'eventId')
-  return aggregateContributionsWithSubjectTags(
-    circle,
-    eventId,
-    contributions,
-    optionsWithKind(options, NIP85_KINDS.EVENT),
-    [['e', eventId]],
-  )
+  const copy = optionsWithKind(options, NIP85_KINDS.EVENT)
+  return aggregateContributionsWithSubjectTags(circle, eventId, contributions, copy, [['e', eventId]], limitsSource(copy, options))
 }
 
 /**
@@ -497,7 +589,8 @@ export function aggregateEventContributions(
  *
  * Emits `d` and `a` tags that both point at the NIP-33 address.
  * The proof version follows the contributions (the typed contribute helpers
- * sign v2 by default), unless `proofVersion` is given.
+ * sign v2 by default), unless `proofVersion` is given. Takes the options of
+ * {@link aggregateContributions} except `kind`, including `limits`.
  */
 export function aggregateAddressableContributions(
   circle: TrustCircle,
@@ -506,13 +599,8 @@ export function aggregateAddressableContributions(
   options?: TypedAggregateOptions,
 ): EventTemplate {
   assertAddress(address)
-  return aggregateContributionsWithSubjectTags(
-    circle,
-    address,
-    contributions,
-    optionsWithKind(options, NIP85_KINDS.ADDRESSABLE),
-    [['a', address]],
-  )
+  const copy = optionsWithKind(options, NIP85_KINDS.ADDRESSABLE)
+  return aggregateContributionsWithSubjectTags(circle, address, contributions, copy, [['a', address]], limitsSource(copy, options))
 }
 
 /**
@@ -521,7 +609,8 @@ export function aggregateAddressableContributions(
  * Emits `d` for the identifier and `k` for its NIP-73 type (`web`, `isbn`,
  * `podcast:guid`, `<blockchain>:tx` and so on). With v2 contributions (the
  * default from `contributeIdentifierAssertion`) the kind and `k` value are
- * bound into the signed messages; v1 leaves the `k` value unsigned.
+ * bound into the signed messages; v1 leaves the `k` value unsigned. Takes the
+ * options of {@link aggregateContributions} except `kind`, including `limits`.
  */
 export function aggregateIdentifierContributions(
   circle: TrustCircle,
@@ -534,11 +623,6 @@ export function aggregateIdentifierContributions(
     throw new Error('identifier must be non-empty')
   }
   assertKTag(kTag)
-  return aggregateContributionsWithSubjectTags(
-    circle,
-    identifier,
-    contributions,
-    optionsWithKind(options, NIP85_KINDS.IDENTIFIER),
-    [['k', kTag]],
-  )
+  const copy = optionsWithKind(options, NIP85_KINDS.IDENTIFIER)
+  return aggregateContributionsWithSubjectTags(circle, identifier, contributions, copy, [['k', kTag]], limitsSource(copy, options))
 }

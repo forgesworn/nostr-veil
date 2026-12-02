@@ -1,5 +1,5 @@
 import { lsagVerify, hasDuplicateKeyImage } from '@forgesworn/ring-sig'
-import { eventLimitExcess, limitExcessText, limitsProblem, resolveLimits } from './limits.js'
+import { DEFAULT_VERIFY_LIMITS, eventLimitExcess, givenLimits, limitExcessText, limitsProblem, resolveLimits } from './limits.js'
 import type { ResolvedLimits } from './limits.js'
 import { isReadableTag, shown } from '../nip85/shape.js'
 import { field, optionalField } from '../field.js'
@@ -73,14 +73,8 @@ export interface VerifyLimits {
   maxSubjectLength?: number
 }
 
-export const DEFAULT_VERIFY_LIMITS: VerifyLimits = {
-  maxRingSize: 1000,
-  maxSigPayloadBytes: 128_000,
-  maxSignedMessageBytes: 16_384,
-  maxMetricCount: 128,
-  maxMetricNameLength: 64,
-  maxSubjectLength: 512,
-}
+// Defined beside the other limit helpers, where the aggregators read it too
+export { DEFAULT_VERIFY_LIMITS }
 
 const DECIMAL_INTEGER_RE = /^(0|[1-9]\d*)$/
 const META_TAGS = new Set(['d', 'p', 'e', 'a', 'k'])
@@ -155,7 +149,7 @@ function aggregateFnFromOptions(options?: VerifyOptions): AggregateFn {
 }
 
 function limitsFromOptions(options?: VerifyOptions): ResolvedLimits {
-  return resolveLimits(DEFAULT_VERIFY_LIMITS, typeof options === 'function' ? undefined : optionalField(options, 'limits') as Partial<VerifyLimits> | undefined)
+  return resolveLimits(DEFAULT_VERIFY_LIMITS, givenLimits(options))
 }
 
 function rejectsSubjectInRing(options?: VerifyOptions): boolean {
