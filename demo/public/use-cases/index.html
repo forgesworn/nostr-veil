@@ -596,7 +596,7 @@
               <span>NIP-85 subject routes</span>
             </span>
             <span class="hero-metric">
-              <strong>37</strong>
+              <strong>42</strong>
               <span>worked use cases</span>
             </span>
             <span class="hero-metric">
@@ -627,19 +627,19 @@
           <article class="route-card">
             <span class="kind">30382</span>
             <h3>User assertion</h3>
-            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, pubkey-backed sources, DVMs or paid services with a Nostr key, and people reported for misconduct.</p>
+            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, pubkey-backed sources, DVMs or paid services with a Nostr key, people reported for misconduct, and clients who post jobs and bounties.</p>
             <p><code>aggregateContributions</code></p>
           </article>
           <article class="route-card">
             <span class="kind">30383</span>
             <h3>Event assertion</h3>
-            <p>Claims, reports, announcements, grant proposals, credentials, open letters, statements, and other single-event artefacts.</p>
+            <p>Claims, reports, announcements, grant proposals, credentials, open letters, statements, protocol proposals sent as NIP-34 patches or pull requests, and other single-event artefacts.</p>
             <p><code>aggregateEventContributions</code></p>
           </article>
           <article class="route-card">
             <span class="kind">30384</span>
             <h3>Addressable event assertion</h3>
-            <p>Long-form notes, research artefacts, lists, labeler profiles, moderation feeds, NIP-89 handler records, and other NIP-33 records.</p>
+            <p>Long-form notes, research artefacts, lists, labeler profiles, moderation feeds, NIP-89 handler records, classified listings, NIP-72 community definitions, NIP-54 wiki entries, and other NIP-33 records.</p>
             <p><code>aggregateAddressableContributions</code></p>
           </article>
           <article class="route-card">
@@ -836,7 +836,7 @@
             <section id="content" class="case-group">
               <div class="group-head">
                 <h3>Content and evidence</h3>
-                <p>Reviewer circles can score sources, claims, articles, and research artefacts while protecting reviewer identity.</p>
+                <p>Reviewer circles can score sources, claims, articles, research artefacts, and wiki entries while protecting reviewer identity.</p>
               </div>
               <div class="case-grid">
                 <article class="case-card">
@@ -887,6 +887,22 @@
                   <div class="requirement">Requires review criteria, conflict rules, revision policy, and optional review notes.</div>
                   <div class="case-links">
                     <a href="./article-research-review/">Worked example</a>
+                  </div>
+                </article>
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Wikis</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Wiki entries and competing forks</h4>
+                  <p>Subject experts score each NIP-54 wiki entry on a topic, competing forks included, so clients can order them, and the proof does not show which expert gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30384 / kind 30818 entry address</span>
+                    <span>Helper: aggregateAddressableContributions</span>
+                  </div>
+                  <div class="requirement">Requires the reviewed revision pinned, the d tag copied from the entry, authors kept out of the ring for their topic, a ring well above the threshold, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./wiki-entry-fork-review/">Worked example</a>
                   </div>
                 </article>
               </div>
@@ -1098,7 +1114,7 @@
             <section id="markets" class="case-group">
               <div class="group-head">
                 <h3>Markets and counterparties</h3>
-                <p>Trust circles can publish portable signals about vendors, mints, Lightning providers, and paid services without revealing every customer, reviewer, or reporter.</p>
+                <p>Trust circles can publish portable signals about vendors, listings, clients who post work, mints, Lightning providers, and paid services without revealing every customer, reviewer, or reporter.</p>
               </div>
               <div class="case-grid">
                 <article class="case-card">
@@ -1166,6 +1182,39 @@
                   <div class="requirement">Requires a customer circle for the service class, a publisher key of its own, spend caps, and re-scoring after failures.</div>
                   <div class="case-links">
                     <a href="./dvm-paid-api-reputation/">Worked example</a>
+                  </div>
+                </article>
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Listings</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Classifieds and single listings</h4>
+                  <p>Market moderators score one NIP-99 listing by its address before buyers act on it, and the proof does not show which reviewer gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30384 / listing address</span>
+                    <span>Helper: aggregateAddressableContributions</span>
+                  </div>
+                  <div class="requirement">Requires the reviewed revision pinned, sellers kept out of reviews of their own listings, a ring well above the threshold, collection that does not show the sender, and a dispute route.</div>
+                  <div class="case-links">
+                    <a href="./classified-listing-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Freelance</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Clients who post jobs and bounties</h4>
+                  <p>Freelancers who worked for a client score how it paid and described the work, by the key that signs its listings, so others can decide whether to take its next job or bounty.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30382 / client pubkey</span>
+                    <span>Helper: aggregateContributions</span>
+                  </div>
+                  <div class="requirement">Requires well more members who worked for the client than the threshold, coarse scores, a ring well above the threshold, collection that does not show the sender, and an appeal route.</div>
+                  <div class="case-links">
+                    <a href="./job-bounty-client-reputation/">Worked example</a>
                   </div>
                 </article>
               </div>
@@ -1301,6 +1350,39 @@
                   <div class="requirement">Requires reviewer criteria, conflict declarations, appeals, and milestone checks.</div>
                   <div class="case-links">
                     <a href="./grant-funding-proposal-review/">Worked example</a>
+                  </div>
+                </article>
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Communities</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Moderated communities</h4>
+                  <p>Members score how a NIP-72 community is moderated, by the address of its definition, and the proof does not show which member gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30384 / kind 34550 community address</span>
+                    <span>Helper: aggregateAddressableContributions</span>
+                  </div>
+                  <div class="requirement">Requires the reviewed revision pinned, per-circle member keys, the owner and moderators kept out of the circle, a ring well above the threshold, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./moderated-community-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Protocols</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Protocol proposals</h4>
+                  <p>Client and relay developers state whether they would implement a proposal sent as a NIP-34 patch or pull request, and the proof does not show whose stance is whose.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / patch or pull request event id</span>
+                    <span>Helper: aggregateEventContributions</span>
+                  </div>
+                  <div class="requirement">Requires one key per implementation, a proposal's authors left out of its ring, coarse stances, a ring well above the threshold, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./protocol-proposal-review/">Worked example</a>
                   </div>
                 </article>
               </div>

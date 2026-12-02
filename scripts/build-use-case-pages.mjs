@@ -55,6 +55,12 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'wiki-entry-fork-review',
+    file: 'wiki-entry-fork-review.md',
+    group: 'Content',
+    status: 'Supported today',
+  },
+  {
     slug: 'relay-service-reputation',
     file: 'relay-service-reputation.md',
     group: 'Infrastructure',
@@ -175,6 +181,18 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'classified-listing-review',
+    file: 'classified-listing-review.md',
+    group: 'Markets',
+    status: 'Supported today',
+  },
+  {
+    slug: 'job-bounty-client-reputation',
+    file: 'job-bounty-client-reputation.md',
+    group: 'Markets',
+    status: 'Supported today',
+  },
+  {
     slug: 'federated-moderation',
     file: 'federated-moderation.md',
     group: 'Governance',
@@ -214,6 +232,18 @@ const cases = [
     slug: 'field-incident-confirmations',
     file: 'field-incident-confirmations.md',
     group: 'Statements',
+    status: 'Supported today',
+  },
+  {
+    slug: 'moderated-community-review',
+    file: 'moderated-community-review.md',
+    group: 'Governance',
+    status: 'Supported today',
+  },
+  {
+    slug: 'protocol-proposal-review',
+    file: 'protocol-proposal-review.md',
+    group: 'Governance',
     status: 'Supported today',
   },
   {

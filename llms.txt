@@ -225,16 +225,21 @@ Use `aggregateContributions` for user reputation, abuse reporting, source
 corroboration, onboarding vouches, AI agent vouches from a human-curated
 circle, pubkey-backed trade reputation, customer scores for a DVM or paid API
 with a Nostr service key, counts of concerns about a maintainer's or a
-release-signing key, and misconduct reports about a person. Use
+release-signing key, misconduct reports about a person, and freelancers'
+scores of a client who posts jobs and bounties. Use
 `aggregateEventContributions` for event and claim verification, vulnerability
 confirmation on a private advisory event id before disclosure, review of model
 weights, data sets, and firmware images through their NIP-94 file metadata
-event (kind 1063), and statements whose message is how many members signed
-them: petitions and open letters, co-signed advisories and statements, leaked
+event (kind 1063), statements whose message is how many members signed them:
+petitions and open letters, co-signed advisories and statements, leaked
 statements, multi-source confirmation of a claim, and field confirmations of an
-incident report. Use `aggregateAddressableContributions` for long-form review,
-research, proposals, lists, labeler profiles, and client apps by NIP-89 handler
-record. Use `aggregateIdentifierContributions` for relays,
+incident report, and implementers' stances on a protocol proposal sent as a
+NIP-34 patch or pull request. Use `aggregateAddressableContributions` for
+long-form review, research, proposals, lists, labeler profiles, client apps by
+NIP-89 handler record, NIP-99 classified listings, NIP-72 moderated
+communities, and NIP-54 wiki entries and their competing forks; an addressable
+record can change after it is scored, so pin the revision reviewed by its event
+id. Use `aggregateIdentifierContributions` for relays,
 services, packages, releases, maintainers, NIP-05 identifiers, domains, vendors,
 credential verifiers, Cashu mints, Lightning service providers and wallet back
 ends, MCP servers, agent tools, and skills, counts of reproducible-build
