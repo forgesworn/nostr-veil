@@ -2,6 +2,8 @@ import { lsagVerify, hasDuplicateKeyImage } from '@forgesworn/ring-sig'
 import { eventLimitExcess, limitExcessText, limitsProblem, resolveLimits } from './limits.js'
 import type { ResolvedLimits } from './limits.js'
 import { isReadableTag, shown } from '../nip85/shape.js'
+import { field, optionalField } from '../field.js'
+import { forRingSig } from './lsag-domain.js'
 import {
   computeCircleId,
   electionId,
@@ -149,15 +151,15 @@ export type VerifyOptions = AggregateFn | {
 function aggregateFnFromOptions(options?: VerifyOptions): AggregateFn {
   return typeof options === 'function'
     ? options
-    : options?.aggregateFn ?? AGGREGATES.median
+    : optionalField(options, 'aggregateFn') as AggregateFn | undefined ?? AGGREGATES.median
 }
 
 function limitsFromOptions(options?: VerifyOptions): ResolvedLimits {
-  return resolveLimits(DEFAULT_VERIFY_LIMITS, typeof options === 'function' ? undefined : options?.limits)
+  return resolveLimits(DEFAULT_VERIFY_LIMITS, typeof options === 'function' ? undefined : optionalField(options, 'limits') as Partial<VerifyLimits> | undefined)
 }
 
 function rejectsSubjectInRing(options?: VerifyOptions): boolean {
-  return typeof options === 'function' ? false : options?.rejectSubjectInRing === true
+  return typeof options === 'function' ? false : optionalField(options, 'rejectSubjectInRing') === true
 }
 
 /**
@@ -171,17 +173,17 @@ function failure(
 ): ProofVerification {
   return {
     valid: false,
-    circleSize: fields.circleSize ?? 0,
-    threshold: fields.threshold ?? 0,
+    circleSize: field(fields, 'circleSize') as number | undefined ?? 0,
+    threshold: field(fields, 'threshold') as number | undefined ?? 0,
     distinctSigners: 0,
-    subjectInRing: fields.subjectInRing ?? false,
+    subjectInRing: field(fields, 'subjectInRing') as boolean | undefined ?? false,
     independentSigners: 0,
     errors,
   }
 }
 
 function requiredProofVersion(options?: VerifyOptions): ProofVersion | undefined {
-  return typeof options === 'function' ? undefined : options?.requireProofVersion
+  return typeof options === 'function' ? undefined : optionalField(options, 'requireProofVersion') as ProofVersion | undefined
 }
 
 /**
@@ -196,12 +198,12 @@ function aggregationPolicyFrom(options: VerifyOptions | undefined): {
 } {
   if (typeof options === 'function' || options === undefined) return {}
 
-  const requireAggregate: unknown = options.requireAggregate
+  const requireAggregate: unknown = field(options, 'requireAggregate')
   if (requireAggregate !== undefined && !isAggregateTagValue(requireAggregate)) {
     return { error: 'requireAggregate must be one of median, mean, sum, min, max or custom' }
   }
 
-  const contributionBounds: unknown = options.contributionBounds
+  const contributionBounds: unknown = field(options, 'contributionBounds')
   if (contributionBounds !== undefined) {
     const problem = contributionBoundsProblem(contributionBounds)
     if (problem !== undefined) return { error: problem }
@@ -254,7 +256,7 @@ function resolveAggregateFn(
     return null
   }
   if (value === 'custom') {
-    if (typeof options === 'function' || options?.aggregateFn) {
+    if (typeof options === 'function' || optionalField(options, 'aggregateFn')) {
       return aggregateFnFromOptions(options)
     }
     errors.push('veil-agg is "custom": pass the aggregate function via options to verify the metric tags')
@@ -398,7 +400,7 @@ function declaredProofVersion(tags: string[][], errors: string[]): ProofVersion 
 }
 
 function proofVersionOf(message: SignedMessage): ProofVersion {
-  return message.proofVersion ?? 'v1'
+  return field(message, 'proofVersion') as ProofVersion | undefined ?? 'v1'
 }
 
 function expectedElectionId(
@@ -406,13 +408,14 @@ function expectedElectionId(
   subject: string,
   message: SignedMessage,
 ): string {
-  if (message.proofVersion !== 'v2') {
+  if (field(message, 'proofVersion') !== 'v2') {
     return electionId(scope, subject)
   }
+  const v2 = message as SignedMessageV2
   const context: Required<Pick<ProofContext, 'kind' | 'subjectTag' | 'subjectTagValue'>> = {
-    kind: message.kind,
-    subjectTag: message.subjectTag,
-    subjectTagValue: message.subjectTagValue,
+    kind: v2.kind,
+    subjectTag: v2.subjectTag,
+    subjectTagValue: v2.subjectTagValue,
   }
   return electionIdV2(scope, subject, context)
 }
@@ -511,19 +514,20 @@ export function verifyProof(event: {
   const errors: string[] = []
   const limits = limitsFromOptions(options)
   const requiredVersion = requiredProofVersion(options)
-  const expectedKind = typeof options === 'function' ? undefined : options?.expectedKind
+  const expectedKind = typeof options === 'function' ? undefined : optionalField(options, 'expectedKind') as number | undefined
   const aggregationPolicy = aggregationPolicyFrom(options)
-  if (aggregationPolicy.error !== undefined) {
-    return failure([aggregationPolicy.error])
+  if (field(aggregationPolicy, 'error') !== undefined) {
+    return failure([field(aggregationPolicy, 'error') as string])
   }
-  const { requireAggregate, contributionBounds } = aggregationPolicy
+  const requireAggregate = field(aggregationPolicy, 'requireAggregate') as AggregateTagValue | undefined
+  const contributionBounds = field(aggregationPolicy, 'contributionBounds') as ContributionBounds | undefined
   const limitsError = limitsProblem(limits)
   if (limitsError !== undefined) {
     return failure([limitsError])
   }
-  const accepted = readAcceptedCircleIds(typeof options === 'function' ? undefined : options?.acceptedCircleIds)
-  if (accepted.problem !== undefined) {
-    return failure([accepted.problem])
+  const accepted = readAcceptedCircleIds(typeof options === 'function' ? undefined : optionalField(options, 'acceptedCircleIds'))
+  if (field(accepted, 'problem') !== undefined) {
+    return failure([field(accepted, 'problem') as string])
   }
 
   // An event from a relay can be anything. One that is not an object has no
@@ -677,7 +681,7 @@ export function verifyProof(event: {
   // The ring is valid, so its circle can be named. A caller who accepts only
   // some circles has the rest turned away here, before any signature is read
   const circleId = computeCircleId(ring)
-  if (accepted.ids !== undefined && !accepted.ids.has(circleId)) {
+  if (field(accepted, 'ids') !== undefined && !(field(accepted, 'ids') as Set<string>).has(circleId)) {
     return circleNotAccepted(ring.length)
   }
 
@@ -783,7 +787,7 @@ export function verifyProof(event: {
       errors.push(`Signature at index ${i} signed message subject mismatch`)
       continue
     }
-    if (signedMessage.proofVersion === 'v2' && !validateV2EventBinding(event, subject, signedMessage, i, errors)) {
+    if (field(signedMessage, 'proofVersion') === 'v2' && !validateV2EventBinding(event, subject, signedMessage as SignedMessageV2, i, errors)) {
       continue
     }
 
@@ -798,7 +802,7 @@ export function verifyProof(event: {
       }
     }
 
-    if (!lsagVerify(parsedSig.fullSig)) {
+    if (!lsagVerify(forRingSig(parsedSig.fullSig))) {
       errors.push(`Invalid LSAG signature at index ${i}`)
       continue
     }

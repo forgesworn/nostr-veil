@@ -1,5 +1,6 @@
 import type { UserMetrics, EventMetrics, IdentifierMetrics, ProviderEntry, EventTemplate } from './types.js'
 import { NIP85_KINDS } from './types.js'
+import { field } from '../field.js'
 
 type AnyMetrics = UserMetrics | EventMetrics | IdentifierMetrics
 
@@ -127,7 +128,7 @@ export function buildIdentifierAssertion(identifier: string, kTag: string, metri
  * await relay.publish(event)
  */
 export function buildProviderDeclaration(providers: ProviderEntry[], encryptedContent?: string): EventTemplate {
-  const tags = providers.map(p => [`${p.kind}:${p.metric}`, p.servicePubkey, p.relayHint])
+  const tags = providers.map(p => [`${field(p, 'kind')}:${field(p, 'metric')}`, field(p, 'servicePubkey'), field(p, 'relayHint')])
   return {
     kind: NIP85_KINDS.PROVIDER,
     tags: encryptedContent ? [] : tags,

@@ -2,6 +2,7 @@ import { canonicalMessage, canonicalMessageV2 } from './circle.js'
 import { reservedMetricNameReason } from './metric-names.js'
 import type { SubjectTag } from './types.js'
 import type { VerifyLimits } from './verify.js'
+import { field } from '../field.js'
 
 /*
  * How verifyProof reads one veil-sig tag and the message it signs. The
@@ -82,17 +83,19 @@ export function parseSignedMessage(message: string, limits: VerifyLimits): Signe
     throw new Error('signed message must be a JSON object')
   }
 
-  const { circleId, subject, metrics: rawMetrics } = parsed
+  const circleId = field(parsed, 'circleId')
+  const subject = field(parsed, 'subject')
+  const rawMetrics = field(parsed, 'metrics')
   if (typeof circleId !== 'string' || typeof subject !== 'string' || !isRecord(rawMetrics)) {
     throw new Error('signed message has invalid shape')
   }
 
   const metrics = parseMetrics(rawMetrics, limits)
 
-  if (parsed.proofVersion === 'v2') {
-    const rawKind = parsed.kind
-    const rawSubjectTag = parsed.subjectTag
-    const rawSubjectTagValue = parsed.subjectTagValue
+  if (field(parsed, 'proofVersion') === 'v2') {
+    const rawKind = field(parsed, 'kind')
+    const rawSubjectTag = field(parsed, 'subjectTag')
+    const rawSubjectTagValue = field(parsed, 'subjectTagValue')
     if (typeof rawKind !== 'number' || !Number.isSafeInteger(rawKind) || rawKind < 0) {
       throw new Error('signed message kind is invalid')
     }
@@ -120,7 +123,7 @@ export function parseSignedMessage(message: string, limits: VerifyLimits): Signe
     }
   }
 
-  if (parsed.proofVersion !== undefined) {
+  if (field(parsed, 'proofVersion') !== undefined) {
     throw new Error('signed message proof version is unsupported')
   }
 
@@ -179,7 +182,11 @@ export function parseSignatureTag(
     return null
   }
 
-  const { c0, electionId: eid, message, responses, domain } = parsed
+  const c0 = field(parsed, 'c0')
+  const eid = field(parsed, 'electionId')
+  const message = field(parsed, 'message')
+  const responses = field(parsed, 'responses')
+  const domain = field(parsed, 'domain')
   if (typeof c0 !== 'string' || !HEX64_RE.test(c0)) {
     errors.push(`Signature at index ${index} c0 is invalid`)
     return null

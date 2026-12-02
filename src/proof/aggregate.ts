@@ -16,7 +16,8 @@ import { contributionBoundViolations, contributionBoundsProblem } from './bounds
 import { canonicalMessage, canonicalMessageV2, computeCircleId, electionId, electionIdV2 } from './circle.js'
 import { reservedMetricNameReason } from './metric-names.js'
 import { parseSignatureTag, parseSignedMessage } from './veil-sig.js'
-import { DEFAULT_LSAG_DOMAIN } from './lsag-domain.js'
+import { DEFAULT_LSAG_DOMAIN, forRingSig } from './lsag-domain.js'
+import { field, hasField, optionalField } from '../field.js'
 import type { VerifyLimits } from './verify.js'
 
 /**
@@ -85,7 +86,7 @@ export function isAggregateTagValue(value: unknown): value is AggregateTagValue 
 
 function contributionBoundsFrom(options: AggregateOptions | undefined): ContributionBounds | undefined {
   if (typeof options !== 'object' || options === null) return undefined
-  const bounds: unknown = options.contributionBounds
+  const bounds: unknown = field(options, 'contributionBounds')
   if (bounds === undefined) return undefined
   const problem = contributionBoundsProblem(bounds)
   if (problem !== undefined) throw new Error(problem)
@@ -103,8 +104,8 @@ function serialiseSig(sig: Contribution['signature']): string {
     message: sig.message,
     responses: sig.responses,
   }
-  if (sig.domain !== undefined) {
-    obj.domain = sig.domain
+  if (field(sig, 'domain') !== undefined) {
+    obj.domain = field(sig, 'domain')
   }
   return JSON.stringify(obj, (_key, value) => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
@@ -148,7 +149,8 @@ function verifierProblem(tag: string[], ring: string[], metrics: Record<string, 
 function publisherTags(options: AggregateOptions | undefined): string[][] {
   if (typeof options !== 'object' || options === null) return []
   const tags: string[][] = []
-  const { expiration, alt } = options as PublisherTagOptions & Record<string, unknown>
+  const expiration = field(options, 'expiration')
+  const alt = field(options, 'alt')
   if (expiration !== undefined) {
     if (typeof expiration !== 'number' || !Number.isSafeInteger(expiration) || expiration < 0) {
       throw new Error('expiration must be a unix time in seconds: a non-negative safe integer')
@@ -179,23 +181,23 @@ function resolveAggregate(options?: AggregateOptions): {
   if (typeof options === 'function') {
     aggregateFn = options
     aggName = 'custom'
-  } else if (options?.aggregate !== undefined) {
-    if (!isAggregateName(options.aggregate)) {
-      throw new Error(`Unknown aggregate function: ${options.aggregate}`)
+  } else if (optionalField(options, 'aggregate') !== undefined) {
+    if (!isAggregateName(field(options, 'aggregate') as string)) {
+      throw new Error(`Unknown aggregate function: ${field(options, 'aggregate') as string}`)
     }
-    aggregateFn = AGGREGATES[options.aggregate]
-    aggName = options.aggregate
-  } else if (options?.aggregateFn !== undefined) {
-    aggregateFn = options.aggregateFn
+    aggregateFn = AGGREGATES[field(options, 'aggregate') as AggregateName]
+    aggName = field(options, 'aggregate') as AggregateName
+  } else if (optionalField(options, 'aggregateFn') !== undefined) {
+    aggregateFn = field(options, 'aggregateFn') as AggregateFn
     aggName = 'custom'
   } else {
     aggregateFn = median
     aggName = 'median'
   }
-  const kind = typeof options === 'object' && options !== null && 'kind' in options
-    ? options.kind ?? NIP85_KINDS.USER
+  const kind = typeof options === 'object' && options !== null && hasField(options, 'kind')
+    ? field(options, 'kind') as number | undefined ?? NIP85_KINDS.USER
     : NIP85_KINDS.USER
-  const proofVersion = typeof options === 'object' && options !== null ? options.proofVersion : undefined
+  const proofVersion = typeof options === 'object' && options !== null ? field(options, 'proofVersion') as ProofVersion | undefined : undefined
   return { aggregateFn, aggName, kind, proofVersion }
 }
 
@@ -249,7 +251,7 @@ function resolveV2Context(
 function contributionVersion(contribution: Contribution): ProofVersion {
   try {
     const parsed: unknown = JSON.parse(contribution.signature.message)
-    return typeof parsed === 'object' && parsed !== null && (parsed as { proofVersion?: unknown }).proofVersion === 'v2' ? 'v2' : 'v1'
+    return typeof parsed === 'object' && parsed !== null && field(parsed, 'proofVersion') === 'v2' ? 'v2' : 'v1'
   } catch {
     return 'v1'
   }
@@ -284,12 +286,12 @@ function assertV2ContextMatches(
     } catch {
       continue
     }
-    if (typeof signed.kind !== 'number' || typeof signed.subjectTag !== 'string' || typeof signed.subjectTagValue !== 'string') {
+    if (typeof field(signed, 'kind') !== 'number' || typeof field(signed, 'subjectTag') !== 'string' || typeof field(signed, 'subjectTagValue') !== 'string') {
       continue // malformed: the signed-message check below rejects it
     }
-    if (signed.kind !== context.kind || signed.subjectTag !== context.subjectTag || signed.subjectTagValue !== context.subjectTagValue) {
+    if (field(signed, 'kind') !== context.kind || field(signed, 'subjectTag') !== context.subjectTag || field(signed, 'subjectTagValue') !== context.subjectTagValue) {
       throw new Error(
-        `Contribution index ${i} was signed for kind ${signed.kind} with ${signed.subjectTag} = ${signed.subjectTagValue}, ` +
+        `Contribution index ${i} was signed for kind ${field(signed, 'kind')} with ${field(signed, 'subjectTag')} = ${field(signed, 'subjectTagValue')}, ` +
         `but this event is kind ${context.kind} with ${context.subjectTag} = ${context.subjectTagValue}. ` +
         'Use the matching typed helpers (contributeEventAssertion with aggregateEventContributions, and so on) with the same subject, or proofVersion v1 throughout.',
       )
@@ -319,7 +321,7 @@ function aggregateContributionsWithSubjectTags(
     ? resolveV2Context(subject, kind, subjectTags)
     : undefined
   if (proofContext !== undefined) assertV2ContextMatches(contributions, proofContext)
-  const scope = circle.scope ?? circle.circleId
+  const scope = field(circle, 'scope') as string | undefined ?? circle.circleId
   const expectedElectionId = proofContext === undefined
     ? electionId(scope, subject)
     : electionIdV2(scope, subject, proofContext)
@@ -350,7 +352,7 @@ function aggregateContributionsWithSubjectTags(
       const violations = contributionBoundViolations(contribution.metrics, contributionBounds)
       if (violations.length > 0) throw new Error(`Contribution index ${i} ${violations.join('; ')}`)
     }
-    if (!lsagVerify(contribution.signature)) {
+    if (!lsagVerify(forRingSig(contribution.signature))) {
       throw new Error(`Invalid LSAG signature at contribution index ${i}`)
     }
   }
@@ -393,7 +395,7 @@ function aggregateContributionsWithSubjectTags(
     if (problem !== undefined) throw new Error(`Contribution index ${i} would fail verifyProof: ${problem}`)
     // nostr-veil signs under ring-sig's own domain alone. The domain is read
     // from the tag as it will be published.
-    const { domain } = JSON.parse(sigTags[i][1]) as { domain?: unknown }
+    const domain = field(JSON.parse(sigTags[i][1]), 'domain')
     if (domain !== undefined && domain !== DEFAULT_LSAG_DOMAIN) {
       throw new Error(`Contribution index ${i} is signed under an LSAG domain nostr-veil does not use`)
     }
@@ -413,8 +415,8 @@ function aggregateContributionsWithSubjectTags(
   }
   // Only a scoped circle emits veil-scope: unscoped events stay byte-identical
   // to pre-veil-scope output, and verifyProof treats an absent tag as circle-scoped.
-  if (circle.scope !== undefined) {
-    tags.push(['veil-scope', circle.scope])
+  if (field(circle, 'scope') !== undefined) {
+    tags.push(['veil-scope', field(circle, 'scope') as string])
   }
   tags.push(...sigTags)
 

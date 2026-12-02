@@ -3,6 +3,7 @@ import { syntaxErrorKinds } from './error-kinds.js'
 import { MALFORMED_EVENT, MALFORMED_TAG, isWellFormedTag, matches, numberFrom, shown } from './shape.js'
 import { NIP85_KINDS } from './types.js'
 import { GENERAL_TAGS, isUnixSecondsTagValue } from './tags.js'
+import { field } from '../field.js'
 
 const ASSERTION_KINDS = new Set<number>([
   NIP85_KINDS.USER,
@@ -307,7 +308,7 @@ export function validateAssertion(input: RawEvent, options: ValidationOptions = 
     }
   }
 
-  if (options.strict) {
+  if (field(options, 'strict')) {
     validateStrictSubjectTags(event, errors)
     validateStrictGeneralTags(event, errors)
     validateStrictMetrics(event, errors)

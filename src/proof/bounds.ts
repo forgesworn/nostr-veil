@@ -1,5 +1,6 @@
 import type { ContributionBounds } from './types.js'
 import { isCollection } from './collection.js'
+import { field } from '../field.js'
 
 /** An object whose bounds are its fields: not a list, and not a Map, Set or other collection */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -16,7 +17,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 export function contributionBoundProblem(bound: unknown, label: string): string | undefined {
   if (!isPlainObject(bound)) return `${label} must be an object with min, max, integer or required`
 
-  const { min, max, integer, required } = bound
+  const min = field(bound, 'min')
+  const max = field(bound, 'max')
+  const integer = field(bound, 'integer')
+  const required = field(bound, 'required')
   if (min !== undefined && (typeof min !== 'number' || !Number.isFinite(min))) {
     return `${label}.min must be a finite number`
   }
@@ -87,20 +91,20 @@ export function contributionBoundViolations(
     if (!Object.hasOwn(bounds, name)) continue
     const bound = bounds[name]
 
-    if (bound.min !== undefined && value < bound.min) {
-      violations.push(`metric "${name}" value ${value} is below the contribution minimum ${bound.min}`)
+    if (field(bound, 'min') !== undefined && value < (field(bound, 'min') as number)) {
+      violations.push(`metric "${name}" value ${value} is below the contribution minimum ${field(bound, 'min') as number}`)
     }
-    if (bound.max !== undefined && value > bound.max) {
-      violations.push(`metric "${name}" value ${value} is above the contribution maximum ${bound.max}`)
+    if (field(bound, 'max') !== undefined && value > (field(bound, 'max') as number)) {
+      violations.push(`metric "${name}" value ${value} is above the contribution maximum ${field(bound, 'max') as number}`)
     }
-    if (bound.integer === true && !Number.isInteger(value)) {
+    if (field(bound, 'integer') === true && !Number.isInteger(value)) {
       violations.push(`metric "${name}" value ${value} is not an integer, as the contribution bounds require`)
     }
   }
 
   // A signer who leaves the metric out still counts towards the threshold
   for (const [name, bound] of Object.entries(bounds)) {
-    if (bound.required === true && !Object.hasOwn(metrics, name)) {
+    if (field(bound, 'required') === true && !Object.hasOwn(metrics, name)) {
       violations.push(`metric "${name}" is missing, as the contribution bounds require`)
     }
   }

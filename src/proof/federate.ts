@@ -2,6 +2,7 @@ import { computeCircleId } from './circle.js'
 import { readAcceptedCircleIds, verifyProof } from './verify.js'
 import type { VerifyOptions } from './verify.js'
 import type { FederationVerification } from './types.js'
+import { field, optionalField } from '../field.js'
 
 /** A Nostr event, or unsigned template, carrying Veil proof tags. */
 type ProofEvent = { kind: number; tags: string[][]; content: string }
@@ -72,9 +73,9 @@ export function verifyFederation(
   // The list of accepted circles is read once, so a one-shot iterator serves
   // every event, and each event's check is handed the same read list
   let perEvent = options
-  if (typeof options !== 'function' && options?.acceptedCircleIds !== undefined) {
-    const accepted = readAcceptedCircleIds(options.acceptedCircleIds)
-    if (accepted.problem !== undefined) {
+  if (typeof options !== 'function' && optionalField(options, 'acceptedCircleIds') !== undefined) {
+    const accepted = readAcceptedCircleIds(field(options, 'acceptedCircleIds'))
+    if (field(accepted, 'problem') !== undefined) {
       return {
         valid: false,
         subject: null,
@@ -84,10 +85,10 @@ export function verifyFederation(
         distinctSigners: 0,
         subjectInRing: false,
         independentSigners: 0,
-        errors: [accepted.problem],
+        errors: [field(accepted, 'problem') as string],
       }
     }
-    perEvent = { ...options, acceptedCircleIds: accepted.ids }
+    perEvent = { ...options, acceptedCircleIds: field(accepted, 'ids') as Set<string> | undefined }
   }
 
   const scopedEvents: ScopedEvent[] = []
@@ -120,7 +121,7 @@ export function verifyFederation(
       scope,
       circleId: computeCircleId(ringTag.slice(1)),
       // verifyProof has parsed every payload, so this cannot throw
-      electionIds: event.tags.filter(t => t[0] === 'veil-sig').map(t => (JSON.parse(t[1]) as { electionId: string }).electionId),
+      electionIds: event.tags.filter(t => t[0] === 'veil-sig').map(t => field(JSON.parse(t[1]), 'electionId') as string),
       keyImages: event.tags.filter(t => t[0] === 'veil-sig').map(t => t[2]),
     })
   }

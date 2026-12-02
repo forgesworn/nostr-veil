@@ -1,4 +1,5 @@
 import { NIP85_KINDS } from './types.js'
+import { field } from '../field.js'
 
 export interface NostrFilter {
   kinds?: number[]
@@ -25,12 +26,12 @@ export function assertionFilter(params: {
   subject?: string
   provider?: string
 }): NostrFilter {
-  const filter: NostrFilter = { kinds: [params.kind] }
-  if (params.subject !== undefined) {
-    filter['#d'] = [params.subject]
+  const filter: NostrFilter = { kinds: [field(params, 'kind') as number] }
+  if (field(params, 'subject') !== undefined) {
+    filter['#d'] = [field(params, 'subject') as string]
   }
-  if (params.provider !== undefined) {
-    filter.authors = [params.provider]
+  if (field(params, 'provider') !== undefined) {
+    filter.authors = [field(params, 'provider') as string]
   }
   return filter
 }

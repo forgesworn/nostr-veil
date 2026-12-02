@@ -1,3 +1,5 @@
+import { field } from '../field.js'
+
 /**
  * NIP-85 assertion kind numbers.
  *
@@ -24,7 +26,7 @@ export const NIP85_KIND_DESCRIPTIONS: Readonly<Record<number, string>> = {
 }
 
 export function describeNip85Kind(kind: number): string {
-  return NIP85_KIND_DESCRIPTIONS[kind] ?? `Nostr kind ${kind}`
+  return field(NIP85_KIND_DESCRIPTIONS, String(kind)) as string | undefined ?? `Nostr kind ${kind}`
 }
 
 /** Kind 30382 user assertion metrics */

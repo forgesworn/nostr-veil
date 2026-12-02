@@ -2,10 +2,11 @@ import { lsagSign, lsagVerify, MAX_RING_SIZE, ValidationError } from '@forgeswor
 import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { hexToBytes } from '@noble/hashes/utils.js'
 import { NIP85_KINDS } from '../nip85/types.js'
-import type { Contribution, ProofContext, ProofVersion, TrustCircle } from './types.js'
+import type { Contribution, ProofContext, ProofVersion, SubjectTag, TrustCircle } from './types.js'
 import { canonicalMessage, canonicalMessageV2, electionId, electionIdV2 } from './circle.js'
 import { mapEntries, setSize } from './collection.js'
-import { DEFAULT_LSAG_DOMAIN } from './lsag-domain.js'
+import { DEFAULT_LSAG_DOMAIN, forRingSig } from './lsag-domain.js'
+import { field, optionalField } from '../field.js'
 
 export type ContributionOptions = ProofContext
 export type TypedContributionOptions = { proofVersion?: ProofVersion }
@@ -39,9 +40,9 @@ function v2Context(
   options: ContributionOptions | undefined,
 ): Required<Pick<ProofContext, 'kind' | 'subjectTag' | 'subjectTagValue'>> {
   return {
-    kind: options?.kind ?? NIP85_KINDS.USER,
-    subjectTag: options?.subjectTag ?? 'p',
-    subjectTagValue: options?.subjectTagValue ?? subject,
+    kind: optionalField(options, 'kind') as number | undefined ?? NIP85_KINDS.USER,
+    subjectTag: optionalField(options, 'subjectTag') as SubjectTag | undefined ?? 'p',
+    subjectTagValue: optionalField(options, 'subjectTagValue') as string | undefined ?? subject,
   }
 }
 
@@ -63,7 +64,7 @@ function typedOptions(
   subjectTagValue: string,
 ): ContributionOptions | undefined {
   // Read once, so the version checked is the version signed
-  const requested: unknown = options?.proofVersion
+  const requested: unknown = optionalField(options, 'proofVersion')
   if (requested === 'v1') return { proofVersion: 'v1' }
   assertProofVersion(requested)
   return {
@@ -153,7 +154,7 @@ function signingInputs(
   // them: refused where the copy would be signed without one
   if (losesEntries(metrics, signed)) throw new ValidationError('metrics must be an object keyed by metric name')
 
-  const requested: unknown = options?.proofVersion
+  const requested: unknown = optionalField(options, 'proofVersion')
   assertProofVersion(requested)
   const proofVersion = requested ?? 'v1'
   const context = proofVersion === 'v2' ? v2Context(subject, options) : undefined
@@ -166,7 +167,7 @@ function signingInputs(
   const message = context === undefined
     ? canonicalMessage(circle.circleId, subject, signed)
     : canonicalMessageV2(circle.circleId, subject, signed, context)
-  const scope = circle.scope ?? circle.circleId
+  const scope = field(circle, 'scope') as string | undefined ?? circle.circleId
   const eid = context === undefined
     ? electionId(scope, subject)
     : electionIdV2(scope, subject, context)
@@ -268,7 +269,13 @@ interface SignerAnswer {
 function readAnswer(returned: unknown): SignerAnswer | undefined {
   try {
     if (typeof returned !== 'object' || returned === null) return undefined
-    const { keyImage, c0, responses, ring, message, electionId, domain } = returned as Record<string, unknown>
+    const keyImage = field(returned, 'keyImage')
+    const c0 = field(returned, 'c0')
+    const responses = field(returned, 'responses')
+    const ring = field(returned, 'ring')
+    const message = field(returned, 'message')
+    const electionId = field(returned, 'electionId')
+    const domain = field(returned, 'domain')
     // Copied before they are checked, so what is checked is what is kept:
     // nothing attached to the signer's own lists travels on, and a list that
     // changes after the check cannot change the copy
@@ -336,7 +343,7 @@ function checkedSignature(
     message,
     electionId: eid,
   }
-  if (!lsagVerify(signature)) {
+  if (!lsagVerify(forRingSig(signature))) {
     throw new ValidationError('External signer returned an invalid LSAG signature')
   }
   return signature
