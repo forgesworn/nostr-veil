@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model weights, data sets, and firmware images | nostr-veil use cases</title>
+  <meta name="description" content="Use this when a review circle scores a file that people will load, train on, or flash, such as model weights, a data set, or a firmware image, and the verifier must know the score is about the exact file it holds." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Model weights, data sets, and firmware images" />
+  <meta property="og:description" content="Use this when a review circle scores a file that people will load, train on, or flash, such as model weights, a data set, or a firmware image, and the verifier must know the score is about the exact file it holds." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #111820;
+      --ink-2: #2b3844;
+      --muted: #627180;
+      --paper: #f7f8f5;
+      --paper-2: #eef2ed;
+      --white: #ffffff;
+      --line: #d9e0db;
+      --line-strong: #b7c4bc;
+      --dark: #07100f;
+      --dark-line: #213238;
+      --mint: #40c7aa;
+      --mint-dark: #0e7462;
+      --blue: #3d6fd9;
+      --shadow: 0 24px 70px rgba(17, 24, 32, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: 36px 36px, 36px 36px, auto;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .eyebrow {
+      color: var(--mint-dark);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 248, 245, 0.9);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .nav-shell {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--dark);
+    }
+    .brand-mark::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 18px rgba(64, 199, 170, 0.7);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--ink-2);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    .nav .install {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0 13px;
+      color: var(--white);
+      background: var(--ink);
+    }
+    .hero {
+      color: var(--white);
+      background: linear-gradient(135deg, var(--dark), #0b1319 58%, #12161c);
+      border-bottom: 1px solid var(--dark-line);
+    }
+    .hero-inner {
+      min-height: 430px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 0.34fr);
+      gap: 54px;
+      align-items: end;
+      padding: 64px 0 58px;
+    }
+    .hero h1 {
+      max-width: 12ch;
+      margin-top: 16px;
+      font-size: clamp(42px, 6.4vw, 82px);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+    .hero p {
+      max-width: 66ch;
+      margin-top: 22px;
+      color: #c7d2d9;
+      font-size: clamp(17px, 1.8vw, 20px);
+    }
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dark-line);
+      border-radius: 999px;
+      padding: 0 15px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); text-decoration: none; }
+    .button.primary { background: var(--mint); border-color: var(--mint); color: #031412; }
+    .button.primary:hover { color: #031412; background: #6be0c9; }
+    .status-panel {
+      border: 1px solid var(--dark-line);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      padding: 20px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .status-pill.today { background: rgba(64, 199, 170, 0.18); color: #a7f1e0; }
+    .status-pill.future { background: rgba(243, 178, 75, 0.18); color: #ffd58b; }
+    .status-panel dl {
+      display: grid;
+      gap: 14px;
+      margin-top: 20px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .status-panel dt { color: #879ca6; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-panel dd { margin-top: 3px; color: #e6eef2; }
+    .layout {
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 42px;
+      align-items: start;
+      padding: 74px 0;
+    }
+    .hero-inner > *,
+    .layout > *,
+    .next-grid > * {
+      min-width: 0;
+    }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 6px;
+      border-left: 3px solid var(--ink);
+      padding-left: 14px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .side-nav a {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+    }
+    .side-nav a[aria-current="page"] { color: var(--ink); }
+    .side-nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    article {
+      max-width: 880px;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 46px);
+    }
+    article h2 {
+      scroll-margin-top: 88px;
+      margin-top: 42px;
+      padding-top: 34px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    article h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    article h3 {
+      margin-top: 26px;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+    article p,
+    article li {
+      color: var(--ink-2);
+      font-size: 16px;
+    }
+    article p { margin-top: 16px; }
+    article ul,
+    article ol {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0 1.25rem;
+    }
+    article code {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper-2);
+      padding: 0.08rem 0.28rem;
+      color: var(--mint-dark);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+      padding: 20px;
+      color: #e8f4f1;
+      font-size: 13px;
+      line-height: 1.62;
+    }
+    pre code {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .code-sample {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+    }
+    .code-sample pre {
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .code-sample-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--dark-line);
+      background: #0b1716;
+      padding: 10px 12px;
+      color: #b7c5cc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-sample-path {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .code-sample-actions {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+      gap: 8px;
+    }
+    .code-sample-actions a,
+    .code-copy {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #31464b;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      color: #e6eef2;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .code-sample-actions a:hover,
+    .code-copy:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      text-decoration: none;
+    }
+    .code-copy {
+      cursor: pointer;
+    }
+    .code-copy[hidden] { display: none; }
+    .tok-comment { color: #7f9993; font-style: italic; }
+    .tok-keyword { color: #7dd3fc; font-weight: 700; }
+    .tok-string { color: #a7f3d0; }
+    .tok-number,
+    .tok-literal { color: #f9d36d; }
+    .tok-type { color: #d8b4fe; }
+    .tok-fn { color: #f7c873; }
+    .table-wrap {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .relay-evidence {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .relay-evidence.pass { border-color: rgba(14, 116, 98, 0.34); }
+    .relay-evidence.fail { border-color: rgba(190, 18, 60, 0.34); }
+    .relay-evidence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .relay-evidence-head span {
+      color: var(--mint-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence-head strong {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .relay-evidence dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+    .relay-evidence dl div {
+      min-width: 0;
+      background: var(--paper);
+      padding: 14px 16px;
+    }
+    .relay-evidence dt {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence dd {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .relay-checks {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+    .relay-checks li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .relay-checks li span {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      margin-top: 8px;
+      border-radius: 50%;
+      background: #be123c;
+    }
+    .relay-checks li.pass span { background: var(--mint-dark); }
+    .relay-event-ids {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .relay-event-ids code,
+    .relay-command code {
+      overflow-wrap: anywhere;
+    }
+    .relay-command {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .safety-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .safety-item span {
+      display: block;
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .safety-item p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .kind-reference {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .kind-reference-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .kind-reference-item span {
+      color: var(--accent);
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    .kind-reference-item strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .kind-reference-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: var(--paper-2);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--ink-2); }
+    .next-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .next-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+    .next-card span {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .next-card strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+    footer {
+      color: var(--white);
+      background: var(--dark);
+      border-top: 1px solid var(--dark-line);
+      padding: 42px 0;
+    }
+    footer p { color: #b7c5cc; }
+    @media (max-width: 980px) {
+      .hero-inner,
+      .layout { grid-template-columns: 1fr; }
+      .side-nav {
+        position: static;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-left: 0;
+        border-top: 3px solid var(--ink);
+        padding: 14px 0 0;
+      }
+    }
+    @media (max-width: 680px) {
+      html, body { overflow-x: hidden; }
+      .wrap { width: calc(100vw - 28px); }
+      h1, h2, h3, p, li, a, span, code { overflow-wrap: anywhere; }
+      .nav a:not(.install) { display: none; }
+      .hero-inner { min-height: auto; gap: 24px; padding: 34px 0 30px; }
+      .button { width: 100%; }
+      .layout { padding: 52px 0; gap: 28px; }
+      article { order: 1; padding: 22px; }
+      .side-nav { order: 2; }
+      .side-nav,
+      .next-grid,
+      .relay-evidence dl,
+      .safety-grid,
+      .kind-reference { grid-template-columns: 1fr; }
+      .code-sample-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .code-sample-actions {
+        width: 100%;
+      }
+      .code-sample-actions a,
+      .code-copy {
+        flex: 1 1 140px;
+      }
+      table { min-width: 560px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav-shell">
+      <a class="brand" href="../../" aria-label="nostr-veil demo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>nostr-veil</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../">Use cases</a>
+        <a href="https://github.com/forgesworn/nostr-veil">GitHub</a>
+        <a class="install" href="https://www.npmjs.com/package/nostr-veil">npm</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <span class="eyebrow">Supply chain</span>
+          <h1>Model weights, data sets, and firmware images</h1>
+          <p>Use this when a review circle scores a file that people will load, train on, or flash, such as model weights, a data set, or a firmware image, and the verifier must know the score is about the exact file it holds.</p>
+          <div class="button-row">
+            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button" href="../">Back to atlas</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Use-case status">
+          <span class="status-pill today">Supported today</span>
+          <dl>
+            <div>
+              <dt>Includes</dt>
+              <dd>Fit, recipe, proof checks, and controls</dd>
+            </div>
+            <div>
+              <dt>Profile</dt>
+              <dd>Supply chain</dd>
+            </div>
+            <div>
+              <dt>Pages</dt>
+              <dd>27 worked examples</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <nav class="side-nav" aria-label="All use cases">
+        <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
+<a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../ai-agent-trust/">AI agent trust and vouching</a>
+<a href="../mcp-agent-tool-skill-review/">MCP servers, agent tools, and skills</a>
+<a href="../source-corroboration/">Source corroboration</a>
+<a href="../event-claim-verification/">Event and claim verification</a>
+<a href="../article-research-review/">Article, research, and long-form review</a>
+<a href="../relay-service-reputation/">Relay and service reputation</a>
+<a href="../nip05-domain-service-provider-trust/">NIP-05, domain, and service-provider trust</a>
+<a href="../verifier-issuer-legitimacy/">Verifier and issuer legitimacy</a>
+<a href="../list-labeler-moderation-list-reputation/">Community list, labeler, and moderation-list reputation</a>
+<a href="../release-package-maintainer-reputation/">Release, package, and maintainer reputation</a>
+<a href="../client-app-nip89-handler-review/">Client apps and NIP-89 handlers</a>
+<a href="../reproducible-build-confirmations/">Reproducible-build confirmations</a>
+<a href="../vulnerability-confirmation-before-disclosure/">Vulnerability confirmation before disclosure</a>
+<a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
+<a href="../model-dataset-firmware-review/" aria-current="page">Model weights, data sets, and firmware images</a>
+<a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
+<a href="../ecash-mint-reliability/">Ecash mint reliability</a>
+<a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
+<a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
+<a href="../federated-moderation/">Federated moderation</a>
+<a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
+<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
+      </nav>
+      <article>
+        <p>Use this when a review circle scores a file that people will load, train on, or flash, such as model weights, a data set, or a firmware image, and the verifier must know the score is about the exact file it holds.</p>
+<h2>Fit</h2>
+<ul><li>Status: supported today.</li><li>NIP-85 kind: 30383 event assertion.</li><li>Subject: the id of a NIP-94 file metadata event (kind 1063) whose <code>x</code> tag is the file's SHA-256.</li><li>Canonical helper: <code>canonicalEventSubject</code>.</li><li>Helpers: <code>contributeEventAssertion</code>, <code>aggregateEventContributions</code>.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> as a review score for the file, under the checklist the circle publishes for that class of file. The median is published.</li></ul>
+<p>NIP-85 has no subject route for a bare file digest, and the canonical digest helper covers npm packages only. A kind 1063 event closes the gap: its id commits to the SHA-256 in its <code>x</code> tag, so a score on the event id is a score on that exact file once the verifier has hashed the file. For npm packages, use <a href="../release-package-maintainer-reputation/">release, package, and maintainer reputation</a> with a package digest subject.</p>
+<h2>Subject design</h2>
+<ul><li>The file's publisher posts one kind 1063 event per file, with <code>url</code>, <code>m</code>, and <code>x</code>, and signs it. The id of that event is the subject.</li><li>For a model or a data set made of several files, publish a manifest file that lists the SHA-256 of each file, describe the manifest with one kind 1063 event, and review that. The verifier then checks every file against the manifest.</li><li>A fine-tune, a quantisation, a format conversion, a new data set snapshot, or a patched image is a different file with another digest. Review it as a new subject.</li><li>Score the file, not its publisher. If the publisher's key matters too, score it with a user assertion of its own.</li><li><a href="../event-claim-verification/">Event and claim verification</a> and <a href="../vulnerability-confirmation-before-disclosure/">vulnerability confirmation before disclosure</a> also score event ids with a median <code>rank</code>. Give this profile's circle member keys that no other circle uses, such as per-circle keys derived with nsec-tree, and name the publisher in the deployment policy's <code>acceptedPublishers</code>.</li></ul>
+<h2>What to publish</h2>
+<ul><li>The kind 1063 event, on the relays the circle and its verifiers use.</li><li>A kind 30383 assertion from <code>aggregateEventContributions</code>, with <code>veil-agg</code> set to <code>median</code>, under a service key used for this profile only.</li><li>The checklist reviewers complete for each class of file: for model weights, formats that run code when loaded, provenance, and licence; for a data set, personal data, licence, and signs of poisoning; for firmware, a comparison with the vendor's source and a check of its signature.</li></ul>
+<h2>Implementation recipe</h2>
+<ol><li>The file's publisher posts a kind 1063 event with the file's SHA-256 in <code>x</code>.</li><li>Each reviewer fetches the file, checks its SHA-256 against <code>x</code>, works through the checklist for its class, and scores the event id with <code>contributeEventAssertion</code>.</li><li>Aggregate with the median and publish the kind 30383 assertion.</li><li>Before loading, training on, or flashing the file, the verifier fetches the kind 1063 event, recomputes its id with <code>computeEventId</code>, checks the publisher's signature, hashes the file, compares it with <code>x</code>, and verifies the assertion with <code>verifyUseCaseProfile</code>.</li></ol>
+<h2 id="worked-example">Worked example</h2>
+<div class="code-sample" data-example-slug="model-dataset-firmware-review">
+  <div class="code-sample-toolbar">
+    <span class="code-sample-path">examples/use-cases/model-dataset-firmware-review.ts</span>
+    <div class="code-sample-actions">
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/model-dataset-firmware-review.ts" target="_blank" rel="noreferrer">Runnable source</a>
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/_shared.ts" target="_blank" rel="noreferrer">Shared harness</a>
+      <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
+    </div>
+  </div>
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  NIP85_KINDS,
+  aggregateEventContributions,
+  canonicalEventSubject,
+  computeEventId,
+  contributeEventAssertion,
+  createTrustCircle,
+} <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> {
+  defaultMembers,
+  exampleNow,
+  memberIndex,
+  outsideSubjectPubkey,
+  proofVersion,
+  verifyUseCaseAssertion,
+  withCreatedAt,
+} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+
+<span class="tok-keyword">const</span> slug = <span class="tok-string">'model-dataset-firmware-review'</span>
+
+<span class="tok-comment">// The reviewed file is described by a NIP-94 file metadata event (kind 1063)</span>
+<span class="tok-comment">// whose x tag is the SHA-256 of the file. The subject is that event's id,</span>
+<span class="tok-comment">// which commits to the digest. Before acting, a verifier fetches the event,</span>
+<span class="tok-comment">// checks its id and its publisher's signature, and compares the SHA-256 of the</span>
+<span class="tok-comment">// file it holds with the x tag. This example only computes the id, and the</span>
+<span class="tok-comment">// publisher's key, the URL and the digest are stand-ins.</span>
+<span class="tok-keyword">const</span> fileMetadataEvent = {
+  pubkey: outsideSubjectPubkey,
+  created_at: exampleNow,
+  kind: <span class="tok-number">1063</span>,
+  tags: [
+    [<span class="tok-string">'url'</span>, <span class="tok-string">'https://files.example.com/widget-firmware-2.1.0.bin'</span>],
+    [<span class="tok-string">'m'</span>, <span class="tok-string">'application/octet-stream'</span>],
+    [<span class="tok-string">'x'</span>, <span class="tok-string">'9a'</span>.<span class="tok-fn">repeat</span>(<span class="tok-number">32</span>)],
+    [<span class="tok-string">'size'</span>, <span class="tok-string">'1048576'</span>],
+  ],
+  content: <span class="tok-string">'Widget firmware 2.1.0'</span>,
+}
+<span class="tok-keyword">const</span> fileEventId = <span class="tok-fn">canonicalEventSubject</span>(<span class="tok-fn">computeEventId</span>(fileMetadataEvent))
+<span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(defaultMembers.<span class="tok-fn">map</span>(member =&gt; member.pub))
+
+<span class="tok-keyword">const</span> contributions = defaultMembers.<span class="tok-fn">map</span>((reviewer, index) =&gt;
+  <span class="tok-fn">contributeEventAssertion</span>(
+    circle,
+    fileEventId,
+    { rank: <span class="tok-number">78</span> + index * <span class="tok-number">4</span> },
+    reviewer.priv,
+    <span class="tok-fn">memberIndex</span>(circle, reviewer.pub),
+    { proofVersion },
+  ),
+)
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">withCreatedAt</span>(<span class="tok-fn">aggregateEventContributions</span>(
+  circle,
+  fileEventId,
+  contributions,
+  { proofVersion },
+))
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
+  kind: NIP85_KINDS.EVENT,
+  subject: fileEventId,
+  subjectTag: <span class="tok-string">'e'</span>,
+  circleId: circle.circleId,
+  minDistinctSigners: <span class="tok-number">3</span>,
+  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+})</code></pre>
+</div>
+<h2>What to verify</h2>
+<ul><li>Strict syntax and a valid proof v2.</li><li>Kind 30383, with <code>d</code> and <code>e</code> equal to the id of the kind 1063 event, recomputed with <code>computeEventId</code>.</li><li>The kind 1063 event is signed by the publisher the policy expects, and the SHA-256 of the file you hold equals its <code>x</code> tag.</li><li><code>veil-agg</code> is <code>median</code>, the ring is a review circle accepted for this class of file, and <code>distinctSigners</code> meets the threshold.</li><li>The <code>rank</code> meaning is the circle's published checklist, and the score meets the bar for the action.</li></ul>
+<h2>What this proves</h2>
+<ul><li>Distinct members of the review circle scored the same file metadata event, each counted once.</li><li>The published median matches the signed scores.</li><li>Proof v2 binds each score to kind 30383 and the event id, and the event id commits to the file's SHA-256, so with the verifier's own hash check the score is tied to one exact file.</li></ul>
+<h2>What not to claim</h2>
+<ul><li>Do not claim the file is safe to load or flash, has no backdoor, was lawfully trained or collected, or is fit for a use. The proof carries the reviewers' scores.</li><li>Do not claim the score covers any other file, including another format, quantisation, snapshot, or patch of the same model, data set, or image.</li><li>Do not claim the proof checked the file. Your verifier must hash it.</li><li>Do not claim the reviewers had the expertise the class of file needs. That rests on the circle's admission policy.</li></ul>
+<h2>Failure handling</h2>
+<ul><li>Reject the file when its SHA-256 does not match the <code>x</code> tag, when the kind 1063 event's id does not match the subject, or when another key signed that event.</li><li>Reject assertions from unknown circles, below the threshold, or with an aggregate other than <code>median</code>.</li><li>Review every new file afresh. Do not carry a score across files.</li><li>When a reviewed file turns out to be harmful, publish a new assertion on the same subject with the new scores, and tell verifiers to stop using the file.</li></ul>
+<h2>Operational requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>A score can be applied to a file nobody reviewed.</td><td>Hash the file and match it to the <code>x</code> tag of the reviewed event before acting.</td></tr><tr><td>Code that runs when a model loads, poisoned or personal data, and firmware backdoors do not show in a score.</td><td>Publish the checklist for each class of file, load models in a sandbox, roll firmware out in stages, and check vendor signatures.</td></tr><tr><td>Anyone can post another kind 1063 event for the same file, with another id.</td><td>Pin the publisher's key, and accept only the event id the reviewers scored.</td></tr><tr><td>A file made of many parts can be reviewed piecemeal.</td><td>Review a manifest of every part's digest, and check each part against it.</td></tr></tbody></table></div>
+<h2>Policy choices</h2>
+<ul><li>What must reviewers check for each class of file?</li><li>Whose kind 1063 events does the circle review?</li><li>What score does loading, training on, or flashing a file need?</li><li>How are verifiers told to stop using a file found to be harmful?</li></ul>
+        <h2>NIP-85 kind reference</h2>
+<p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
+<div class="kind-reference">
+  <div class="kind-reference-item">
+    <span>30382</span>
+    <strong>User assertion</strong>
+    <p>Nostr pubkey subjects. Subject hint: <code>p</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30383</span>
+    <strong>Event assertion</strong>
+    <p>Nostr event id subjects. Subject hint: <code>e</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30384</span>
+    <strong>Addressable event assertion</strong>
+    <p>NIP-33 address subjects. Subject hint: <code>a</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30385</span>
+    <strong>NIP-73/external identifier assertion</strong>
+    <p>packages, relays, domains, vendors, and other identifiers. Subject hint: <code>k</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>10040</span>
+    <strong>Trusted service provider declaration</strong>
+    <p>provider metadata, not a score assertion. Subject hint: <code>provider tags</code>.</p>
+  </div>
+</div>
+<p>Spec: <a href="https://nips.nostr.com/85">NIP-85 trusted assertions</a>.</p>
+        <h2>Live relay test</h2>
+<p>The opt-in relay test signs this canonical example as real Nostr event data, publishes it to <code>wss://relay.primal.net</code>, fetches it back by id, and re-runs the application, syntax, Nostr signature, canonical tag, and proof checks.</p>
+<div class="relay-evidence pass">
+  <div class="relay-evidence-head">
+    <span>Passed</span>
+    <strong>2026-12-02T13:32:49.000Z</strong>
+  </div>
+  <dl>
+    <div>
+      <dt>Events</dt>
+      <dd>1/1 fetched from relay</dd>
+    </div>
+    <div>
+      <dt>Proof</dt>
+      <dd>3/3 threshold from a 3-member ring</dd>
+    </div>
+    <div>
+      <dt>Run</dt>
+      <dd><code>tpf6yp-909506fa4a</code></dd>
+    </div>
+  </dl>
+  <ul class="relay-checks">
+    <li class="pass"><span aria-hidden="true"></span>Canonical example passes locally</li>
+    <li class="pass"><span aria-hidden="true"></span>Relay stored and returned every signed event</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched Nostr event signatures are valid</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched tags match the canonical example</li>
+    <li class="pass"><span aria-hidden="true"></span>NIP-85 syntax validation passes</li>
+    <li class="pass"><span aria-hidden="true"></span>nostr-veil proof verification passes</li>
+    <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
+  </ul>
+  <div class="relay-event-ids">
+    <code title="99efe657e4fa3fb521ed4e431bfecb1a42efbcf11a295218441df45d9ad6a410">99efe657e4fa...9ad6a410</code>
+  </div>
+  <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
+</div>
+        <h2>Safety checks</h2>
+<p>Each canonical use-case example is also exercised by an adversarial test harness. These are the failure modes a production verifier should reject before acting on the score.</p>
+<div class="safety-grid">
+  <div class="safety-item">
+    <span>Tampered metric</span>
+    <p>Published scores must still match the signed contribution aggregate.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong subject</span>
+    <p>The d tag and subject hint must stay bound to the signed v2 proof.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong kind</span>
+    <p>The assertion kind must match the profile and the signed v2 context.</p>
+  </div>
+  <div class="safety-item">
+    <span>Proof downgrade</span>
+    <p>New deployment profiles require proof v2.</p>
+  </div>
+  <div class="safety-item">
+    <span>Duplicate signer</span>
+    <p>Repeated key images must not increase the signer count.</p>
+  </div>
+  <div class="safety-item">
+    <span>Aggregate swap</span>
+    <p>The same signatures republished under another aggregate function, such as max, must fail the profile.</p>
+  </div>
+  <div class="safety-item">
+    <span>Insufficient threshold</span>
+    <p>Removing a signature must fail the profile threshold.</p>
+  </div>
+  <div class="safety-item">
+    <span>Stale assertion</span>
+    <p>created_at must remain inside the freshness window.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unknown circle</span>
+    <p>The circle ID must be accepted by deployment policy.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unsigned policy</span>
+    <p>verifyProductionDeployment() should require a signed deployment bundle from a trusted publisher.</p>
+  </div>
+  <div class="safety-item">
+    <span>Relay mutation</span>
+    <p>Fetched event content and tags must match the Nostr signature.</p>
+  </div>
+</div>
+<p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
+        <h2>Next examples</h2>
+        <div class="next-grid">
+          <a class="next-card" href="../release-merge-signoff-quorums/">
+            <span>Previous</span>
+            <strong>Release and merge sign-off quorums</strong>
+          </a>
+          <a class="next-card" href="../maintainer-key-concerns/">
+            <span>Next</span>
+            <strong>Concerns about a maintainer or a key</strong>
+          </a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>nostr-veil: verifiable threshold-backed trust scores without naming the contributors.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('[data-copy-code]').forEach((button) => {
+      const sample = button.closest('.code-sample')
+      const code = sample ? sample.querySelector('code') : null
+
+      if (!code || !navigator.clipboard) {
+        button.hidden = true
+        return
+      }
+
+      const originalLabel = button.textContent || 'Copy'
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || '')
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Unavailable'
+        }
+        window.setTimeout(() => {
+          button.textContent = originalLabel
+        }, 1400)
+      })
+    })
+  </script>
+</body>
+</html>

@@ -141,7 +141,8 @@ For any supported use case:
 7. Name the aggregate function you expect with `requireAggregate`. The publisher
    chooses the `veil-agg` tag and the circle does not sign it, so the same
    signatures can be republished as a `max` or a `min` and still verify. The
-   built-in profiles pin it for you: `median`, and `sum` for a tally.
+   built-in profiles pin it for you: `median` for a score, and `sum` for a
+   tally or a count.
 
 Use proof v2 for new non-user workflows:
 
@@ -177,8 +178,19 @@ strict validation and `aggregateIdentifierContributions` accept any `k` of 1 to
 64 printable ASCII characters without spaces (`buildIdentifierAssertion` does not validate it), and proof
 v2 binds it. The built-in profiles in `nostr-veil/profiles` use decimal values instead
 (`k = 0` for application-private identifiers, `k = 10002` for relays and
-services). That is a nostr-veil profile convention for subjects NIP-73 has no
-type for, not a NIP-73 type and not a Nostr-wide registry. A custom profile for
+services, `k = 38172` for Cashu mints, `k = 13194` for Lightning service
+providers and wallet back ends, `k = 40000` for MCP servers, agent tools, and
+skills, `k = 40001` for reproducible-build confirmations, and `k = 40002` for
+release and merge sign-offs). That is a nostr-veil profile convention for
+subjects NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide
+registry. Proof v2 binds `k`, so new built-in identifier profiles get a
+namespace of their own wherever their subjects overlap another profile's: a
+Nostr kind for that class of subject where there is one, a NIP-73 type where
+one fits, and otherwise a number from 40000 upwards, outside every NIP-01 kind
+range. `k` is not part of an event's relay address, which is its
+kind, author, and `d` tag, so one publisher's assertions about the same subject
+under two namespaces replace one another on relays: publish each profile under
+a key of its own. A custom profile for
 a subject NIP-73 does have a type for names that type, for example
 `subjectTagValue: 'doi'`.
 
@@ -201,6 +213,11 @@ security boundary, and policy choices for one use case:
 | Relay and service reputation | Supported today | [relay and service reputation](./use-case-pages/relay-service-reputation.md) |
 | Vendor and marketplace signals | Supported today | [vendor and marketplace signals](./use-case-pages/vendor-marketplace-signals.md) |
 | Release, package, and maintainer reputation | Supported today | [release, package, and maintainer reputation](./use-case-pages/release-package-maintainer-reputation.md) |
+| Reproducible-build confirmations | Supported today | [reproducible-build confirmations](./use-case-pages/reproducible-build-confirmations.md) |
+| Vulnerability confirmation before disclosure | Supported today | [vulnerability confirmation before disclosure](./use-case-pages/vulnerability-confirmation-before-disclosure.md) |
+| Release and merge sign-off quorums | Supported today | [release and merge sign-off quorums](./use-case-pages/release-merge-signoff-quorums.md) |
+| Model weights, data sets, and firmware images | Supported today | [model, data set, and firmware review](./use-case-pages/model-dataset-firmware-review.md) |
+| Concerns about a maintainer or a key | Supported today | [concerns about a maintainer or a key](./use-case-pages/maintainer-key-concerns.md) |
 | NIP-05, domain, and service-provider trust | Supported today | [NIP-05 and domain trust](./use-case-pages/nip05-domain-service-provider-trust.md) |
 | Verifier and issuer legitimacy | Supported today | [verifier and issuer legitimacy](./use-case-pages/verifier-issuer-legitimacy.md) |
 | Community list, labeler, and moderation-list reputation | Supported today | [list, labeler, and moderation-list reputation](./use-case-pages/list-labeler-moderation-list-reputation.md) |
@@ -208,6 +225,11 @@ security boundary, and policy choices for one use case:
 | Privacy-preserving onboarding | Supported today | [privacy-preserving onboarding](./use-case-pages/privacy-preserving-onboarding.md) |
 | AI agent trust and vouching | Supported today | [AI agent trust and vouching](./use-case-pages/ai-agent-trust.md) |
 | Grant, funding, and proposal review | Supported today | [grant, funding, and proposal review](./use-case-pages/grant-funding-proposal-review.md) |
+| Ecash mint reliability | Supported today | [ecash mint reliability](./use-case-pages/ecash-mint-reliability.md) |
+| Lightning service providers and wallet back ends | Supported today | [Lightning service providers and wallet back ends](./use-case-pages/lightning-service-providers-wallet-backends.md) |
+| DVMs and paid APIs | Supported today | [DVMs and paid APIs](./use-case-pages/dvm-paid-api-reputation.md) |
+| Client apps and NIP-89 handlers | Supported today | [client apps and NIP-89 handlers](./use-case-pages/client-app-nip89-handler-review.md) |
+| MCP servers, agent tools, and skills | Supported today | [MCP servers, agent tools, and skills](./use-case-pages/mcp-agent-tool-skill-review.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions, voting, and petitions | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -335,6 +357,108 @@ analysis, and human audit policy. In production, require those checks as
 `companionEvidence` such as `npm-provenance`, `sbom`, and
 `vulnerability-feed` before surfacing a reviewed-release signal. nostr-veil
 carries the threshold-backed reviewer signal.
+
+### Reproducible-build confirmations
+
+- Use: kind 30385 identifier assertion, with `k = 40001`.
+- Subject: the digest of the published artefact, such as
+  `package-digest:npm:@example/widget@1.4.2:sha256:<hex>`.
+- Canonical helper: `canonicalPackageDigestSubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `rank` as a confirmation, exactly 1 from each rebuilder whose digest
+  matched, so the published `rank` is the count of matching rebuilds.
+- Proof: proof v2.
+
+Independent rebuilders confirm that they got the published digest, and a
+verifier checks how many did before it installs the artefact.
+
+Boundary: a reproducible build of a backdoored source reproduces the backdoor,
+and a rebuilder whose digest differs does not sign. Cover the code with audit
+and provenance, and give rebuilders a separate route to report a mismatch. See
+[reproducible-build confirmations](./use-case-pages/reproducible-build-confirmations.md).
+
+### Vulnerability confirmation before disclosure
+
+- Use: kind 30383 event assertion.
+- Subject: the id of the advisory event, which the reporter signs and keeps
+  private until disclosure.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions`.
+- Metric: `rank` as a reproduction score in coarse steps (100, 50, or 0),
+  aggregated by median.
+- Proof: proof v2.
+
+A vetted panel scores its reproduction of a report, and the vendor learns how
+many researchers confirmed it.
+
+Boundary: before disclosure, publish nothing that names the product: no
+package, repository, version, digest, or advisory identifier, and no ring
+formed for one product. Hand the assertion to the vendor privately and publish
+it with the advisory at disclosure. The proof carries reproduction scores, not
+proof that the vulnerability is real. See
+[vulnerability confirmation before disclosure](./use-case-pages/vulnerability-confirmation-before-disclosure.md).
+
+### Release and merge sign-off quorums
+
+- Use: kind 30385 identifier assertion, with `k = 40002`.
+- Subject: the exact commit, such as
+  `git:https://github.com/<owner>/<repo>@<full-commit-id>`.
+- Canonical helpers: `canonicalGithubRepositorySubject` and
+  `canonicalGitRepositorySubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `rank` as a sign-off, exactly 1 from each maintainer who approves,
+  so the published `rank` is the number of sign-offs.
+- Proof: proof v2.
+
+A quorum of maintainers signs off on a merge or a release, and a verifier
+checks how many approved.
+
+Boundary: the proof shows that maintainers signed, not that they reviewed, and
+it cannot show an objection. Pin the full commit id as the expected subject,
+and keep CI, branch protection, release signatures, and provenance as separate
+gates. See
+[release and merge sign-off quorums](./use-case-pages/release-merge-signoff-quorums.md).
+
+### Model weights, data sets, and firmware images
+
+- Use: kind 30383 event assertion.
+- Subject: the id of a NIP-94 file metadata event (kind 1063) whose `x` tag is
+  the file's SHA-256.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions`.
+- Metric: `rank` as a review score under the circle's checklist for that class
+  of file.
+- Proof: proof v2.
+
+A review circle scores the exact file that people will load, train on, or
+flash.
+
+Boundary: the verifier must hash the file and compare it with the event's `x`
+tag, and the score does not show the file is safe or lawful to use. Keep vendor
+signature checks, sandboxed loading, and staged rollout. See
+[model, data set, and firmware review](./use-case-pages/model-dataset-firmware-review.md).
+
+### Concerns about a maintainer or a key
+
+- Use: kind 30382 user assertion.
+- Subject: the pubkey of a maintainer, or of a key that signs releases.
+- Canonical helper: `canonicalPubkeySubject`.
+- Helper: `contributeAssertion` and `aggregateContributions` with
+  `{ aggregate: 'sum' }`.
+- Metric: `reports_cnt_recd` as a concern, exactly 1 from each member who
+  raised one, so the published value is the number of concerns.
+- Proof: proof v2.
+
+Maintainers raise concerns about a key, and the collector publishes the count
+only once enough of them share it.
+
+Boundary: the count names a person's key and says nothing about what the
+concern is or whether it is right. Keep it inside a governed incident process
+with evidence, a response from the key holder, and appeal, and publish it on
+public relays only if that process decides to. See
+[concerns about a maintainer or a key](./use-case-pages/maintainer-key-concerns.md).
 
 ### NIP-05, domain, and service-provider trust
 
@@ -468,6 +592,114 @@ anonymous review of agents are building blocks, not profiles; see
 
 Reviewers can score proposals, maintainers, milestones, or deliverables while
 protecting themselves from pressure by applicants, sponsors, or communities.
+
+### Ecash mint reliability
+
+- Use: kind 30385 identifier assertion, with `k = 38172`.
+- Subject: the mint URL as a service subject, such as
+  `service:cashu-mint:https://mint.example.com`.
+- Canonical helper: `canonicalServiceSubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+A circle of mint users or auditors scores a Cashu mint without any member
+publishing which mint they use, as a signed NIP-87 recommendation would. Curate
+one circle that scores many mints: the ring is public, so a circle of one
+mint's users would publish who they are.
+
+Boundary: the proof does not show the mint is solvent or will honour the next
+redemption. Cover that with a live check before each deposit, small balances,
+short expiry, and downgrade assertions. See
+[ecash mint reliability](./use-case-pages/ecash-mint-reliability.md).
+
+### Lightning service providers and wallet back ends
+
+- Use: kind 30385 identifier assertion, with `k = 13194`.
+- Subject examples: `service:nwc:wallet.example.com` or
+  `service:lsp:lsp.example.com`.
+- Canonical helper: `canonicalServiceSubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+Customers or node operators score a Lightning service provider (LSP) or a
+hosted wallet back end, such as a Nostr Wallet Connect service, by host or URL.
+A NIP-47 connection names a wallet service key that should be unique per
+connection, so that key does not identify the provider. A Lightning address is
+an identifier for NIP-05, domain, and service-provider trust; this profile
+scores how the provider behind it runs its service.
+
+Boundary: the proof does not show the next payment will succeed or that funds
+the provider holds are safe. Cover that with payment probes, balance caps, fee
+checks, and expiry. See
+[Lightning service providers and wallet back ends](./use-case-pages/lightning-service-providers-wallet-backends.md).
+
+### DVMs and paid APIs
+
+- Use: kind 30382 user assertion.
+- Subject: the service's pubkey in `d` and `p`. For a NIP-90 DVM, that is the
+  key that signs its job results.
+- Canonical helper: `canonicalPubkeySubject`.
+- Helper: `contributeAssertion` and `aggregateContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+Paying customers of a service class score a DVM, or a paid API that acts under
+a Nostr key, on whether it delivered. An API known only by its URL is a service
+subject for relay and service reputation. The event has the same shape as an
+agent vouch or a user reputation score about the same key, so the accepted
+circle says which question was asked, and customer scores need a publisher key
+of their own.
+
+Boundary: the proof does not show the service will deliver the next job, and it
+does not hide that a customer used the service: NIP-90 job requests are signed
+by the customer. See [DVMs and paid APIs](./use-case-pages/dvm-paid-api-reputation.md).
+
+### Client apps and NIP-89 handlers
+
+- Use: kind 30384 addressable assertion.
+- Subject: the app's NIP-89 handler record, `31990:<app-pubkey>:<d-tag>`.
+- Canonical helper: `canonicalAddressSubject`.
+- Helper: `contributeAddressableAssertion` and
+  `aggregateAddressableContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+Security reviewers score an app by its handler record without the app's
+authors learning who gave which score. The record is replaceable, so note the
+revision the circle reviewed and treat a newer one as unreviewed.
+
+Boundary: the proof does not inspect the app. Cover key handling, privacy, and
+malware by reviewing builds and traffic before anyone scores. See
+[client apps and NIP-89 handlers](./use-case-pages/client-app-nip89-handler-review.md).
+
+### MCP servers, agent tools, and skills
+
+- Use: kind 30385 identifier assertion, with `k = 40000`.
+- Subject examples: `npm:@example/mcp-server-files@1.4.2`,
+  `git:https://github.com/example/agent-skills@<commit>`, or
+  `service:mcp:https://mcp.example.com/mcp`.
+- Canonical helpers: `canonicalNpmPackageSubject`,
+  `canonicalPackageDigestSubject`, `canonicalGitRepositorySubject`,
+  `canonicalGithubRepositorySubject`, and `canonicalServiceSubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+Security reviewers score what a tool does once an agent can call it: what its
+descriptions tell the model, what it reads, writes, and sends, and which
+credentials it needs. The `40000` namespace keeps these reviews apart from
+release reviews of the same package, which use `0`.
+
+Boundary: the proof is not a scan or a sandbox. Score exact versions, digests,
+or commits, compare a remote server's tool list with the reviewed one, and keep
+sandboxing and approval for high-risk calls. For npm subjects the package
+companion evidence (`npm-provenance`, `sbom`, `vulnerability-feed`) applies.
+See [MCP servers, agent tools, and skills](./use-case-pages/mcp-agent-tool-skill-review.md).
 
 ## Future profiles
 

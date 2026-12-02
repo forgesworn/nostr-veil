@@ -304,14 +304,15 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The seventeen atlas pages sit in five of the patterns:
+The twenty-seven atlas pages sit in six of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
-| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review |
+| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images |
 | P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission |
+| P3 | Concerns about a maintainer or a key |
 | P4 | Anonymous group decisions |
-| P7 | Anonymous credential or attestation co-signing |
+| P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums |
 | P10 | Federated moderation |
 
 ### P1. Consensus score on a subject
@@ -325,10 +326,10 @@ Nostr-native subjects:
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Ecash mint reliability | Users or auditors of the mint | The mint URL as a `web` identifier, or its NIP-87 announcement (kinds 38172, 38173) by address | A signed review shows where you keep funds | Ready | curation: who counts as a user |
-| Lightning service providers and wallet back ends | Customers, node operators | A `web` identifier | It shows which provider you depend on | Ready | curation |
-| Client apps and NIP-89 handlers | Security reviewers | The handler record (kind 31990) by address | Pressure from app authors | Ready | curation |
-| DVMs and paid APIs | Paying customers | The service pubkey, or a service identifier | It shows what you buy | Ready | curation |
+| Ecash mint reliability | Users or auditors of the mint | The mint URL as a `web` identifier, or its NIP-87 announcement (kinds 38172, 38173) by address | A signed review shows where you keep funds | Atlas: Cashu mints, as `service:cashu-mint:<url>` under `k` 38172 | curation: who counts as a user |
+| Lightning service providers and wallet back ends | Customers, node operators | A `web` identifier | It shows which provider you depend on | Atlas: `service:<class>:<host>` under `k` 13194 | curation |
+| Client apps and NIP-89 handlers | Security reviewers | The handler record (kind 31990) by address | Pressure from app authors | Atlas | curation |
+| DVMs and paid APIs | Paying customers | The service pubkey, or a service identifier | It shows what you buy | Atlas: the service pubkey. A URL-only API is a relay and service subject | curation |
 | Single listings and classifieds | Buyers, market moderators | The listing by address (kinds 30018, 30402) | It shows what you bought | Ready | legal |
 | Job posts, bounties and clients | A freelancers' guild | The post by address, or the client pubkey | Fear of losing future work | Ready | legal |
 | Communities and groups | Members and former members | The community definition (kind 34550) by address | The moderators can remove you | Ready | roster |
@@ -340,10 +341,10 @@ Software, security and infrastructure:
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| MCP servers, agent tools and skills | Security reviewers | A package identifier from the canonical helpers | As for package review | Ready | curation; companion evidence still applies |
-| Model weights, data sets and firmware images | Reviewers | A digest identifier | As for package review | Ready | curation |
-| Reproducible-build confirmations | Independent rebuilders, each signing only if their hash matched | A digest identifier. Read `distinctSigners`, or use `min` so one mismatch shows | Little. Rebuilders usually sign in the open | Ready | curation |
-| Vulnerability confirmation before disclosure | Vetted researchers | An advisory identifier | Named researchers attract legal threats | Ready | legal |
+| MCP servers, agent tools and skills | Security reviewers | A package identifier from the canonical helpers | As for package review | Atlas: npm, digest, git or service subjects under `k` 40000, apart from release review | curation; companion evidence still applies |
+| Model weights, data sets and firmware images | Reviewers | The NIP-94 file metadata event (kind 1063) whose `x` tag is the file's SHA-256, by event id | As for package review | Atlas | curation |
+| Reproducible-build confirmations | Independent rebuilders, each signing only if their hash matched | A package digest identifier. The atlas page counts confirmations: `sum`, with each contribution bounded to exactly 1, so the count equals `distinctSigners` | Little. Rebuilders usually sign in the open | Atlas | curation |
+| Vulnerability confirmation before disclosure | Vetted researchers | The id of an advisory event kept private until disclosure | Named researchers attract legal threats | Atlas | legal |
 | Exchanges, custodians and trading platforms | A traders' guild | A `web` identifier | It shows where you trade | Ready | legal |
 | Hardware, hosting and VPN providers | Security reviewers | A `web` identifier | Vendor pressure | Ready | legal |
 
@@ -402,7 +403,7 @@ though not who sent them. Removing that trust is Research.
 | Censorship and outage sightings from hostile networks | Vetted volunteers | An identifier with the target and date | Personal safety | Ready | transport is the whole risk; roster |
 | Scam payee flags | Member firms or traders | A `web` URL, or a blockchain address identifier | Admitting you were targeted | Ready | legal; needs an appeal route |
 | Threat-intelligence sightings | Member organisations, one key each | An indicator hash as an identifier | Admitting a compromise | Ready | curation |
-| Concerns about a maintainer or a key | Maintainers | The canonical maintainer subject | Confronting a colleague | Ready | legal |
+| Concerns about a maintainer or a key | Maintainers | The key's pubkey, on kind 30382. A forge account (`maintainer:` subject) is still scored by the release and package page | Confronting a colleague | Atlas, for Nostr keys | legal |
 | Emergency pause calls | A security council | An identifier for the system | Responders become targets | Ready | curation |
 | Counterfeit and product-safety reports | Professionals such as pharmacists or inspectors | A product identifier | Supplier retaliation | Ready | curation |
 | Media-hash takedown quorums for media servers | Trusted flaggers | A blob hash as an identifier | Flagger safety | Ready mechanically | Never on public relays: a public list of flagged hashes is an index of the material. legal |
@@ -470,7 +471,7 @@ or shared scope.
 | --- | --- | --- | --- | --- | --- |
 | Petitions and open letters | Staff, members, a faculty | The letter event | Signing is the risk | Ready within the size limit. Shards beyond it (P10). Research for thousands | size |
 | Co-signed advisories and statements | Maintainers, a board | The statement event | Individual targeting | Ready | curation |
-| Release and merge sign-off quorums | Maintainers | A release identifier | "Who approved it" pressure | Ready | curation |
+| Release and merge sign-off quorums | Maintainers | The commit, as a git subject with its full commit id | "Who approved it" pressure | Atlas | curation |
 | Attendance, delivery and witness confirmations | Ticket holders, recipients | An event or order identifier | Attendance is private | Ready | curation |
 | Field confirmations of an incident | A press club, monitors | An incident identifier | Safety | Ready | transport |
 | Milestone acceptance that triggers a payout | Reviewers | A milestone identifier | Applicant pressure | Companion | Something must turn a verified proof into a payment |

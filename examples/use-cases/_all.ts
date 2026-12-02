@@ -2,19 +2,29 @@ import { result as aiAgentTrust } from './ai-agent-trust.js'
 import { result as anonymousCredentialAttestationCosigning } from './anonymous-credential-attestation-cosigning.js'
 import { result as anonymousGroupDecisions } from './anonymous-group-decisions.js'
 import { result as articleResearchReview } from './article-research-review.js'
+import { result as clientAppNip89HandlerReview } from './client-app-nip89-handler-review.js'
+import { result as dvmPaidApiReputation } from './dvm-paid-api-reputation.js'
+import { result as ecashMintReliability } from './ecash-mint-reliability.js'
 import { result as eventClaimVerification } from './event-claim-verification.js'
 import { result as federatedModeration } from './federated-moderation.js'
 import { result as grantFundingProposalReview } from './grant-funding-proposal-review.js'
+import { result as lightningServiceProvidersWalletBackends } from './lightning-service-providers-wallet-backends.js'
 import { result as listLabelerModerationListReputation } from './list-labeler-moderation-list-reputation.js'
+import { result as mcpAgentToolSkillReview } from './mcp-agent-tool-skill-review.js'
+import { result as maintainerKeyConcerns } from './maintainer-key-concerns.js'
+import { result as modelDatasetFirmwareReview } from './model-dataset-firmware-review.js'
 import { result as nip05DomainServiceProviderTrust } from './nip05-domain-service-provider-trust.js'
 import { result as privacyPreservingOnboarding } from './privacy-preserving-onboarding.js'
 import { result as relayCommunityAdmission } from './relay-community-admission.js'
 import { result as relayServiceReputation } from './relay-service-reputation.js'
+import { result as releaseMergeSignoffQuorums } from './release-merge-signoff-quorums.js'
 import { result as releasePackageMaintainerReputation } from './release-package-maintainer-reputation.js'
+import { result as reproducibleBuildConfirmations } from './reproducible-build-confirmations.js'
 import { result as sourceCorroboration } from './source-corroboration.js'
 import { result as userReputationAbuseReporting } from './user-reputation-abuse-reporting.js'
 import { result as verifierIssuerLegitimacy } from './verifier-issuer-legitimacy.js'
 import { result as vendorMarketplaceSignals } from './vendor-marketplace-signals.js'
+import { result as vulnerabilityConfirmationBeforeDisclosure } from './vulnerability-confirmation-before-disclosure.js'
 
 export const useCaseResults = [
   userReputationAbuseReporting,
@@ -34,4 +44,14 @@ export const useCaseResults = [
   anonymousCredentialAttestationCosigning,
   relayCommunityAdmission,
   anonymousGroupDecisions,
+  ecashMintReliability,
+  lightningServiceProvidersWalletBackends,
+  dvmPaidApiReputation,
+  clientAppNip89HandlerReview,
+  mcpAgentToolSkillReview,
+  reproducibleBuildConfirmations,
+  vulnerabilityConfirmationBeforeDisclosure,
+  releaseMergeSignoffQuorums,
+  modelDatasetFirmwareReview,
+  maintainerKeyConcerns,
 ]

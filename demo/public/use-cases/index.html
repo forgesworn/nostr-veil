@@ -596,7 +596,7 @@
               <span>NIP-85 subject routes</span>
             </span>
             <span class="hero-metric">
-              <strong>17</strong>
+              <strong>27</strong>
               <span>worked use cases</span>
             </span>
             <span class="hero-metric">
@@ -627,7 +627,7 @@
           <article class="route-card">
             <span class="kind">30382</span>
             <h3>User assertion</h3>
-            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, and pubkey-backed sources.</p>
+            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, pubkey-backed sources, and DVMs or paid services with a Nostr key.</p>
             <p><code>aggregateContributions</code></p>
           </article>
           <article class="route-card">
@@ -639,13 +639,13 @@
           <article class="route-card">
             <span class="kind">30384</span>
             <h3>Addressable event assertion</h3>
-            <p>Long-form notes, research artefacts, lists, labeler profiles, moderation feeds, and NIP-33 records.</p>
+            <p>Long-form notes, research artefacts, lists, labeler profiles, moderation feeds, NIP-89 handler records, and other NIP-33 records.</p>
             <p><code>aggregateAddressableContributions</code></p>
           </article>
           <article class="route-card">
             <span class="kind">30385</span>
             <h3>NIP-73/external identifier assertion</h3>
-            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, and marketplace identities.</p>
+            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, and agent tools.</p>
             <p><code>aggregateIdentifierContributions</code></p>
           </article>
         </div>
@@ -740,6 +740,7 @@
             <a href="#agents">Agents</a>
             <a href="#content">Content</a>
             <a href="#infrastructure">Infrastructure</a>
+            <a href="#supply-chain">Supply chain</a>
             <a href="#markets">Markets</a>
             <a href="#governance">Governance</a>
             <a href="#future">Future profiles</a>
@@ -791,7 +792,7 @@
             <section id="agents" class="case-group">
               <div class="group-head">
                 <h3>Agents</h3>
-                <p>Human-curated circles can vouch for AI agent keys. Agent-only circles prove nothing about Sybil resistance.</p>
+                <p>Human-curated circles can vouch for AI agent keys and review the tools agents run. Agent-only circles prove nothing about Sybil resistance.</p>
               </div>
               <div class="case-grid">
                 <article class="case-card">
@@ -808,6 +809,23 @@
                   <div class="requirement">Requires a human-curated circle, an accepted-circle rule, short expiry, revocation, and post-admission enforcement.</div>
                   <div class="case-links">
                     <a href="./ai-agent-trust/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Agent tools</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>MCP servers, agent tools, and skills</h4>
+                  <p>Security reviewers can score an MCP server, tool package, or skill at an exact version, digest, commit, or endpoint before an agent host enables it.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / package, commit, or endpoint</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires exact versions, a reviewed tool list for remote servers, provenance and malware checks, sandboxing, and approval for risky calls.</div>
+                  <div class="case-links">
+                    <a href="./mcp-agent-tool-skill-review/">Worked example</a>
                   </div>
                 </article>
               </div>
@@ -875,7 +893,7 @@
             <section id="infrastructure" class="case-group">
               <div class="group-head">
                 <h3>Infrastructure and software</h3>
-                <p>Portable reputation for services, domains, relays, verifier subjects, lists, packages, releases, and maintainers.</p>
+                <p>Portable reputation for services, domains, relays, verifier subjects, lists, packages, releases, maintainers, and client apps.</p>
               </div>
               <div class="case-grid">
                 <article class="case-card">
@@ -962,13 +980,123 @@
                     <a href="./release-package-maintainer-reputation/">Worked example</a>
                   </div>
                 </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Clients</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Client apps and NIP-89 handlers</h4>
+                  <p>Security reviewers can score a client app by its NIP-89 handler record without the app's authors learning who gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30384 / handler address</span>
+                    <span>Helper: aggregateAddressableContributions</span>
+                  </div>
+                  <div class="requirement">Requires the reviewed revision pinned, authors kept out of the circle, re-review on change, and short expiry.</div>
+                  <div class="case-links">
+                    <a href="./client-app-nip89-handler-review/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="supply-chain" class="case-group">
+              <div class="group-head">
+                <h3>Software supply chain</h3>
+                <p>Counts and scores for builds, commits, files, advisories, and signing keys, from a threshold of a circle of rebuilders, maintainers, reviewers, or researchers.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Builds</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Reproducible-build confirmations</h4>
+                  <p>Independent rebuilders confirm that they got the published digest, and a verifier checks how many did before it installs the artefact.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / package digest</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires independent rebuilders, a published source revision, a pinned digest algorithm, and a route for reporting a mismatch.</div>
+                  <div class="case-links">
+                    <a href="./reproducible-build-confirmations/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Security</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Vulnerability confirmation before disclosure</h4>
+                  <p>A vetted panel scores its reproduction of a private advisory, and the vendor learns how many researchers confirmed it.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / private advisory event id</span>
+                    <span>Helper: aggregateEventContributions</span>
+                  </div>
+                  <div class="requirement">Requires an advisory kept private until disclosure, a standing panel larger than each report needs, per-circle keys, and a private hand-over to the vendor.</div>
+                  <div class="case-links">
+                    <a href="./vulnerability-confirmation-before-disclosure/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Releases</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Release and merge sign-off quorums</h4>
+                  <p>A quorum of maintainers signs off on an exact commit, and a verifier checks how many approved before it merges or releases.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / git commit</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a full commit id, a circle larger than the quorum, a review checklist, CI and release-signature gates, and a separate route for objections.</div>
+                  <div class="case-links">
+                    <a href="./release-merge-signoff-quorums/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Artefacts</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Model weights, data sets, and firmware images</h4>
+                  <p>Reviewers score the exact file that a NIP-94 file metadata event names by its SHA-256, before anyone loads, trains on, or flashes it.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / kind 1063 file event id</span>
+                    <span>Helper: aggregateEventContributions</span>
+                  </div>
+                  <div class="requirement">Requires a hash check of the file, a pinned file publisher, a checklist for each class of file, and sandboxed or staged use.</div>
+                  <div class="case-links">
+                    <a href="./model-dataset-firmware-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Keys</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Concerns about a maintainer or a key</h4>
+                  <p>Maintainers raise concerns about a key, and the count surfaces only once several share them.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30382 / key pubkey</span>
+                    <span>Helper: aggregateContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a governed incident process, a circle well above the threshold, a trusted collector, a response from the key holder, appeal, and expiry.</div>
+                  <div class="case-links">
+                    <a href="./maintainer-key-concerns/">Worked example</a>
+                  </div>
+                </article>
               </div>
             </section>
 
             <section id="markets" class="case-group">
               <div class="group-head">
                 <h3>Markets and counterparties</h3>
-                <p>Trust circles can publish portable signals without revealing every customer, reviewer, or reporter.</p>
+                <p>Trust circles can publish portable signals about vendors, mints, Lightning providers, and paid services without revealing every customer, reviewer, or reporter.</p>
               </div>
               <div class="case-grid">
                 <article class="case-card">
@@ -985,6 +1113,57 @@
                   <div class="requirement">Requires dispute handling, refunds, evidence rules, identity checks, and recovery policy.</div>
                   <div class="case-links">
                     <a href="./vendor-marketplace-signals/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Ecash</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Ecash mint reliability</h4>
+                  <p>Mint users or auditors score Cashu mints from a circle that scores many mints, so membership does not show which mint a member uses.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / mint URL as a service id</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a circle that scores many mints, live mint checks, balance caps, expiry, and downgrades.</div>
+                  <div class="case-links">
+                    <a href="./ecash-mint-reliability/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Lightning</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Lightning service providers and wallet back ends</h4>
+                  <p>Customers score LSPs and hosted wallet back ends from a circle that scores many providers, so membership does not show which one a member depends on.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / provider service id</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires payment probes, balance caps, one subject per service class, expiry, and downgrades.</div>
+                  <div class="case-links">
+                    <a href="./lightning-service-providers-wallet-backends/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">DVMs</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>DVMs and paid APIs</h4>
+                  <p>Paying customers can score a DVM, or a paid API with a Nostr service key, without the provider learning who gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30382 / service pubkey</span>
+                    <span>Helper: aggregateContributions</span>
+                  </div>
+                  <div class="requirement">Requires a customer circle for the service class, a publisher key of its own, spend caps, and re-scoring after failures.</div>
+                  <div class="case-links">
+                    <a href="./dvm-paid-api-reputation/">Worked example</a>
                   </div>
                 </article>
               </div>
