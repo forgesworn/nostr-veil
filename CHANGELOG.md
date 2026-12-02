@@ -1,3 +1,11 @@
+## 0.49.0 (2026-12-02)
+
+### Features
+
+- add ten Nostr service and software supply chain use cases (#103)
+
+
+
 ## 0.48.0 (2026-12-02)
 
 ### Features
