@@ -1,4 +1,5 @@
 import { NIP85_KINDS } from '../nip85/types.js'
+import { field } from '../field.js'
 import { PUBLISHER_TAGS } from '../nip85/tags.js'
 import { isAggregateTagValue } from '../proof/aggregate.js'
 import { contributionBoundProblem } from '../proof/bounds.js'
@@ -129,82 +130,82 @@ function validateTextArray(values: readonly string[] | undefined, label: string,
 }
 
 function validateControls(profile: UseCaseProfile, errors: string[]): string[] {
-  if (!Array.isArray(profile.requiredControls) || profile.requiredControls.length === 0) {
+  if (!Array.isArray(field(profile, 'requiredControls')) || field(profile, 'requiredControls')!.length === 0) {
     errors.push('profile.requiredControls must contain at least one control')
     return []
   }
 
   const text: string[] = []
-  for (const [index, control] of profile.requiredControls.entries()) {
-    if (typeof control.risk !== 'string' || control.risk.trim() === '') {
+  for (const [index, control] of field(profile, 'requiredControls')!.entries()) {
+    if (typeof field(control, 'risk') !== 'string' || field(control, 'risk').trim() === '') {
       errors.push(`profile.requiredControls[${index}].risk must be non-empty`)
     } else {
-      text.push(control.risk)
+      text.push(field(control, 'risk'))
     }
-    if (typeof control.control !== 'string' || control.control.trim() === '') {
+    if (typeof field(control, 'control') !== 'string' || field(control, 'control').trim() === '') {
       errors.push(`profile.requiredControls[${index}].control must be non-empty`)
     } else {
-      text.push(control.control)
+      text.push(field(control, 'control'))
     }
   }
   return text
 }
 
 function validateCoreFields(profile: UseCaseProfile, errors: string[], warnings: string[]): void {
-  validateText(profile.id, 'profile.id', errors)
-  if (typeof profile.id === 'string' && profile.id.trim() !== '' && !SLUG_RE.test(profile.id)) {
+  validateText(field(profile, 'id'), 'profile.id', errors)
+  if (typeof field(profile, 'id') === 'string' && field(profile, 'id').trim() !== '' && !SLUG_RE.test(field(profile, 'id'))) {
     errors.push('profile.id must be a lowercase slug')
   }
-  validateText(profile.title, 'profile.title', errors)
-  validateText(profile.group, 'profile.group', errors)
+  validateText(field(profile, 'title'), 'profile.title', errors)
+  validateText(field(profile, 'group'), 'profile.group', errors)
 
-  if (!PROFILE_STATUSES.has(profile.status)) {
+  if (!PROFILE_STATUSES.has(field(profile, 'status'))) {
     errors.push('profile.status must be supported or profile-needed')
   }
-  if (!PROOF_VERSIONS.has(profile.proofVersion)) {
+  if (!PROOF_VERSIONS.has(field(profile, 'proofVersion'))) {
     errors.push('profile.proofVersion must be v1 or v2')
-  } else if (profile.proofVersion !== 'v2') {
+  } else if (field(profile, 'proofVersion') !== 'v2') {
     warnings.push('profile.proofVersion is v1; production profiles should prefer v2 kind and subject-hint binding')
   }
 
-  if (!isPositiveInteger(profile.minDistinctSigners)) {
+  if (!isPositiveInteger(field(profile, 'minDistinctSigners'))) {
     errors.push('profile.minDistinctSigners must be a positive integer')
-  } else if (profile.minDistinctSigners < 3) {
+  } else if (field(profile, 'minDistinctSigners') < 3) {
     warnings.push('profile.minDistinctSigners is below 3; production deployments should justify the weaker threshold')
   }
 
-  if (!isNonNegativeInteger(profile.maxAgeSeconds)) {
+  if (!isNonNegativeInteger(field(profile, 'maxAgeSeconds'))) {
     errors.push('profile.maxAgeSeconds must be a non-negative integer')
-  } else if (profile.maxAgeSeconds === 0) {
+  } else if (field(profile, 'maxAgeSeconds') === 0) {
     warnings.push('profile.maxAgeSeconds is 0; production deployments should set an explicit freshness window')
   }
 }
 
 function validateRoute(profile: UseCaseProfile, errors: string[]): void {
-  if (!Number.isSafeInteger(profile.kind)) {
+  if (!Number.isSafeInteger(field(profile, 'kind'))) {
     errors.push('profile.kind must be a safe integer')
     return
   }
 
-  const route = ROUTES.get(profile.kind)
+  const route = ROUTES.get(field(profile, 'kind'))
   if (route === undefined) {
     errors.push('profile.kind must be a NIP-85 assertion kind supported by nostr-veil')
     return
   }
 
-  if (profile.subjectTag !== route.subjectTag) {
-    errors.push(`profile.kind ${profile.kind} must use subjectTag ${route.subjectTag}`)
+  if (field(profile, 'subjectTag') !== route.subjectTag) {
+    errors.push(`profile.kind ${field(profile, 'kind')} must use subjectTag ${route.subjectTag}`)
   }
 
-  if (!Array.isArray(profile.subjectFormats) || profile.subjectFormats.length === 0) {
+  if (!Array.isArray(field(profile, 'subjectFormats')) || field(profile, 'subjectFormats').length === 0) {
     errors.push('profile.subjectFormats must contain at least one format')
   } else {
     const seen = new Set<string>()
-    for (const [index, format] of profile.subjectFormats.entries()) {
+    for (const [index, format] of field(profile, 'subjectFormats').entries()) {
       if (!SUBJECT_FORMATS.has(format)) {
         errors.push(`profile.subjectFormats[${index}] "${format}" is unknown`)
       } else if (!route.subjectFormats.has(format)) {
-        errors.push(`profile.subjectFormats[${index}] "${format}" is not compatible with kind ${profile.kind}`)
+        errors.push(`profile.subjectFormats[${index}] "${format}" is not compatible with kind ${field(profile, 'kind')}`)
       }
       if (seen.has(format)) {
         errors.push(`profile.subjectFormats[${index}] "${format}" is duplicated`)
@@ -213,53 +214,53 @@ function validateRoute(profile: UseCaseProfile, errors: string[]): void {
     }
   }
 
-  if (profile.kind === NIP85_KINDS.IDENTIFIER) {
+  if (field(profile, 'kind') === NIP85_KINDS.IDENTIFIER) {
     // The same rule strict validation and aggregateIdentifierContributions apply
     // to a k tag: a NIP-73 type such as doi or web, or a decimal namespace for
     // subjects NIP-73 has no type for.
-    if (typeof profile.subjectTagValue !== 'string' || !K_TAG_RE.test(profile.subjectTagValue)) {
+    if (typeof field(profile, 'subjectTagValue') !== 'string' || !K_TAG_RE.test(field(profile, 'subjectTagValue')!)) {
       errors.push('profile.kind 30385 must define a subjectTagValue: a NIP-73 type or a decimal namespace, 1 to 64 printable ASCII characters without spaces')
     }
-  } else if (profile.subjectTagValue !== undefined) {
+  } else if (field(profile, 'subjectTagValue') !== undefined) {
     errors.push('profile.subjectTagValue is only supported for kind 30385 identifier profiles')
   }
 }
 
 function validateMetrics(profile: UseCaseProfile, errors: string[]): void {
-  if (!Array.isArray(profile.metrics) || profile.metrics.length === 0) {
+  if (!Array.isArray(field(profile, 'metrics')) || field(profile, 'metrics').length === 0) {
     errors.push('profile.metrics must contain at least one metric')
     return
   }
 
-  const allowedMetrics = METRICS_BY_KIND.get(profile.kind)
+  const allowedMetrics = METRICS_BY_KIND.get(field(profile, 'kind'))
   const seen = new Set<string>()
-  for (const [index, metric] of profile.metrics.entries()) {
+  for (const [index, metric] of field(profile, 'metrics').entries()) {
     const prefix = `profile.metrics[${index}]`
-    validateText(metric.name, `${prefix}.name`, errors)
-    validateText(metric.meaning, `${prefix}.meaning`, errors)
-    if (!METRIC_DIRECTIONS.has(metric.direction)) {
+    validateText(field(metric, 'name'), `${prefix}.name`, errors)
+    validateText(field(metric, 'meaning'), `${prefix}.meaning`, errors)
+    if (!METRIC_DIRECTIONS.has(field(metric, 'direction'))) {
       errors.push(`${prefix}.direction must be a known direction`)
     }
-    if (typeof metric.name === 'string' && metric.name.trim() !== '') {
-      if (!TAG_NAME_RE.test(metric.name)) {
+    if (typeof field(metric, 'name') === 'string' && field(metric, 'name').trim() !== '') {
+      if (!TAG_NAME_RE.test(field(metric, 'name'))) {
         errors.push(`${prefix}.name must be a NIP-85 tag name`)
       }
-      if (META_TAGS.has(metric.name) || metric.name.startsWith('veil-')) {
+      if (META_TAGS.has(field(metric, 'name')) || field(metric, 'name').startsWith('veil-')) {
         errors.push(`${prefix}.name must not be a subject or nostr-veil metadata tag`)
       }
-      if (PUBLISHER_TAGS.has(metric.name)) {
+      if (PUBLISHER_TAGS.has(field(metric, 'name'))) {
         errors.push(`${prefix}.name must not be a publisher tag (expiration or alt)`)
       }
-      if (allowedMetrics !== undefined && !allowedMetrics.has(metric.name)) {
-        errors.push(`${prefix}.name "${metric.name}" is not valid for kind ${profile.kind}`)
+      if (allowedMetrics !== undefined && !allowedMetrics.has(field(metric, 'name'))) {
+        errors.push(`${prefix}.name "${field(metric, 'name')}" is not valid for kind ${field(profile, 'kind')}`)
       }
-      if (seen.has(metric.name)) {
-        errors.push(`${prefix}.name "${metric.name}" is duplicated`)
+      if (seen.has(field(metric, 'name'))) {
+        errors.push(`${prefix}.name "${field(metric, 'name')}" is duplicated`)
       }
-      seen.add(metric.name)
+      seen.add(field(metric, 'name'))
     }
-    if (metric.contribution !== undefined) {
-      const problem = contributionBoundProblem(metric.contribution, `${prefix}.contribution`)
+    if (field(metric, 'contribution') !== undefined) {
+      const problem = contributionBoundProblem(field(metric, 'contribution'), `${prefix}.contribution`)
       if (problem !== undefined) errors.push(problem)
     }
   }
@@ -270,31 +271,31 @@ function validateMetrics(profile: UseCaseProfile, errors: string[]): void {
  * and under anything but median a single contribution can move the result.
  */
 function validateAggregation(profile: UseCaseProfile, errors: string[], warnings: string[]): void {
-  if (profile.aggregate === undefined) {
+  if (field(profile, 'aggregate') === undefined) {
     warnings.push('profile.aggregate is not set; verifiers will accept the same signatures republished under any aggregate function, such as max or min')
     return
   }
-  if (!isAggregateTagValue(profile.aggregate)) {
+  if (!isAggregateTagValue(field(profile, 'aggregate'))) {
     errors.push('profile.aggregate must be one of median, mean, sum, min, max or custom')
     return
   }
-  if (profile.aggregate === 'median' || !Array.isArray(profile.metrics)) return
+  if (field(profile, 'aggregate') === 'median' || !Array.isArray(field(profile, 'metrics'))) return
 
-  for (const [index, metric] of profile.metrics.entries()) {
-    if (metric.contribution === undefined) {
-      warnings.push(`profile.metrics[${index}] has no contribution bounds; under ${profile.aggregate} one member's value can move the published result`)
+  for (const [index, metric] of field(profile, 'metrics').entries()) {
+    if (field(metric, 'contribution') === undefined) {
+      warnings.push(`profile.metrics[${index}] has no contribution bounds; under ${field(profile, 'aggregate')} one member's value can move the published result`)
     }
   }
 }
 
 function validateFederation(profile: UseCaseProfile, errors: string[]): void {
-  if (profile.federation === undefined) return
-  if (!isPositiveInteger(profile.federation.minCircles)) {
+  if (field(profile, 'federation') === undefined) return
+  if (!isPositiveInteger(field(field(profile, 'federation')!, 'minCircles'))) {
     errors.push('profile.federation.minCircles must be a positive integer')
-  } else if (profile.federation.minCircles < 2) {
+  } else if (field(field(profile, 'federation')!, 'minCircles') < 2) {
     errors.push('profile.federation.minCircles must be at least 2 for a federation profile')
   }
-  if (typeof profile.federation.requireScope !== 'boolean') {
+  if (typeof field(field(profile, 'federation')!, 'requireScope') !== 'boolean') {
     errors.push('profile.federation.requireScope must be boolean')
   }
 }
@@ -314,7 +315,7 @@ function warnAboutOverclaims(proofClaims: readonly string[], warnings: string[])
 }
 
 function warnAboutDomainControls(profile: UseCaseProfile, controlText: string, warnings: string[]): void {
-  const formats = new Set(profile.subjectFormats)
+  const formats = new Set(field(profile, 'subjectFormats'))
   if (
     ['package', 'git', 'maintainer'].some(format => formats.has(format as SubjectFormat))
     && !containsAny(controlText, [
@@ -358,11 +359,11 @@ export function validateUseCaseProfileDefinition(profile: UseCaseProfile): UseCa
   validateMetrics(profile, errors)
   validateAggregation(profile, errors, warnings)
   validateFederation(profile, errors)
-  validateTextArray(profile.failurePolicy, 'profile.failurePolicy', errors)
+  validateTextArray(field(profile, 'failurePolicy'), 'profile.failurePolicy', errors)
 
-  const proofClaims = validateTextArray(profile.proofClaims, 'profile.proofClaims', errors)
-  validateTextArray(profile.proofLimitations, 'profile.proofLimitations', errors)
-  validateTextArray(profile.recommendedActions, 'profile.recommendedActions', errors)
+  const proofClaims = validateTextArray(field(profile, 'proofClaims'), 'profile.proofClaims', errors)
+  validateTextArray(field(profile, 'proofLimitations'), 'profile.proofLimitations', errors)
+  validateTextArray(field(profile, 'recommendedActions'), 'profile.recommendedActions', errors)
   const controlText = validateControls(profile, errors).join(' ')
 
   warnAboutOverclaims(proofClaims, warnings)

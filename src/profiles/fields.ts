@@ -20,6 +20,7 @@
  * Internal: not exported from the package.
  */
 import { CodedErrors } from './coded.js'
+import { field } from '../field.js'
 import type { VerificationIssue, VerificationIssueCode } from './issues.js'
 import { isCollection } from '../proof/collection.js'
 
@@ -93,18 +94,18 @@ class Problems {
 
   /** A field that must be present and pass `ok`. */
   required(key: string, ok: (value: unknown) => boolean, expected: string): void {
-    if (!ok(this.target[key])) this.add(this.path(key), expected)
+    if (!ok(field(this.target, key))) this.add(this.path(key), expected)
   }
 
   /** A field that may be left out, and must pass `ok` where it is given. */
   optional(key: string, ok: (value: unknown) => boolean, expected: string): void {
-    const value = this.target[key]
+    const value = field(this.target, key)
     if (value !== undefined && !ok(value)) this.add(this.path(key), expected)
   }
 
   /** Each entry of a list, which must pass `ok`. */
   entries(key: string, ok: (value: unknown) => boolean, expected: string): void {
-    const list = this.target[key]
+    const list = field(this.target, key)
     if (!isList(list)) return
     for (let index = 0; index < list.length; index++) {
       if (!ok(list[index])) this.add(`${this.path(key)}[${index}]`, expected)
@@ -138,7 +139,7 @@ export function policyFieldProblems(policy: unknown): FieldProblem[] {
   problems.optional('requireNostrSignature', isBoolean, 'true or false')
 
   const found = [...problems.found]
-  const evidence = policy.companionEvidence
+  const evidence = field(policy, 'companionEvidence')
   if (isList(evidence)) {
     for (let index = 0; index < evidence.length; index++) {
       const requirement = evidence[index]
@@ -150,7 +151,7 @@ export function policyFieldProblems(policy: unknown): FieldProblem[] {
       found.push(...named.found)
     }
   }
-  const metricPolicies = policy.metricPolicies
+  const metricPolicies = field(policy, 'metricPolicies')
   if (isKeyedObject(metricPolicies)) {
     for (const [name, entry] of Object.entries(metricPolicies)) {
       const at = `metricPolicies.${name}`
@@ -200,7 +201,7 @@ export function profileFieldProblems(profile: unknown, at = 'profile'): FieldPro
   problems.optional('federation', isObject, 'an object')
 
   const found = [...problems.found]
-  const metrics = profile.metrics
+  const metrics = field(profile, 'metrics')
   if (isList(metrics)) {
     for (let index = 0; index < metrics.length; index++) {
       const metric = metrics[index]
@@ -211,7 +212,7 @@ export function profileFieldProblems(profile: unknown, at = 'profile'): FieldPro
       found.push(...named.found)
     }
   }
-  const federation = profile.federation
+  const federation = field(profile, 'federation')
   if (isObject(federation)) {
     const circles = new Problems(`${at}.federation`, federation)
     circles.required('minCircles', isMinCircles, 'a positive integer')
@@ -248,10 +249,10 @@ export function deploymentFieldIssues(policy: unknown): VerificationIssue[] {
   const found = new CodedErrors()
   for (const problem of policyFieldProblems(policy)) found.add('policy.field_invalid', problem.message, problem.path)
   if (isObject(policy)) {
-    for (const problem of profileFieldProblems(policy.profile)) {
+    for (const problem of profileFieldProblems(field(policy, 'profile'))) {
       found.add('profile.field_invalid', problem.message, problem.path)
     }
-    const manifests = policy.circleManifests
+    const manifests = field(policy, 'circleManifests')
     if (isList(manifests)) {
       for (let index = 0; index < manifests.length; index++) {
         for (const problem of manifestFieldProblems(manifests[index], `circleManifests[${index}]`)) {

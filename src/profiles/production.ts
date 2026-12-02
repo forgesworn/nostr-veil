@@ -1,4 +1,5 @@
 import { isAuthenticBundle } from './authentic.js'
+import { field } from '../field.js'
 import { stoppedAtField } from './fields.js'
 import { issuesOf } from './coded.js'
 import { verificationIssue } from './issues.js'
@@ -27,7 +28,7 @@ export interface ProductionDeploymentVerification extends DeploymentBundleVerifi
 
 function requiresNostrSignature(policy: unknown): boolean {
   return policy !== null && typeof policy === 'object'
-    && (policy as { requireNostrSignature?: unknown }).requireNostrSignature === true
+    && field(policy, 'requireNostrSignature') === true
 }
 
 function productionHardeningIssues(
@@ -39,7 +40,7 @@ function productionHardeningIssues(
   // A bundle is fetched, and what arrives need not be an object
   const bundle = (given !== null && typeof given === 'object' ? given : {}) as SignedDeploymentBundle
 
-  if (options.requireBundleExpiry !== false && bundle.expiresAt === undefined) {
+  if (field(options, 'requireBundleExpiry') !== false && field(bundle, 'expiresAt') === undefined) {
     issues.push(verificationIssue(
       'bundle.expiry_required',
       'production verifier requires bundle.expiresAt',
@@ -49,7 +50,7 @@ function productionHardeningIssues(
 
   // The policy is read only where it was applied: from an authentic bundle,
   // whose policy is still JSON and need not be an object
-  if (policyApplied && options.requireSignedEvents !== false && !requiresNostrSignature(bundle.policy)) {
+  if (policyApplied && field(options, 'requireSignedEvents') !== false && !requiresNostrSignature(bundle.policy)) {
     issues.push(verificationIssue(
       'policy.nostr_signature_not_required',
       'production verifier requires policy.requireNostrSignature = true',

@@ -1,4 +1,5 @@
 import { NIP85_KINDS } from '../nip85/types.js'
+import { field } from '../field.js'
 import type { MetricProfile, UseCaseProfile } from './types.js'
 
 const rankMetric: MetricProfile = {
@@ -755,5 +756,5 @@ export const USE_CASE_PROFILE_BY_ID = Object.freeze(
 ) as Readonly<Record<string, UseCaseProfile | undefined>>
 
 export function getUseCaseProfile(id: string): UseCaseProfile | undefined {
-  return USE_CASE_PROFILE_BY_ID[id]
+  return field(USE_CASE_PROFILE_BY_ID, id) as UseCaseProfile | undefined
 }
