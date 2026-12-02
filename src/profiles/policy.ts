@@ -1,4 +1,5 @@
 import { verifySignedEvent } from '../signing.js'
+import { field } from '../field.js'
 import { isReadableTag, isWellFormedTag } from '../nip85/shape.js'
 import { readBounds } from './bounds-read.js'
 import { isProblem, plainCopy, plainRules } from './plain-data.js'
@@ -207,8 +208,8 @@ function normaliseEvents(events: EventTemplate | readonly EventTemplate[]): Even
  */
 function metricPolicyProblems(name: string, policy: DeploymentMetricPolicy): string[] {
   const problems: string[] = []
-  const min: unknown = policy.min
-  const max: unknown = policy.max
+  const min: unknown = field(policy, 'min')
+  const max: unknown = field(policy, 'max')
   const minFinite = typeof min === 'number' && Number.isFinite(min)
   const maxFinite = typeof max === 'number' && Number.isFinite(max)
   if (min !== undefined && !minFinite) problems.push(`metricPolicies.${name}.min must be a finite number`)
@@ -275,9 +276,9 @@ function cloneMetricPolicies(
  * fields are kept, and none that is null or unset.
  */
 function metricPolicyAsRead(name: string, policy: DeploymentMetricPolicy): DeploymentMetricPolicy {
-  const bounds: DeploymentMetricPolicy = { min: policy.min, max: policy.max }
+  const bounds: DeploymentMetricPolicy = { min: field(policy, 'min'), max: field(policy, 'max') }
   assertMetricPolicy(name, bounds)
-  const read = { required: policy.required, min: bounds.min, max: bounds.max, integer: policy.integer }
+  const read = { required: field(policy, 'required'), min: bounds.min, max: bounds.max, integer: field(policy, 'integer') }
   return Object.freeze(Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined && value !== null)))
 }
 
@@ -307,15 +308,15 @@ function cloneContributionBounds(bounds: ContributionBounds | undefined): Contri
 }
 
 function assertEvidenceRequirement(requirement: CompanionEvidenceRequirement, index: number): CompanionEvidenceRequirement {
-  const given: unknown = requirement.id
+  const given: unknown = field(requirement, 'id')
   const id = typeof given === 'string' ? given.trim() : ''
   if (id === '') throw new Error(`companionEvidence[${index}].id must be non-empty`)
   // Read once, so the window stored is the one checked
-  const window: unknown = requirement.maxAgeSeconds
+  const window: unknown = field(requirement, 'maxAgeSeconds')
   assertNonNegativeInteger((window ?? 0) as number, `companionEvidence[${index}].maxAgeSeconds`)
   // A null label or subject is read as unset, as a null window is below
-  const label = requirement.label ?? undefined
-  const expectedSubject = requirement.expectedSubject ?? undefined
+  const label = field(requirement, 'label') ?? undefined
+  const expectedSubject = field(requirement, 'expectedSubject') ?? undefined
   if (expectedSubject !== undefined && expectedSubject.trim() === '') {
     throw new Error(`companionEvidence[${index}].expectedSubject must be non-empty`)
   }
@@ -330,7 +331,7 @@ function assertEvidenceRequirement(requirement: CompanionEvidenceRequirement, in
     ...(label === undefined ? {} : { label }),
     ...(expectedSubject === undefined ? {} : { expectedSubject }),
     ...(window === undefined || window === null ? {} : { maxAgeSeconds: window as number }),
-    required: requirement.required ?? true,
+    required: field(requirement, 'required') ?? true,
   })
 }
 
@@ -448,7 +449,7 @@ function resolvedAcceptedCircleIds(
   const manifestResolution = resolveCircleManifests(manifests, {
     allowSuperseded: allowSupersededCircleIds,
     now,
-    profileId: profile.id,
+    profileId: field(profile, 'id'),
   })
 
   for (const circleId of manifestResolution.acceptedCircleIds) {
@@ -477,16 +478,16 @@ export function createDeploymentPolicy(
   options: CreateDeploymentPolicyOptions,
 ): UseCaseDeploymentPolicy {
   // A null is read as unset, and the subject is not optional
-  const expectedSubject: unknown = options.expectedSubject
+  const expectedSubject: unknown = field(options, 'expectedSubject')
   if (typeof expectedSubject !== 'string' || expectedSubject.trim() === '') {
     throw new Error('expectedSubject must be non-empty')
   }
 
-  const maxAgeSeconds = options.maxAgeSeconds ?? profile.maxAgeSeconds
-  const minDistinctSigners = options.minDistinctSigners ?? profile.minDistinctSigners
+  const maxAgeSeconds = field(options, 'maxAgeSeconds') ?? field(profile, 'maxAgeSeconds')
+  const minDistinctSigners = field(options, 'minDistinctSigners') ?? field(profile, 'minDistinctSigners')
   assertNonNegativeInteger(maxAgeSeconds, 'maxAgeSeconds')
   // Each option is read once, so what is stored is what was checked
-  const maxFutureSeconds = options.maxFutureSeconds
+  const maxFutureSeconds = field(options, 'maxFutureSeconds')
   if (maxFutureSeconds !== undefined) {
     assertNonNegativeInteger(maxFutureSeconds, 'maxFutureSeconds')
     // The allowance is the upper end of the freshness window. With the window
@@ -496,15 +497,15 @@ export function createDeploymentPolicy(
     }
   }
   assertPositiveInteger(minDistinctSigners, 'minDistinctSigners')
-  const rawCircleIds = optionalAcceptedCircleIds(options.acceptedCircleIds ?? undefined)
-  const circleManifests = Object.freeze([...(options.circleManifests ?? [])])
-  const allowSupersededCircleIds = options.allowSupersededCircleIds ?? false
+  const rawCircleIds = optionalAcceptedCircleIds(field(options, 'acceptedCircleIds') ?? undefined)
+  const circleManifests = Object.freeze([...(field(options, 'circleManifests') ?? [])])
+  const allowSupersededCircleIds = field(options, 'allowSupersededCircleIds') ?? false
   const circleResolution = resolvedAcceptedCircleIds(
     profile,
     rawCircleIds,
     circleManifests,
     allowSupersededCircleIds,
-    options.now,
+    field(options, 'now'),
   )
   if (circleResolution.errors.length > 0) {
     throw new Error(circleResolution.errors.join('; '))
@@ -512,14 +513,14 @@ export function createDeploymentPolicy(
   if (circleResolution.acceptedCircleIds.length === 0) {
     throw new Error('acceptedCircleIds or circleManifests must supply at least one active circle')
   }
-  const companionEvidence = cloneCompanionEvidenceRequirements(options.companionEvidence)
-  const aggregate = checkedAggregate(options.aggregate)
-  const contributionBounds = cloneContributionBounds(options.contributionBounds)
-  const acceptedPublishers = checkedAcceptedPublishers(options.acceptedPublishers)
-  if (acceptedPublishers !== undefined && options.requireNostrSignature === false) {
+  const companionEvidence = cloneCompanionEvidenceRequirements(field(options, 'companionEvidence'))
+  const aggregate = checkedAggregate(field(options, 'aggregate'))
+  const contributionBounds = cloneContributionBounds(field(options, 'contributionBounds'))
+  const acceptedPublishers = checkedAcceptedPublishers(field(options, 'acceptedPublishers'))
+  if (acceptedPublishers !== undefined && field(options, 'requireNostrSignature') === false) {
     throw new Error('requireNostrSignature cannot be false when acceptedPublishers is set: an unsigned event has no publisher')
   }
-  const expectedSubjectTagValue = options.expectedSubjectTagValue
+  const expectedSubjectTagValue = field(options, 'expectedSubjectTagValue')
 
   const policy: UseCaseDeploymentPolicy = Object.freeze({
     acceptedCircleIds: rawCircleIds,
@@ -531,14 +532,14 @@ export function createDeploymentPolicy(
     ...(contributionBounds === undefined ? {} : { contributionBounds }),
     expectedSubject,
     ...(expectedSubjectTagValue == null ? {} : { expectedSubjectTagValue }),
-    id: options.id ?? profile.id,
+    id: field(options, 'id') ?? field(profile, 'id'),
     maxAgeSeconds,
     ...(maxFutureSeconds === undefined ? {} : { maxFutureSeconds }),
-    metricPolicies: cloneMetricPolicies(options.metricPolicies),
+    metricPolicies: cloneMetricPolicies(field(options, 'metricPolicies')),
     minDistinctSigners,
     profile,
-    rejectUnknownMetrics: options.rejectUnknownMetrics ?? false,
-    requireNostrSignature: acceptedPublishers !== undefined || (options.requireNostrSignature ?? false),
+    rejectUnknownMetrics: field(options, 'rejectUnknownMetrics') ?? false,
+    requireNostrSignature: acceptedPublishers !== undefined || (field(options, 'requireNostrSignature') ?? false),
   })
   // The verifier checks the shape of every policy it reads. A policy it would
   // refuse, for a profile or a manifest of the wrong shape, is not made.
@@ -565,7 +566,7 @@ function stoppedOnFields(
     : [...fieldIssues]
   const profileIssues = issues.filter(issue => issue.code === 'profile.field_invalid')
   // Handed back as the policy gave it, as for a policy that was not applied
-  const profile: unknown = policy !== null && typeof policy === 'object' ? (policy as { profile?: unknown }).profile : undefined
+  const profile: unknown = policy !== null && typeof policy === 'object' ? field(policy, 'profile') : undefined
   return {
     companionEvidence: Object.freeze({
       evidence: Object.freeze([]),
@@ -597,11 +598,11 @@ function stoppedOnFields(
 
 function cloneCompanionEvidence(evidence: CompanionEvidence): CompanionEvidence {
   return Object.freeze({
-    id: evidence.id,
-    status: evidence.status,
-    ...(evidence.checkedAt === undefined ? {} : { checkedAt: evidence.checkedAt }),
-    ...(evidence.subject === undefined ? {} : { subject: evidence.subject }),
-    ...(evidence.summary === undefined ? {} : { summary: evidence.summary }),
+    id: field(evidence, 'id'),
+    status: field(evidence, 'status'),
+    ...(field(evidence, 'checkedAt') === undefined ? {} : { checkedAt: field(evidence, 'checkedAt') }),
+    ...(field(evidence, 'subject') === undefined ? {} : { subject: field(evidence, 'subject') }),
+    ...(field(evidence, 'summary') === undefined ? {} : { summary: field(evidence, 'summary') }),
   })
 }
 
@@ -612,7 +613,7 @@ function companionEvidenceById(
   const byId = new Map<string, CompanionEvidence>()
 
   for (const [index, item] of (evidence ?? []).entries()) {
-    const id = item.id.trim()
+    const id = field(item, 'id').trim()
     if (id === '') {
       found.add('companion.invalid', `companion evidence[${index}] id must be non-empty`)
       continue
@@ -621,7 +622,7 @@ function companionEvidenceById(
       found.add('companion.invalid', `companion evidence "${id}" is duplicated`)
       continue
     }
-    if (item.status !== 'pass' && item.status !== 'fail') {
+    if (field(item, 'status') !== 'pass' && field(item, 'status') !== 'fail') {
       found.add('companion.invalid', `companion evidence "${id}" status is invalid`)
       continue
     }
@@ -635,13 +636,13 @@ function verifyCompanionEvidence(
   policy: UseCaseDeploymentPolicy,
   options: VerifyDeploymentPolicyOptions,
 ): CompanionEvidenceVerification {
-  const requirements = Object.freeze([...(policy.companionEvidence ?? [])])
+  const requirements = Object.freeze([...(field(policy, 'companionEvidence') ?? [])])
   const found = new CodedErrors()
-  const byId = companionEvidenceById(options.companionEvidence, found)
+  const byId = companionEvidenceById(field(options, 'companionEvidence'), found)
   const missingIds: string[] = []
   // Undefined when the caller's now cannot be compared. Then no evidence is
   // compared against it, and the evidence fails for that instead.
-  const now = verificationTime(options.now)
+  const now = verificationTime(field(options, 'now'))
   if (now === undefined) found.add('verification.now_invalid', NOW_INVALID)
 
   for (const requirement of requirements) {
@@ -649,39 +650,39 @@ function verifyCompanionEvidence(
     // word or a negative number, which would switch this window off unnoticed.
     // It is checked before the evidence is looked up, so that a malformed
     // window is reported whether or not the evidence was supplied.
-    const window: unknown = requirement.maxAgeSeconds
+    const window: unknown = field(requirement, 'maxAgeSeconds')
     const windowMalformed = window !== undefined
       && (typeof window !== 'number' || !Number.isSafeInteger(window) || window < 0)
     if (windowMalformed) {
-      found.add('companion.invalid', `companion evidence "${requirement.id}" maxAgeSeconds must be a non-negative integer`)
+      found.add('companion.invalid', `companion evidence "${field(requirement, 'id')}" maxAgeSeconds must be a non-negative integer`)
     }
 
-    const evidence = byId.get(requirement.id)
+    const evidence = byId.get(field(requirement, 'id'))
     if (evidence === undefined) {
-      if (requirement.required !== false) {
-        missingIds.push(requirement.id)
-        found.add('companion.missing', `companion evidence "${requirement.id}" is missing`)
+      if (field(requirement, 'required') !== false) {
+        missingIds.push(field(requirement, 'id'))
+        found.add('companion.missing', `companion evidence "${field(requirement, 'id')}" is missing`)
       }
       continue
     }
 
-    if (evidence.status !== 'pass') {
-      found.add('companion.failed', `companion evidence "${requirement.id}" did not pass`)
+    if (field(evidence, 'status') !== 'pass') {
+      found.add('companion.failed', `companion evidence "${field(requirement, 'id')}" did not pass`)
     }
-    if (requirement.expectedSubject !== undefined && evidence.subject !== requirement.expectedSubject) {
-      found.add('companion.subject_mismatch', `companion evidence "${requirement.id}" subject does not match expected subject`)
+    if (field(requirement, 'expectedSubject') !== undefined && field(evidence, 'subject') !== field(requirement, 'expectedSubject')) {
+      found.add('companion.subject_mismatch', `companion evidence "${field(requirement, 'id')}" subject does not match expected subject`)
     }
     // Nothing is compared against a malformed window
     if (windowMalformed) continue
-    if ((requirement.maxAgeSeconds ?? 0) > 0) {
-      if (evidence.checkedAt === undefined) {
-        found.add('companion.checked_at_missing', `companion evidence "${requirement.id}" missing checkedAt for freshness check`)
-      } else if (!Number.isSafeInteger(evidence.checkedAt) || evidence.checkedAt < 0) {
-        found.add('companion.invalid', `companion evidence "${requirement.id}" checkedAt is invalid`)
-      } else if (now !== undefined && evidence.checkedAt > now) {
-        found.add('companion.checked_at_future', `companion evidence "${requirement.id}" checkedAt is in the future`)
-      } else if (now !== undefined && evidence.checkedAt < now - (requirement.maxAgeSeconds ?? 0)) {
-        found.add('companion.stale', `companion evidence "${requirement.id}" is outside the accepted freshness window`)
+    if ((field(requirement, 'maxAgeSeconds') ?? 0) > 0) {
+      if (field(evidence, 'checkedAt') === undefined) {
+        found.add('companion.checked_at_missing', `companion evidence "${field(requirement, 'id')}" missing checkedAt for freshness check`)
+      } else if (!Number.isSafeInteger(field(evidence, 'checkedAt')) || field(evidence, 'checkedAt')! < 0) {
+        found.add('companion.invalid', `companion evidence "${field(requirement, 'id')}" checkedAt is invalid`)
+      } else if (now !== undefined && field(evidence, 'checkedAt')! > now) {
+        found.add('companion.checked_at_future', `companion evidence "${field(requirement, 'id')}" checkedAt is in the future`)
+      } else if (now !== undefined && field(evidence, 'checkedAt')! < now - (field(requirement, 'maxAgeSeconds') ?? 0)) {
+        found.add('companion.stale', `companion evidence "${field(requirement, 'id')}" is outside the accepted freshness window`)
       }
     }
   }
@@ -753,12 +754,12 @@ function verifyMetricPolicies(
 ): { issues: VerificationIssue[]; metrics: Record<string, number[]> } {
   const found = new CodedErrors()
   const metrics: Record<string, number[]> = {}
-  const allowedMetricNames = new Set(Object.keys(policy.metricPolicies))
+  const allowedMetricNames = new Set(Object.keys(field(policy, 'metricPolicies')))
 
   // A malformed bound is reported once, here, and its metric is then left
   // alone: nothing is compared against a bound that is not a number.
   const malformed = new Set<string>()
-  for (const [name, metricPolicy] of Object.entries(policy.metricPolicies)) {
+  for (const [name, metricPolicy] of Object.entries(field(policy, 'metricPolicies'))) {
     const problems = metricPolicyProblems(name, metricPolicy)
     if (problems.length > 0) {
       for (const problem of problems) found.add('policy.metric_policy_invalid', problem)
@@ -777,7 +778,7 @@ function verifyMetricPolicies(
       found.add(code, `${place} metric "${name}" ${text}`, name === '' ? place : `${place}.tags.${name}`)
     }
 
-    if (policy.rejectUnknownMetrics) {
+    if (field(policy, 'rejectUnknownMetrics')) {
       for (const name of published.keys()) {
         if (!allowedMetricNames.has(name)) {
           raise('metric.unknown', name, 'is not allowed by deployment policy')
@@ -785,12 +786,12 @@ function verifyMetricPolicies(
       }
     }
 
-    for (const [name, metricPolicy] of Object.entries(policy.metricPolicies)) {
+    for (const [name, metricPolicy] of Object.entries(field(policy, 'metricPolicies'))) {
       if (malformed.has(name)) continue
       const tags = published.get(name)
       const values = tags?.values ?? []
       // A tag with no value gives none, and one that cannot be read is not read
-      if (!values.some(value => value !== undefined) && metricPolicy.required === true) {
+      if (!values.some(value => value !== undefined) && field(metricPolicy, 'required') === true) {
         found.add('metric.required_missing', `${place} missing required metric "${name}"`, place)
       }
       if (tags === undefined) continue
@@ -799,11 +800,12 @@ function verifyMetricPolicies(
       // each fault is named once for the metric
       const numbers = values.map(metricNumber)
       const finite = numbers.filter(value => Number.isFinite(value))
-      const { min, max } = metricPolicy
+      const min = field(metricPolicy, 'min')
+      const max = field(metricPolicy, 'max')
       if (finite.length < numbers.length) {
         raise('metric.invalid_value', name, 'is not a finite number')
       }
-      if (metricPolicy.integer === true && finite.some(value => !Number.isInteger(value))) {
+      if (field(metricPolicy, 'integer') === true && finite.some(value => !Number.isInteger(value))) {
         raise('metric.integer_required', name, 'must be an integer')
       }
       if (min !== undefined && finite.some(value => value < min)) {
@@ -826,10 +828,10 @@ function isSignedEvent(event: EventTemplate): event is SignedEvent {
   // What a relay returns need not be an object at all
   return candidate !== null
     && typeof candidate === 'object'
-    && typeof candidate.id === 'string'
-    && typeof candidate.pubkey === 'string'
-    && typeof candidate.sig === 'string'
-    && typeof candidate.created_at === 'number'
+    && typeof field(candidate, 'id') === 'string'
+    && typeof field(candidate, 'pubkey') === 'string'
+    && typeof field(candidate, 'sig') === 'string'
+    && typeof field(candidate, 'created_at') === 'number'
 }
 
 /**
@@ -847,9 +849,9 @@ function verifyPublishers(events: EventTemplate[], policy: UseCaseDeploymentPoli
   nostrSignatures: { checked: boolean; valid: boolean }
   publishers: { checked: boolean; valid: boolean }
 } {
-  const listed: unknown = policy.acceptedPublishers
+  const listed: unknown = field(policy, 'acceptedPublishers')
   const named = listed !== undefined
-  if (!named && !policy.requireNostrSignature) {
+  if (!named && !field(policy, 'requireNostrSignature')) {
     return {
       issues: [],
       nostrSignatures: { checked: false, valid: true },
@@ -861,7 +863,7 @@ function verifyPublishers(events: EventTemplate[], policy: UseCaseDeploymentPoli
   const listProblems = named ? acceptedPublisherProblems(listed) : []
   const accepted = named && listProblems.length === 0 ? new Set(listed as string[]) : undefined
   const found = new CodedErrors()
-  for (const problem of listProblems) found.add('policy.accepted_publishers_invalid', problem.message, problem.path)
+  for (const problem of listProblems) found.add('policy.accepted_publishers_invalid', problem.message, field(problem, 'path'))
   let signaturesValid = true
   let publishersAccepted = listProblems.length === 0
 
@@ -897,35 +899,35 @@ export function verifyDeploymentPolicy(
 ): DeploymentPolicyVerification {
   // A policy read from JSON is checked for shape before anything in it is read
   const fieldIssues = deploymentFieldIssues(policy)
-  if (fieldIssues.length > 0) return stoppedOnFields(policy, fieldIssues, options.now)
+  if (fieldIssues.length > 0) return stoppedOnFields(policy, fieldIssues, field(options, 'now'))
 
   const eventList = normaliseEvents(events)
   const circleResolution = resolvedAcceptedCircleIds(
-    policy.profile,
-    policy.acceptedCircleIds,
-    policy.circleManifests ?? [],
-    policy.allowSupersededCircleIds ?? false,
-    options.now,
+    field(policy, 'profile'),
+    field(policy, 'acceptedCircleIds'),
+    field(policy, 'circleManifests') ?? [],
+    field(policy, 'allowSupersededCircleIds') ?? false,
+    field(options, 'now'),
   )
-  const profileVerification = verifyUseCaseProfile(eventList, policy.profile, {
+  const profileVerification = verifyUseCaseProfile(eventList, field(policy, 'profile'), {
     acceptedCircleIds: circleResolution.acceptedCircleIds,
-    ...(policy.aggregate === undefined ? {} : { aggregate: policy.aggregate }),
-    aggregateFn: options.aggregateFn,
-    ...(policy.contributionBounds === undefined ? {} : { contributionBounds: policy.contributionBounds }),
-    expectedSubject: policy.expectedSubject,
-    expectedSubjectTagValue: policy.expectedSubjectTagValue,
-    maxAgeSeconds: policy.maxAgeSeconds,
+    ...(field(policy, 'aggregate') === undefined ? {} : { aggregate: field(policy, 'aggregate') }),
+    aggregateFn: field(options, 'aggregateFn'),
+    ...(field(policy, 'contributionBounds') === undefined ? {} : { contributionBounds: field(policy, 'contributionBounds') }),
+    expectedSubject: field(policy, 'expectedSubject'),
+    expectedSubjectTagValue: field(policy, 'expectedSubjectTagValue'),
+    maxAgeSeconds: field(policy, 'maxAgeSeconds'),
     // Passed as it stands: a policy inside a bundle arrives as JSON, and the
     // profile verifier rejects a value that is not a non-negative integer
-    ...(policy.maxFutureSeconds === undefined ? {} : { maxFutureSeconds: policy.maxFutureSeconds }),
-    minDistinctSigners: policy.minDistinctSigners,
-    now: options.now,
-    ...(options.limits === undefined ? {} : { limits: options.limits }),
+    ...(field(policy, 'maxFutureSeconds') === undefined ? {} : { maxFutureSeconds: field(policy, 'maxFutureSeconds') }),
+    minDistinctSigners: field(policy, 'minDistinctSigners'),
+    now: field(options, 'now'),
+    ...(field(options, 'limits') === undefined ? {} : { limits: field(options, 'limits') }),
   })
   // An event over a limit, or every event under a limit that is not one, was
   // turned away by the profile verifier before its tags were read, and none of
   // its metrics is read either. Its Nostr signature is still checked.
-  const limits = resolveLimits(DEFAULT_VERIFY_LIMITS, options.limits)
+  const limits = resolveLimits(DEFAULT_VERIFY_LIMITS, field(options, 'limits'))
   const limitsValid = limitsProblem(limits) === undefined
   const read = eventList.map(event => limitsValid && eventLimitExcess(event, limits) === undefined)
   const metricVerification = verifyMetricPolicies(eventList, policy, read)

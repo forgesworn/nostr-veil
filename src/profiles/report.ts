@@ -1,4 +1,5 @@
 import { isFullyReadable } from '../nip85/shape.js'
+import { field } from '../field.js'
 import { isAuthenticBundle } from './authentic.js'
 import { FIELD_CODES } from './fields.js'
 import { VERIFICATION_ISSUE_EXPLANATIONS, explainVerificationIssue } from './issues.js'
@@ -125,7 +126,7 @@ function uniqueRemediations(issues: readonly ProductionDecisionIssue[]): readonl
 }
 
 function issueCodeSet(issues: readonly ProductionDecisionIssue[]): ReadonlySet<string> {
-  return new Set(issues.map(issue => issue.code))
+  return new Set(issues.map(issue => field(issue, 'code')))
 }
 
 /** The controls that report what the policy inside the bundle asks for. */
@@ -239,7 +240,7 @@ function productionControls(result: ProductionDeploymentVerification, issues: re
   // A family fails on any of its codes, but only a code it knows says what failed
   const knownCodes: ReadonlySet<string> = new Set([...codes].filter(isKnownCode))
   const signatureChecked = result.deployment.nostrSignatures.checked
-  const bundleHasExpiry = record(result.bundle.bundle).expiresAt !== undefined
+  const bundleHasExpiry = field(record(result.bundle.bundle), 'expiresAt') !== undefined
   // With a now that cannot be compared, no expiry was checked at all
   const bundleFreshnessFailed = hasAny(codes, [
     'bundle.expired',
@@ -258,7 +259,7 @@ function productionControls(result: ProductionDeploymentVerification, issues: re
       ? (result.deployment.nostrSignatures.valid ? 'pass' : 'fail')
       : 'not-checked'
   // Absent from a result that an earlier release produced or stored as JSON
-  const publishers: { checked: boolean; valid: boolean } | undefined = result.deployment.publishers
+  const publishers: { checked: boolean; valid: boolean } | undefined = field(result.deployment, 'publishers')
   const eventPublisherStatus: ProductionControlStatus = publishers?.checked === true
     ? (publishers.valid ? 'pass' : 'fail')
     : 'not-checked'
@@ -267,24 +268,24 @@ function productionControls(result: ProductionDeploymentVerification, issues: re
   const bundleFreshnessStatus: ProductionControlStatus = bundleFreshnessFailed || bundleDatesUnproven
     ? 'fail'
     : (bundleHasExpiry ? 'pass' : 'not-checked')
-  const companionEvidenceRequired = result.deployment.companionEvidence.requirements.some(requirement => requirement.required !== false)
-  const companionEvidenceChecked = result.deployment.companionEvidence.evidence.length > 0
+  const companionEvidenceRequired = field(result.deployment, 'companionEvidence').requirements.some(requirement => field(requirement, 'required') !== false)
+  const companionEvidenceChecked = field(result.deployment, 'companionEvidence').evidence.length > 0
   // With a now that cannot be compared, no evidence age and no manifest expiry
   // was compared. A control that depends on one of them cannot read pass. One
   // that compares nothing against the time is left as it was: evidence has an
   // age to compare only where its requirement sets a window and the evidence
   // was supplied.
   const nowInvalid = codes.has('verification.now_invalid')
-  const suppliedEvidenceIds = new Set(result.deployment.companionEvidence.evidence.map(evidence => evidence.id))
+  const suppliedEvidenceIds = new Set(field(result.deployment, 'companionEvidence').evidence.map(evidence => evidence.id))
   // Any window other than zero counts, well formed or not: a well-formed one
   // could not be compared against the time, and a malformed one was not
   // applied, so either way the evidence was not aged. The window is not
   // converted to tell them apart, as converting an object that JSON can
   // carry, such as {"toString":1}, throws.
   const evidenceAgeUnchecked = nowInvalid
-    && result.deployment.companionEvidence.requirements.some(requirement => {
-      const window: unknown = requirement.maxAgeSeconds
-      return window !== undefined && window !== 0 && suppliedEvidenceIds.has(requirement.id)
+    && field(result.deployment, 'companionEvidence').requirements.some(requirement => {
+      const window: unknown = field(requirement, 'maxAgeSeconds')
+      return window !== undefined && window !== 0 && suppliedEvidenceIds.has(field(requirement, 'id'))
     })
   // Only a policy that was applied is read. The policy of a bundle that is not
   // authentic is handed back as it was given, and so is one with a field of
@@ -294,7 +295,7 @@ function productionControls(result: ProductionDeploymentVerification, issues: re
   const policyApplied = isAuthenticBundle(result.bundle)
   const malformed = policyMalformed(codes)
   const manifestExpiryUnchecked = nowInvalid && policyApplied && !malformed
-    && list(record(result.deployment.policy).circleManifests).length > 0
+    && list(field(record(result.deployment.policy), 'circleManifests')).length > 0
   const companionEvidenceFailed = hasPrefix(codes, 'companion.')
   const companionKnownFailed = hasPrefix(knownCodes, 'companion.')
   const companionEvidenceStatus: ProductionControlStatus = companionEvidenceFailed || evidenceAgeUnchecked
@@ -332,20 +333,20 @@ function productionControls(result: ProductionDeploymentVerification, issues: re
   const proofOrFreshnessFailed = proofKnownFailed || proofFamily(codes)
   // A proof that did not verify cannot pass this, whatever the issues say
   const proofUnverified = result.deployment.profileVerification.events
-    .some(item => record(item.proof).valid !== true)
+    .some(item => field(record(item.proof), 'valid') !== true)
   // A proof turned away for its circle, before any of it was read, carries
   // one issue of its own, with a message that quotes nothing from the event.
   // The summary says so only where every issue of this control's family is
   // one of those, so it never stands in for a failure it does not describe
-  const proofIssues = issues.filter(issue => typeof issue.code === 'string' && (
-    issue.code.startsWith('proof.')
-    || issue.code.startsWith('federation.')
-    || issue.code.startsWith('assertion.')
-    || PROOF_POLICY_CODES.has(issue.code)))
-  const turnedAwayIssue = (issue: ProductionDecisionIssue): boolean => typeof issue.message === 'string' && (
-    (issue.code === 'proof.invalid' && TURNED_AWAY_MESSAGE.test(issue.message))
-    || (issue.code === 'federation.invalid' && FEDERATION_TURNED_AWAY_MESSAGE.test(issue.message)))
-  const onlyTurnedAway = proofIssues.some(issue => issue.code === 'proof.invalid')
+  const proofIssues = issues.filter(issue => typeof field(issue, 'code') === 'string' && (
+    field(issue, 'code').startsWith('proof.')
+    || field(issue, 'code').startsWith('federation.')
+    || field(issue, 'code').startsWith('assertion.')
+    || PROOF_POLICY_CODES.has(field(issue, 'code'))))
+  const turnedAwayIssue = (issue: ProductionDecisionIssue): boolean => typeof field(issue, 'message') === 'string' && (
+    (field(issue, 'code') === 'proof.invalid' && TURNED_AWAY_MESSAGE.test(field(issue, 'message')))
+    || (field(issue, 'code') === 'federation.invalid' && FEDERATION_TURNED_AWAY_MESSAGE.test(field(issue, 'message'))))
+  const onlyTurnedAway = proofIssues.some(issue => field(issue, 'code') === 'proof.invalid')
     && !assertionDateUnchecked
     && proofIssues.every(turnedAwayIssue)
   // A bound that is not a number was not applied, so its metric was not checked
@@ -521,25 +522,29 @@ function profileSummary(given: unknown): ProductionDecisionProfileSummary {
   const profile = record(given) as Partial<UseCaseProfile>
 
   return Object.freeze({
-    id: profile.id,
-    title: profile.title,
-    status: profile.status,
-    kind: profile.kind,
-    subjectTag: profile.subjectTag,
-    ...(profile.subjectTagValue === undefined ? {} : { subjectTagValue: profile.subjectTagValue }),
-    subjectFormats: Object.freeze([...list(profile.subjectFormats)]),
-    proofVersion: profile.proofVersion,
-    proofClaims: Object.freeze([...list(profile.proofClaims)]),
-    proofLimitations: Object.freeze([...list(profile.proofLimitations)]),
-    recommendedActions: Object.freeze([...list(profile.recommendedActions)]),
-    requiredControls: Object.freeze(list(profile.requiredControls).map(item => Object.freeze({ ...record(item) }))),
+    id: field(profile, 'id'),
+    title: field(profile, 'title'),
+    status: field(profile, 'status'),
+    kind: field(profile, 'kind'),
+    subjectTag: field(profile, 'subjectTag'),
+    ...(field(profile, 'subjectTagValue') === undefined ? {} : { subjectTagValue: field(profile, 'subjectTagValue') }),
+    subjectFormats: Object.freeze([...list(field(profile, 'subjectFormats'))]),
+    proofVersion: field(profile, 'proofVersion'),
+    proofClaims: Object.freeze([...list(field(profile, 'proofClaims'))]),
+    proofLimitations: Object.freeze([...list(field(profile, 'proofLimitations'))]),
+    recommendedActions: Object.freeze([...list(field(profile, 'recommendedActions'))]),
+    requiredControls: Object.freeze(list(field(profile, 'requiredControls')).map(item => Object.freeze({ ...record(item) }))),
   }) as ProductionDecisionProfileSummary
 }
 
 function bundleSummary(result: ProductionDeploymentVerification): ProductionDecisionBundleSummary {
   // A bundle can hold anything in its own fields, so each is given only where
   // it has the type the summary says. Each is read once.
-  const { id, signer, issuedAt, expiresAt } = record(result.bundle.bundle)
+  const bundle = record(result.bundle.bundle)
+  const id = field(bundle, 'id')
+  const signer = field(bundle, 'signer')
+  const issuedAt = field(bundle, 'issuedAt')
+  const expiresAt = field(bundle, 'expiresAt')
 
   return Object.freeze({
     id: typeof id === 'string' ? id : '',
@@ -561,7 +566,7 @@ function bundleSummary(result: ProductionDeploymentVerification): ProductionDeci
 export function createProductionDecisionReport(
   result: ProductionDeploymentVerification,
 ): ProductionDecisionReport {
-  const issues = Object.freeze(result.issues.map(decisionIssue))
+  const issues = Object.freeze(field(result, 'issues').map(decisionIssue))
   // Only an applied policy is described. One that was not applied is not the
   // operator's, and what it says of itself is not repeated to them. One with a
   // field of the wrong type is not read at all, as the verifier did not read it.
@@ -572,9 +577,9 @@ export function createProductionDecisionReport(
     valid: result.valid,
     recommendedAction: recommendedAction(result.valid, issues),
     bundle: bundleSummary(result),
-    profile: described ? profileSummary(record(result.deployment.policy).profile) : BLANK_PROFILE,
-    policyId: described ? record(result.deployment.policy).id as string : '',
-    subject: described ? record(result.deployment.policy).expectedSubject as string : '',
+    profile: described ? profileSummary(field(record(result.deployment.policy), 'profile')) : BLANK_PROFILE,
+    policyId: described ? field(record(result.deployment.policy), 'id') as string : '',
+    subject: described ? field(record(result.deployment.policy), 'expectedSubject') as string : '',
     metrics: result.deployment.metrics,
     controls: productionControls(result, issues),
     issues,

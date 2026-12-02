@@ -1,4 +1,5 @@
 import { NOW_INVALID } from './time.js'
+import { field } from '../field.js'
 
 export type VerificationIssueCode =
   | 'assertion.created_at_future'
@@ -716,7 +717,7 @@ export function explainVerificationIssue(
 ): VerificationIssueExplanation {
   // A result read back from storage can carry anything here
   const code: unknown = typeof issueOrCode === 'object' && issueOrCode !== null
-    ? (issueOrCode as { code?: unknown }).code
+    ? field(issueOrCode, 'code')
     : issueOrCode
   // A later release can add a code, and a result it wrote can be read here.
   // Only the table's own keys are codes: toString is a name every object has.

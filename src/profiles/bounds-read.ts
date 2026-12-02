@@ -1,4 +1,5 @@
 import { contributionBoundProblem } from '../proof/bounds.js'
+import { field } from '../field.js'
 import { isCollection } from '../proof/collection.js'
 import type { ContributionBound, ContributionBounds } from '../proof/types.js'
 
@@ -42,7 +43,10 @@ export function readBounds(bounds: ContributionBounds | undefined, order?: reado
       fault = true
       continue
     }
-    const { min, max, integer, required } = bound as Record<string, unknown>
+    const min = field(bound, 'min')
+    const max = field(bound, 'max')
+    const integer = field(bound, 'integer')
+    const required = field(bound, 'required')
     const copy = Object.create(null) as Record<string, unknown>
     if (min !== undefined) copy.min = min
     if (max !== undefined) copy.max = max

@@ -1,4 +1,5 @@
 import { schnorr } from '@noble/curves/secp256k1.js'
+import { field } from '../field.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { matches } from '../nip85/shape.js'
@@ -163,7 +164,7 @@ function payloadFromBundle(bundle: SignedDeploymentBundle): DeploymentBundlePayl
   return {
     version: bundle.version,
     type: bundle.type,
-    ...(bundle.expiresAt === undefined ? {} : { expiresAt: bundle.expiresAt }),
+    ...(field(bundle, 'expiresAt') === undefined ? {} : { expiresAt: field(bundle, 'expiresAt') as number }),
     id: bundle.id,
     issuedAt: bundle.issuedAt,
     policy: bundle.policy,
@@ -198,16 +199,16 @@ export function createSignedDeploymentBundle(
 ): SignedDeploymentBundle {
   // Each option is read once, in this order, so what is checked is what is
   // signed and held, and none is read once an earlier one is found at fault
-  const id: unknown = options.id
+  const id: unknown = field(options, 'id')
   assertNonEmpty(id, 'id')
-  const issuedAt: unknown = options.issuedAt
+  const issuedAt: unknown = field(options, 'issuedAt')
   assertSafeUnix(issuedAt, 'issuedAt')
-  const expiresAt: unknown = options.expiresAt
+  const expiresAt: unknown = field(options, 'expiresAt')
   if (expiresAt !== undefined) {
     assertSafeUnix(expiresAt, 'expiresAt')
     if (expiresAt <= issuedAt) throw new Error('expiresAt must be greater than issuedAt')
   }
-  const privateKey: unknown = options.privateKey
+  const privateKey: unknown = field(options, 'privateKey')
   assertHex64(privateKey, 'privateKey')
   const key = hexToBytes(privateKey)
   // Derived before the policy is read, so a key that is hex but no secret key,
@@ -240,9 +241,9 @@ export function verifySignedDeploymentBundle(
   const found = new CodedErrors()
   // Undefined when the caller's now cannot be compared. Then nothing below is
   // compared against it, and the bundle fails for that instead.
-  const now = verificationTime(options.now)
+  const now = verificationTime(field(options, 'now'))
   if (now === undefined) found.add('verification.now_invalid', NOW_INVALID)
-  const trustedPublishers = trustedPublisherSet(options.trustedPublishers, found)
+  const trustedPublishers = trustedPublisherSet(field(options, 'trustedPublishers') as Iterable<string> | undefined, found)
   // A bundle is fetched, and what arrives can be anything. One that is not an
   // object reads as one with nothing in it, and so fails every check below.
   const bundle = (given !== null && typeof given === 'object' ? given : {}) as SignedDeploymentBundle
@@ -257,12 +258,12 @@ export function verifySignedDeploymentBundle(
   if (!issuedAtValid) {
     found.add('bundle.issued_at_invalid', 'bundle issuedAt must be a non-negative Unix timestamp')
   }
-  if (bundle.expiresAt !== undefined) {
-    if (!Number.isSafeInteger(bundle.expiresAt) || bundle.expiresAt < 0) {
+  if (field(bundle, 'expiresAt') !== undefined) {
+    if (!Number.isSafeInteger(field(bundle, 'expiresAt')) || (field(bundle, 'expiresAt') as number) < 0) {
       found.add('bundle.expires_at_invalid', 'bundle expiresAt must be a non-negative Unix timestamp')
-    } else if (issuedAtValid && bundle.expiresAt <= bundle.issuedAt) {
+    } else if (issuedAtValid && (field(bundle, 'expiresAt') as number) <= bundle.issuedAt) {
       found.add('bundle.expires_at_invalid', 'bundle expiresAt must be greater than issuedAt')
-    } else if (now !== undefined && now > bundle.expiresAt) {
+    } else if (now !== undefined && now > (field(bundle, 'expiresAt') as number)) {
       found.add('bundle.expired', 'bundle is expired')
     }
   }
@@ -311,7 +312,7 @@ export function verifySignedDeploymentBundle(
  */
 function policyNotApplied(bundle: unknown): DeploymentPolicyVerification {
   const policy: unknown = bundle !== null && typeof bundle === 'object' ? (bundle as { policy?: unknown }).policy : undefined
-  const profile: unknown = policy !== null && typeof policy === 'object' ? (policy as { profile?: unknown }).profile : undefined
+  const profile: unknown = policy !== null && typeof policy === 'object' ? field(policy, 'profile') : undefined
 
   return {
     companionEvidence: Object.freeze({

@@ -7,6 +7,7 @@ import {
   canonicalPackageDigestSubject,
 } from './canonical.js'
 import { withoutTrailingSlashes } from './trim.js'
+import { field, optionalField } from '../field.js'
 import type { EventTemplate } from '../nip85/types.js'
 import type { SignedEvent } from '../signing.js'
 import type { CompanionEvidence, CompanionEvidenceRequirement } from './policy.js'
@@ -338,8 +339,8 @@ function requirement(id: string, label: string, subject: string, options: Compan
     id,
     label,
     expectedSubject: subject,
-    maxAgeSeconds: options.maxAgeSeconds ?? 300,
-    required: options.required ?? true,
+    maxAgeSeconds: field(options, 'maxAgeSeconds') as number | undefined ?? 300,
+    required: field(options, 'required') as boolean | undefined ?? true,
   })
 }
 
@@ -347,7 +348,7 @@ function requirement(id: string, label: string, subject: string, options: Compan
 const ownFetches = new WeakSet<object>()
 
 function defaultFetch(): EvidenceFetch {
-  const candidate = (globalThis as { fetch?: EvidenceFetch }).fetch
+  const candidate = field(globalThis, 'fetch') as EvidenceFetch | undefined
   if (typeof candidate !== 'function') {
     throw new Error('fetch is not available; pass an EvidenceFetch implementation')
   }
@@ -406,8 +407,8 @@ function withinDeadline<T>(
   closeOnSettle = false,
 ): Promise<T> {
   const deadline = deadlineFrom(timeoutMs)
-  if (deadline.problem !== undefined) return Promise.reject(new Error(deadline.problem))
-  const Controller = (globalThis as { AbortController?: new () => { abort(): void, signal: unknown } }).AbortController
+  if (field(deadline, 'problem') !== undefined) return Promise.reject(new Error(field(deadline, 'problem') as string))
+  const Controller = field(globalThis, 'AbortController') as (new () => { abort(): void, signal: unknown }) | undefined
   const controller = typeof Controller === 'function' ? new Controller() : undefined
   // A listener the caller's fetch puts on the signal runs when it is aborted,
   // and one that throws is raised by the platform, not here: the signal a
@@ -421,14 +422,14 @@ function withinDeadline<T>(
   }
   return new Promise<T>((resolve, reject) => {
     let settled = false
-    const timer = deadline.ms === undefined
+    const timer = field(deadline, 'ms') === undefined
       ? undefined
       : setTimeout(() => {
           if (settled) return
           settled = true
           abandon()
-          reject(new Error(`${what} did not answer within ${deadline.ms} ms`))
-        }, deadline.ms)
+          reject(new Error(`${what} did not answer within ${field(deadline, 'ms') as number} ms`))
+        }, field(deadline, 'ms') as number)
     const finish = (settle: () => void) => {
       if (settled) return
       settled = true
@@ -438,7 +439,7 @@ function withinDeadline<T>(
     }
     // Started inside a promise, so work that throws at once settles this at
     // once, its timer cleared, as work that fails does
-    new Promise<T>(started => started(work(signalForFetch(controller?.signal)))).then(
+    new Promise<T>(started => started(work(signalForFetch(optionalField(controller, 'signal'))))).then(
       value => finish(() => resolve(value)),
       (error: unknown) => finish(() => reject(error)),
     )
@@ -452,7 +453,7 @@ function withinDeadline<T>(
  * is not handed on: a fetch that would have refused it then runs without one.
  */
 function signalForFetch(signal: unknown): unknown {
-  const RequestClass = (globalThis as { Request?: new (input: string, init: { signal: unknown }) => unknown }).Request
+  const RequestClass = field(globalThis, 'Request') as (new (input: string, init: { signal: unknown }) => unknown) | undefined
   if (signal === undefined || typeof RequestClass !== 'function') return signal
   try {
     new RequestClass('http://localhost/', { signal })
@@ -481,15 +482,15 @@ function provenanceValue(value: unknown): NpmPackageVersionEvidence['provenance'
   if (typeof value === 'boolean') return value
   const provenance = record(value)
   if (provenance === undefined) return undefined
-  const verified = provenance.verified
+  const verified = field(provenance, 'verified')
   return typeof verified === 'boolean' ? { verified } : undefined
 }
 
 function npmAttestationProvenanceValue(value: unknown): NpmPackageVersionEvidence['provenance'] | undefined {
   const attestations = record(value)
-  const provenance = record(attestations?.provenance)
-  const predicateType = stringValue(provenance?.predicateType)
-  const url = stringValue(attestations?.url)
+  const provenance = record(optionalField(attestations, 'provenance'))
+  const predicateType = stringValue(optionalField(provenance, 'predicateType'))
+  const url = stringValue(optionalField(attestations, 'url'))
   if (predicateType === undefined || url === undefined) return undefined
   return {
     verified: predicateType.startsWith('https://slsa.dev/provenance/'),
@@ -543,24 +544,24 @@ function parseNpmPackageSubject(subject: string): NpmSubjectParts {
 function packageVersionEvidenceFromJson(value: unknown, expectedName: string, expectedVersion: string): NpmPackageVersionEvidence {
   const metadata = record(value)
   if (metadata === undefined) throw new Error('npm registry response must be an object')
-  const versions = record(metadata.versions)
-  const candidate = versions === undefined ? metadata : record(versions[expectedVersion])
+  const versions = record(field(metadata, 'versions'))
+  const candidate = versions === undefined ? metadata : record(field(versions, expectedVersion))
   if (candidate === undefined) {
     throw new Error(`npm registry response does not include ${expectedName}@${expectedVersion}`)
   }
 
-  const name = stringValue(candidate.name)
-  const version = stringValue(candidate.version)
+  const name = stringValue(field(candidate, 'name'))
+  const version = stringValue(field(candidate, 'version'))
   if (name === undefined || version === undefined) {
     throw new Error('npm package version metadata must include name and version')
   }
 
-  const dist = record(candidate.dist)
-  const attestations = record(dist?.attestations)
-  const attestationProvenance = record(attestations?.provenance)
-  const attestationPredicateType = stringValue(attestationProvenance?.predicateType)
-  const attestationUrl = stringValue(attestations?.url)
-  const provenance = provenanceValue(candidate.provenance) ?? npmAttestationProvenanceValue(attestations)
+  const dist = record(field(candidate, 'dist'))
+  const attestations = record(optionalField(dist, 'attestations'))
+  const attestationProvenance = record(optionalField(attestations, 'provenance'))
+  const attestationPredicateType = stringValue(optionalField(attestationProvenance, 'predicateType'))
+  const attestationUrl = stringValue(optionalField(attestations, 'url'))
+  const provenance = provenanceValue(field(candidate, 'provenance')) ?? npmAttestationProvenanceValue(attestations)
   return {
     ...(dist === undefined
       ? {}
@@ -580,9 +581,9 @@ function packageVersionEvidenceFromJson(value: unknown, expectedName: string, ex
                     ...(attestationUrl === undefined ? {} : { url: attestationUrl }),
                   },
                 }),
-            ...(stringValue(dist.integrity) === undefined ? {} : { integrity: stringValue(dist.integrity) }),
-            ...(stringValue(dist.shasum) === undefined ? {} : { shasum: stringValue(dist.shasum) }),
-            ...(stringValue(dist.tarball) === undefined ? {} : { tarball: stringValue(dist.tarball) }),
+            ...(stringValue(field(dist, 'integrity')) === undefined ? {} : { integrity: stringValue(field(dist, 'integrity')) }),
+            ...(stringValue(field(dist, 'shasum')) === undefined ? {} : { shasum: stringValue(field(dist, 'shasum')) }),
+            ...(stringValue(field(dist, 'tarball')) === undefined ? {} : { tarball: stringValue(field(dist, 'tarball')) }),
           },
         }),
     name,
@@ -603,12 +604,12 @@ export async function fetchNpmPackageVersionEvidence(
 ): Promise<NpmPackageVersionEvidence> {
   const packageSubject = canonicalNpmPackageSubject(name, version)
   const subject = parseNpmPackageSubject(packageSubject)
-  const fetch = options.fetch ?? defaultFetch()
-  const url = npmRegistryPackageUrl(options.registryUrl ?? 'https://registry.npmjs.org', subject.name)
-  const body = await withinDeadline('npm registry', options.timeoutMs, async (signal) => {
+  const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
+  const url = npmRegistryPackageUrl(field(options, 'registryUrl') as string | undefined ?? 'https://registry.npmjs.org', subject.name)
+  const body = await withinDeadline('npm registry', field(options, 'timeoutMs'), async (signal) => {
     const response = await fetch(url, withSignal({ method: 'GET' }, signal))
-    if (!response.ok) {
-      throw new Error(`npm registry returned HTTP ${response.status} for ${subject.name}`)
+    if (!field(response, 'ok')) {
+      throw new Error(`npm registry returned HTTP ${field(response, 'status') as number} for ${subject.name}`)
     }
     return response.json()
   }, ownRequest(fetch))
@@ -616,11 +617,11 @@ export async function fetchNpmPackageVersionEvidence(
 }
 
 function normaliseSbomFromSpdx(value: Record<string, unknown>, subject?: string): SbomEvidence | undefined {
-  const packages = Array.isArray(value.packages) ? value.packages : []
+  const packages = Array.isArray(field(value, 'packages')) ? field(value, 'packages') as unknown[] : []
   const firstPackage = record(packages.find(item => record(item) !== undefined))
-  const packageName = stringValue(firstPackage?.name) ?? stringValue(value.name)
-  const declaredSubject = subject ?? stringValue(value.subject)
-  const version = stringValue(firstPackage?.versionInfo) ?? stringValue(value.versionInfo)
+  const packageName = stringValue(optionalField(firstPackage, 'name')) ?? stringValue(field(value, 'name'))
+  const declaredSubject = subject ?? stringValue(field(value, 'subject'))
+  const version = stringValue(optionalField(firstPackage, 'versionInfo')) ?? stringValue(field(value, 'versionInfo'))
 
   if (packageName === undefined && version === undefined && declaredSubject === undefined) return undefined
   return {
@@ -632,11 +633,11 @@ function normaliseSbomFromSpdx(value: Record<string, unknown>, subject?: string)
 }
 
 function normaliseSbomFromCycloneDx(value: Record<string, unknown>, subject?: string): SbomEvidence | undefined {
-  const metadata = record(value.metadata)
-  const component = record(metadata?.component)
-  const packageName = stringValue(component?.name)
-  const declaredSubject = subject ?? stringValue(value.subject)
-  const version = stringValue(component?.version)
+  const metadata = record(field(value, 'metadata'))
+  const component = record(optionalField(metadata, 'component'))
+  const packageName = stringValue(optionalField(component, 'name'))
+  const declaredSubject = subject ?? stringValue(field(value, 'subject'))
+  const version = stringValue(optionalField(component, 'version'))
 
   if (packageName === undefined && version === undefined && declaredSubject === undefined) return undefined
   return {
@@ -651,11 +652,11 @@ export function normaliseSbomEvidence(value: unknown, subject?: string): SbomEvi
   const sbom = record(value)
   if (sbom === undefined) throw new Error('SBOM must be a JSON object')
 
-  const bomFormat = stringValue(sbom.bomFormat)?.toLowerCase()
-  const spdxVersion = stringValue(sbom.spdxVersion)
+  const bomFormat = stringValue(field(sbom, 'bomFormat'))?.toLowerCase()
+  const spdxVersion = stringValue(field(sbom, 'spdxVersion'))
   const evidence = bomFormat === 'cyclonedx'
     ? normaliseSbomFromCycloneDx(sbom, subject)
-    : spdxVersion !== undefined || Array.isArray(sbom.packages)
+    : spdxVersion !== undefined || Array.isArray(field(sbom, 'packages'))
       ? normaliseSbomFromSpdx(sbom, subject)
       : undefined
 
@@ -669,15 +670,15 @@ export async function fetchJsonSbomEvidence(
   url: string,
   options: FetchJsonSbomEvidenceOptions = {},
 ): Promise<SbomEvidence> {
-  const fetch = options.fetch ?? defaultFetch()
-  const body = await withinDeadline('SBOM fetch', options.timeoutMs, async (signal) => {
+  const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
+  const body = await withinDeadline('SBOM fetch', field(options, 'timeoutMs'), async (signal) => {
     const response = await fetch(url, withSignal({ method: 'GET' }, signal))
-    if (!response.ok) {
-      throw new Error(`SBOM fetch returned HTTP ${response.status}`)
+    if (!field(response, 'ok')) {
+      throw new Error(`SBOM fetch returned HTTP ${field(response, 'status') as number}`)
     }
     return response.json()
   }, ownRequest(fetch))
-  return normaliseSbomEvidence(body, options.subject)
+  return normaliseSbomEvidence(body, field(options, 'subject') as string | undefined)
 }
 
 function osvSeverity(value: unknown): 'critical' | 'high' | undefined {
@@ -690,13 +691,13 @@ function osvSeverity(value: unknown): 'critical' | 'high' | undefined {
 function osvVulnerabilitySeverity(value: unknown): 'critical' | 'high' | undefined {
   const vuln = record(value)
   if (vuln === undefined) return undefined
-  const databaseSpecific = record(vuln.database_specific)
-  const direct = osvSeverity(databaseSpecific?.severity)
+  const databaseSpecific = record(field(vuln, 'database_specific'))
+  const direct = osvSeverity(optionalField(databaseSpecific, 'severity'))
   if (direct !== undefined) return direct
-  const severity = Array.isArray(vuln.severity) ? vuln.severity : []
+  const severity = Array.isArray(field(vuln, 'severity')) ? field(vuln, 'severity') as unknown[] : []
   for (const item of severity) {
     const severityItem = record(item)
-    const parsed = osvSeverity(severityItem?.score) ?? osvSeverity(severityItem?.type)
+    const parsed = osvSeverity(optionalField(severityItem, 'score')) ?? osvSeverity(optionalField(severityItem, 'type'))
     if (parsed !== undefined) return parsed
   }
   return undefined
@@ -707,9 +708,9 @@ export async function fetchOsvVulnerabilityReport(
   options: FetchOsvVulnerabilityReportOptions = {},
 ): Promise<VulnerabilityFeedEvidence> {
   const npmSubject = parseNpmPackageSubject(subject)
-  const fetch = options.fetch ?? defaultFetch()
-  const answer = await withinDeadline('OSV', options.timeoutMs, async (signal) => {
-    const response = await fetch(options.url ?? 'https://api.osv.dev/v1/query', withSignal({
+  const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
+  const answer = await withinDeadline('OSV', field(options, 'timeoutMs'), async (signal) => {
+    const response = await fetch(field(options, 'url') as string | undefined ?? 'https://api.osv.dev/v1/query', withSignal({
       body: JSON.stringify({
         package: {
           ecosystem: 'npm',
@@ -720,8 +721,8 @@ export async function fetchOsvVulnerabilityReport(
       headers: { 'content-type': 'application/json' },
       method: 'POST',
     }, signal))
-    if (!response.ok) {
-      throw new Error(`OSV returned HTTP ${response.status}`)
+    if (!field(response, 'ok')) {
+      throw new Error(`OSV returned HTTP ${field(response, 'status') as number}`)
     }
     return response.json()
   }, ownRequest(fetch))
@@ -730,8 +731,8 @@ export async function fetchOsvVulnerabilityReport(
   // that is neither is not an answer, so it is not read as a clean one
   const body = record(answer)
   if (body === undefined) throw new Error('OSV returned a body that is not a JSON object')
-  if (body.vulns !== undefined && !Array.isArray(body.vulns)) throw new Error('OSV returned vulns that are not a list')
-  const vulnerabilities: unknown[] = Array.isArray(body.vulns) ? body.vulns : []
+  if (field(body, 'vulns') !== undefined && !Array.isArray(field(body, 'vulns'))) throw new Error('OSV returned vulns that are not a list')
+  const vulnerabilities: unknown[] = Array.isArray(field(body, 'vulns')) ? field(body, 'vulns') as unknown[] : []
   const high = vulnerabilities.filter(item => osvVulnerabilitySeverity(item) === 'high').length
   const critical = vulnerabilities.filter(item => osvVulnerabilitySeverity(item) === 'critical').length
   return {
@@ -758,12 +759,14 @@ function bytesToLowerHex(bytes: Uint8Array): string {
   return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
+type SubtleDigest = { digest(name: string, data: ArrayBuffer): Promise<ArrayBuffer> }
+
 async function digestHex(algorithm: string, buffer: ArrayBuffer): Promise<string> {
-  const cryptoApi = (globalThis as { crypto?: { subtle?: { digest(name: string, data: ArrayBuffer): Promise<ArrayBuffer> } } }).crypto
-  if (cryptoApi?.subtle === undefined) {
+  const cryptoApi = field(globalThis, 'crypto') as { subtle?: SubtleDigest } | undefined
+  if (optionalField(cryptoApi, 'subtle') === undefined) {
     throw new Error('WebCrypto subtle.digest is not available')
   }
-  const digest = await cryptoApi.subtle.digest(digestAlgorithmName(algorithm), buffer)
+  const digest = await (field(cryptoApi, 'subtle') as SubtleDigest).digest(digestAlgorithmName(algorithm), buffer)
   return bytesToLowerHex(new Uint8Array(digest))
 }
 
@@ -776,8 +779,8 @@ async function fetchPackageArtefactDigest(
   if (tarballUrl === undefined) return undefined
   const bytes = await withinDeadline('package artefact fetch', timeoutMs, async (signal) => {
     const response = await fetch(tarballUrl, withSignal({ method: 'GET' }, signal))
-    if (!response.ok) {
-      throw new Error(`package artefact fetch returned HTTP ${response.status}`)
+    if (!field(response, 'ok')) {
+      throw new Error(`package artefact fetch returned HTTP ${field(response, 'status') as number}`)
     }
     return response.arrayBuffer()
   }, ownRequest(fetch))
@@ -790,38 +793,38 @@ async function fetchPackageArtefactDigest(
 export async function collectPackageReleaseCompanionEvidence(
   options: CollectPackageReleaseCompanionEvidenceOptions,
 ): Promise<CompanionEvidence[]> {
-  const givenSbom = given(options.sbom)
-  const givenReport = given(options.vulnerabilityReport)
-  const givenDigest = given(options.artefactDigest)
-  const at = checkedAt(options.checkedAt)
+  const givenSbom = given(field(options, 'sbom') as SbomEvidence | undefined)
+  const givenReport = given(field(options, 'vulnerabilityReport') as VulnerabilityFeedEvidence | undefined)
+  const givenDigest = given(field(options, 'artefactDigest') as PackageArtefactDigestEvidence | undefined)
+  const at = checkedAt(field(options, 'checkedAt') as number | undefined)
   let subject: NpmSubjectParts
   try {
-    subject = parseNpmPackageSubject(options.subject)
+    subject = parseNpmPackageSubject(field(options, 'subject') as string)
   } catch (error) {
     const summary = error instanceof Error ? error.message : 'package subject is invalid'
-    return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
+    return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, field(options, 'subject') as string, at, summary)
   }
   // Each fetch, check and given promise below is waited on until the deadline
-  const { timeoutMs } = options
+  const timeoutMs = field(options, 'timeoutMs') as number | undefined
   const deadline = deadlineFrom(timeoutMs)
-  if (deadline.problem !== undefined) {
-    return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, options.subject, at, deadline.problem)
+  if (field(deadline, 'problem') !== undefined) {
+    return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, field(options, 'subject') as string, at, field(deadline, 'problem') as string)
   }
 
-  const fetch = options.fetch ?? defaultFetch()
+  const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
   let packageVersion: NpmPackageVersionEvidence
   try {
     packageVersion = await fetchNpmPackageVersionEvidence(subject.name, subject.version, {
       fetch,
-      registryUrl: options.registryUrl,
+      registryUrl: field(options, 'registryUrl') as string | undefined,
       timeoutMs,
     })
   } catch (error) {
     const summary = error instanceof Error ? error.message : 'npm registry metadata fetch failed'
-    return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
+    return failedEvidence(PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS, field(options, 'subject') as string, at, summary)
   }
 
-  if (options.verifyProvenance !== undefined) {
+  if (field(options, 'verifyProvenance') !== undefined) {
     // The caller's check can throw or reject, as a real one does on a failed
     // attestation, or not settle: each fails the provenance evidence, and only that
     let provenance: NpmPackageVersionEvidence['provenance']
@@ -829,7 +832,7 @@ export async function collectPackageReleaseCompanionEvidence(
     try {
       provenance = await withinDeadline('provenance check', timeoutMs, () => options.verifyProvenance!(checked, {
         packageVersion: checked,
-        subject: options.subject,
+        subject: field(options, 'subject') as string,
       }))
     } catch {
       provenance = undefined
@@ -840,12 +843,12 @@ export async function collectPackageReleaseCompanionEvidence(
     }
   }
 
-  let sbom = options.sbom === undefined ? undefined : (await givenWithin(givenSbom, timeoutMs)).value
+  let sbom = field(options, 'sbom') === undefined ? undefined : (await givenWithin(givenSbom, timeoutMs)).value
   // Each fallback is for an observation not given. One given that rejects or
   // comes to nothing fails the evidence it was for, and is never fetched over
-  if (options.sbom === undefined && options.sbomUrl !== undefined) {
+  if (field(options, 'sbom') === undefined && field(options, 'sbomUrl') !== undefined) {
     try {
-      sbom = await fetchJsonSbomEvidence(options.sbomUrl, {
+      sbom = await fetchJsonSbomEvidence(field(options, 'sbomUrl') as string, {
         fetch,
         timeoutMs,
       })
@@ -854,27 +857,27 @@ export async function collectPackageReleaseCompanionEvidence(
     }
   }
 
-  let vulnerabilityReport = options.vulnerabilityReport === undefined
+  let vulnerabilityReport = field(options, 'vulnerabilityReport') === undefined
     ? undefined
     : (await givenWithin(givenReport, timeoutMs)).value
-  if (options.vulnerabilityReport === undefined && options.osv !== undefined && options.osv !== false) {
+  if (field(options, 'vulnerabilityReport') === undefined && field(options, 'osv') !== undefined && field(options, 'osv') !== false) {
     try {
       // Read as a copy, as before, and its own deadline used where it sets one
-      const osv: FetchOsvVulnerabilityReportOptions = { ...(typeof options.osv === 'object' ? options.osv : {}) }
-      vulnerabilityReport = await fetchOsvVulnerabilityReport(options.subject, {
+      const osv: FetchOsvVulnerabilityReportOptions = { ...(typeof field(options, 'osv') === 'object' ? field(options, 'osv') as FetchOsvVulnerabilityReportOptions : {}) }
+      vulnerabilityReport = await fetchOsvVulnerabilityReport(field(options, 'subject') as string, {
         ...osv,
         fetch,
-        timeoutMs: osv.timeoutMs ?? timeoutMs,
+        timeoutMs: field(osv, 'timeoutMs') as number | undefined ?? timeoutMs,
       })
     } catch {
       vulnerabilityReport = undefined
     }
   }
 
-  let artefactDigest = options.artefactDigest === undefined ? undefined : (await givenWithin(givenDigest, timeoutMs)).value
-  if (options.artefactDigest === undefined && options.fetchArtefactDigest === true && subject.digest !== undefined) {
+  let artefactDigest = field(options, 'artefactDigest') === undefined ? undefined : (await givenWithin(givenDigest, timeoutMs)).value
+  if (field(options, 'artefactDigest') === undefined && field(options, 'fetchArtefactDigest') === true && field(subject, 'digest') !== undefined) {
     try {
-      artefactDigest = await fetchPackageArtefactDigest(packageVersion.dist?.tarball, subject.digest.algorithm, fetch, timeoutMs)
+      artefactDigest = await fetchPackageArtefactDigest(optionalField(field(packageVersion, 'dist'), 'tarball') as string | undefined, (field(subject, 'digest') as PackageArtefactDigestEvidence).algorithm, fetch, timeoutMs)
     } catch {
       artefactDigest = undefined
     }
@@ -885,7 +888,7 @@ export async function collectPackageReleaseCompanionEvidence(
     checkedAt: at,
     packageVersion,
     sbom,
-    subject: options.subject,
+    subject: field(options, 'subject') as string,
     vulnerabilityReport,
   })
 }
@@ -939,45 +942,45 @@ function noneFound(count: unknown): boolean {
 }
 
 function provenanceVerified(value: NpmPackageVersionEvidence['provenance']): boolean {
-  return value === true || (typeof value === 'object' && value !== null && value.verified === true)
+  return value === true || (typeof value === 'object' && value !== null && field(value, 'verified') === true)
 }
 
 function packageVersionMatches(subject: NpmSubjectParts, version: NpmPackageVersionEvidence): boolean {
   try {
-    return canonicalNpmPackageSubject(version.name, version.version) === subject.packageSubject
+    return canonicalNpmPackageSubject(field(version, 'name') as string, field(version, 'version') as string) === subject.packageSubject
   } catch {
     return false
   }
 }
 
 function packageDigestMatches(subject: NpmSubjectParts, digest: PackageArtefactDigestEvidence | undefined): boolean {
-  if (subject.digest === undefined) return true
+  if (field(subject, 'digest') === undefined) return true
   if (digest === undefined) return false
   try {
-    return canonicalPackageDigestSubject('npm', subject.name, subject.version, digest.algorithm, digest.digest)
-      === `package-digest:${subject.packageSubject}:${subject.digest.algorithm}:${subject.digest.digest}`
+    return canonicalPackageDigestSubject('npm', subject.name, subject.version, field(digest, 'algorithm') as string, field(digest, 'digest') as string)
+      === `package-digest:${subject.packageSubject}:${(field(subject, 'digest') as PackageArtefactDigestEvidence).algorithm}:${(field(subject, 'digest') as PackageArtefactDigestEvidence).digest}`
   } catch {
     return false
   }
 }
 
 function packageDigestSubject(subject: NpmSubjectParts): string | undefined {
-  if (subject.digest === undefined) return undefined
-  return `package-digest:${subject.packageSubject}:${subject.digest.algorithm}:${subject.digest.digest}`
+  if (field(subject, 'digest') === undefined) return undefined
+  return `package-digest:${subject.packageSubject}:${(field(subject, 'digest') as PackageArtefactDigestEvidence).algorithm}:${(field(subject, 'digest') as PackageArtefactDigestEvidence).digest}`
 }
 
 function sbomMatches(subject: NpmSubjectParts, sbom: SbomEvidence | undefined): boolean {
   if (sbom === undefined) return false
   const digestSubject = packageDigestSubject(subject)
-  if (sbom.subject !== undefined) {
+  if (field(sbom, 'subject') !== undefined) {
     return digestSubject === undefined
-      ? sbom.subject === subject.packageSubject
-      : sbom.subject === digestSubject
+      ? field(sbom, 'subject') === subject.packageSubject
+      : field(sbom, 'subject') === digestSubject
   }
   if (digestSubject !== undefined) return false
-  if (sbom.packageName === undefined || sbom.version === undefined) return false
+  if (field(sbom, 'packageName') === undefined || field(sbom, 'version') === undefined) return false
   try {
-    return canonicalNpmPackageSubject(sbom.packageName, sbom.version) === subject.packageSubject
+    return canonicalNpmPackageSubject(field(sbom, 'packageName') as string, field(sbom, 'version') as string) === subject.packageSubject
   } catch {
     return false
   }
@@ -986,16 +989,16 @@ function sbomMatches(subject: NpmSubjectParts, sbom: SbomEvidence | undefined): 
 function vulnerabilityReportMatches(subject: NpmSubjectParts, report: VulnerabilityFeedEvidence | undefined): boolean {
   if (report === undefined) return false
   const digestSubject = packageDigestSubject(subject)
-  if (report.subject === undefined) return false
-  if (report.subject !== subject.packageSubject && report.subject !== digestSubject) {
+  if (field(report, 'subject') === undefined) return false
+  if (field(report, 'subject') !== subject.packageSubject && field(report, 'subject') !== digestSubject) {
     return false
   }
   // A report is clean only as written: no ok that is not true, no count but
   // zero, and no findings listed. Anything malformed is not a clean report.
-  if (report.ok !== undefined && report.ok !== true) return false
-  if (!noneFound(report.critical) || !noneFound(report.high)) return false
-  if (report.vulnerabilities !== undefined
-    && !(Array.isArray(report.vulnerabilities) && report.vulnerabilities.length === 0)) return false
+  if (field(report, 'ok') !== undefined && field(report, 'ok') !== true) return false
+  if (!noneFound(field(report, 'critical')) || !noneFound(field(report, 'high'))) return false
+  if (field(report, 'vulnerabilities') !== undefined
+    && !(Array.isArray(field(report, 'vulnerabilities')) && (field(report, 'vulnerabilities') as unknown[]).length === 0)) return false
   return true
 }
 
@@ -1013,31 +1016,32 @@ export function packageReleaseCompanionEvidenceRequirements(
 export function resolvePackageReleaseCompanionEvidence(
   options: ResolvePackageReleaseCompanionEvidenceOptions,
 ): CompanionEvidence[] {
-  const at = checkedAt(options.checkedAt)
+  const at = checkedAt(field(options, 'checkedAt') as number | undefined)
   let subject: NpmSubjectParts
   try {
-    subject = parseNpmPackageSubject(options.subject)
+    subject = parseNpmPackageSubject(field(options, 'subject') as string)
   } catch (error) {
     const summary = error instanceof Error ? error.message : 'package subject is invalid'
-    return PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS.map(id => evidence(id, 'fail', options.subject, at, summary))
+    return PACKAGE_RELEASE_COMPANION_EVIDENCE_IDS.map(id => evidence(id, 'fail', field(options, 'subject') as string, at, summary))
   }
 
-  const versionMatches = passes(() => packageVersionMatches(subject, options.packageVersion))
-  const digestMatches = passes(() => packageDigestMatches(subject, options.artefactDigest))
+  const versionMatches = passes(() => packageVersionMatches(subject, field(options, 'packageVersion') as NpmPackageVersionEvidence))
+  const digestMatches = passes(() => packageDigestMatches(subject, field(options, 'artefactDigest') as PackageArtefactDigestEvidence | undefined))
   const provenancePasses = versionMatches
     && digestMatches
     // A digest the registry states is a string that is not empty once
     // trimmed; anything else states none
-    && passes(() => provenanceVerified(options.packageVersion.provenance)
-      && (statesDigest(options.packageVersion.dist?.integrity) || statesDigest(options.packageVersion.dist?.shasum)))
-  const sbomPasses = versionMatches && passes(() => sbomMatches(subject, options.sbom))
-  const vulnerabilityPasses = versionMatches && passes(() => vulnerabilityReportMatches(subject, options.vulnerabilityReport))
+    && passes(() => provenanceVerified(field(field(options, 'packageVersion'), 'provenance') as NpmPackageVersionEvidence['provenance'])
+      && (statesDigest(optionalField(field(field(options, 'packageVersion'), 'dist'), 'integrity'))
+        || statesDigest(optionalField(field(field(options, 'packageVersion'), 'dist'), 'shasum'))))
+  const sbomPasses = versionMatches && passes(() => sbomMatches(subject, field(options, 'sbom') as SbomEvidence | undefined))
+  const vulnerabilityPasses = versionMatches && passes(() => vulnerabilityReportMatches(subject, field(options, 'vulnerabilityReport') as VulnerabilityFeedEvidence | undefined))
 
   return [
     evidence(
       'npm-provenance',
       provenancePasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       provenancePasses
         ? 'npm package metadata, artefact digest, and provenance statement match the reviewed subject'
@@ -1046,7 +1050,7 @@ export function resolvePackageReleaseCompanionEvidence(
     evidence(
       'sbom',
       sbomPasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       sbomPasses
         ? 'SBOM metadata matches the reviewed package subject'
@@ -1055,7 +1059,7 @@ export function resolvePackageReleaseCompanionEvidence(
     evidence(
       'vulnerability-feed',
       vulnerabilityPasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       vulnerabilityPasses
         ? 'vulnerability feed reports no high or critical findings for the reviewed subject'
@@ -1077,19 +1081,19 @@ function parseNip05Subject(subject: string): Nip05SubjectParts {
 }
 
 function nip05DocumentUrl(subject: Nip05SubjectParts): string {
-  if (subject.name === undefined) throw new Error('NIP-05 document fetch requires a nip05:name@domain subject')
+  if (field(subject, 'name') === undefined) throw new Error('NIP-05 document fetch requires a nip05:name@domain subject')
   const url = new URL(`https://${subject.domain}/.well-known/nostr.json`)
-  url.searchParams.set('name', subject.name)
+  url.searchParams.set('name', field(subject, 'name') as string)
   return url.toString()
 }
 
 function httpsProbeUrl(subject: Nip05SubjectParts): string {
-  return subject.name === undefined ? `https://${subject.domain}/` : nip05DocumentUrl(subject)
+  return field(subject, 'name') === undefined ? `https://${subject.domain}/` : nip05DocumentUrl(subject)
 }
 
 function nip05DocumentFromJson(value: unknown): Nip05DocumentEvidence {
   const document = record(value)
-  const names = record(document?.names)
+  const names = record(optionalField(document, 'names'))
   if (names === undefined) throw new Error('NIP-05 document must include a names object')
   const resolved: Record<string, string> = {}
   for (const [name, pubkey] of Object.entries(names)) {
@@ -1103,12 +1107,12 @@ export async function fetchNip05DocumentEvidence(
   options: FetchNip05DocumentEvidenceOptions = {},
 ): Promise<Nip05DocumentEvidence> {
   const parsed = parseNip05Subject(subject)
-  const fetch = options.fetch ?? defaultFetch()
+  const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
   const url = nip05DocumentUrl(parsed)
-  const body = await withinDeadline('NIP-05 document', options.timeoutMs, async (signal) => {
+  const body = await withinDeadline('NIP-05 document', field(options, 'timeoutMs'), async (signal) => {
     const response = await fetch(url, withSignal({ method: 'GET' }, signal))
-    if (!response.ok) {
-      throw new Error(`NIP-05 document returned HTTP ${response.status}`)
+    if (!field(response, 'ok')) {
+      throw new Error(`NIP-05 document returned HTTP ${field(response, 'status') as number}`)
     }
     return response.json()
   }, ownRequest(fetch))
@@ -1127,14 +1131,14 @@ export async function probeHttpsService(
     return { ok: false }
   }
   try {
-    const fetch = options.fetch ?? defaultFetch()
-    const response = await withinDeadline('HTTPS probe', options.timeoutMs, async (signal) => {
-      const answer = await fetch(url, withSignal({ method: options.method ?? 'GET' }, signal))
+    const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
+    const response = await withinDeadline('HTTPS probe', field(options, 'timeoutMs'), async (signal) => {
+      const answer = await fetch(url, withSignal({ method: field(options, 'method') as string | undefined ?? 'GET' }, signal))
       return answer
     }, ownRequest(fetch))
     return {
-      ok: response.ok,
-      status: response.status,
+      ok: field(response, 'ok') as boolean,
+      status: field(response, 'status') as number | undefined,
       url,
     }
   } catch {
@@ -1177,32 +1181,32 @@ export function nip05DomainCompanionEvidenceRequirements(
 export async function collectNip05DomainCompanionEvidence(
   options: CollectNip05DomainCompanionEvidenceOptions,
 ): Promise<CompanionEvidence[]> {
-  const givenDocumentPromise = given(options.nip05Document)
-  const givenProbePromise = given(options.httpsProbe)
-  const givenDnsPromise = given(options.dnsOwnerCheck)
-  const at = checkedAt(options.checkedAt)
+  const givenDocumentPromise = given(field(options, 'nip05Document') as Nip05DocumentEvidence | undefined)
+  const givenProbePromise = given(field(options, 'httpsProbe') as HttpsProbeEvidence | undefined)
+  const givenDnsPromise = given(field(options, 'dnsOwnerCheck') as DnsOwnerCheckEvidence | undefined)
+  const at = checkedAt(field(options, 'checkedAt') as number | undefined)
   let subject: Nip05SubjectParts
   try {
-    subject = parseNip05Subject(options.subject)
+    subject = parseNip05Subject(field(options, 'subject') as string)
   } catch (error) {
     const summary = error instanceof Error ? error.message : 'NIP-05/domain subject is invalid'
-    return failedEvidence(NIP05_DOMAIN_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
+    return failedEvidence(NIP05_DOMAIN_COMPANION_EVIDENCE_IDS, field(options, 'subject') as string, at, summary)
   }
   // Each fetch, check and given promise below is waited on until the deadline
-  const { timeoutMs } = options
+  const timeoutMs = field(options, 'timeoutMs') as number | undefined
   const deadline = deadlineFrom(timeoutMs)
-  if (deadline.problem !== undefined) {
-    return failedEvidence(NIP05_DOMAIN_COMPANION_EVIDENCE_IDS, options.subject, at, deadline.problem)
+  if (field(deadline, 'problem') !== undefined) {
+    return failedEvidence(NIP05_DOMAIN_COMPANION_EVIDENCE_IDS, field(options, 'subject') as string, at, field(deadline, 'problem') as string)
   }
 
   // Only what is not given is fetched, and what is given is read by given()
-  const documentPromise = options.nip05Document !== undefined || subject.name === undefined
+  const documentPromise = field(options, 'nip05Document') !== undefined || field(subject, 'name') === undefined
     ? Promise.resolve(undefined)
-    : fetchNip05DocumentEvidence(options.subject, { fetch: options.fetch, timeoutMs }).catch(() => undefined)
-  const probePromise = options.httpsProbe !== undefined
+    : fetchNip05DocumentEvidence(field(options, 'subject') as string, { fetch: field(options, 'fetch') as EvidenceFetch | undefined, timeoutMs }).catch(() => undefined)
+  const probePromise = field(options, 'httpsProbe') !== undefined
     ? Promise.resolve(undefined)
-    : probeHttpsService(options.subject, { fetch: options.fetch, timeoutMs })
-  const dnsPromise = options.dnsOwnerCheck !== undefined || options.checkDnsOwner === undefined
+    : probeHttpsService(field(options, 'subject') as string, { fetch: field(options, 'fetch') as EvidenceFetch | undefined, timeoutMs })
+  const dnsPromise = field(options, 'dnsOwnerCheck') !== undefined || field(options, 'checkDnsOwner') === undefined
     ? Promise.resolve(undefined)
     // Called on the options it came with, and inside the promise, so a check
     // that throws at once is caught too
@@ -1222,58 +1226,62 @@ export async function collectNip05DomainCompanionEvidence(
 
   return resolveNip05DomainCompanionEvidence({
     checkedAt: at,
-    dnsOwnerCheck: options.dnsOwnerCheck !== undefined ? givenDns.value : checkedDns,
-    expectedPubkey: options.expectedPubkey,
-    httpsProbe: options.httpsProbe !== undefined ? givenProbe.value : probedHttps,
-    nip05Document: options.nip05Document !== undefined ? givenDocument.value : fetchedDocument,
-    subject: options.subject,
+    dnsOwnerCheck: field(options, 'dnsOwnerCheck') !== undefined ? givenDns.value : checkedDns,
+    expectedPubkey: field(options, 'expectedPubkey') as string | undefined,
+    httpsProbe: field(options, 'httpsProbe') !== undefined ? givenProbe.value : probedHttps,
+    nip05Document: field(options, 'nip05Document') !== undefined ? givenDocument.value : fetchedDocument,
+    subject: field(options, 'subject') as string,
   })
 }
 
 export function resolveNip05DomainCompanionEvidence(
   options: ResolveNip05DomainCompanionEvidenceOptions,
 ): CompanionEvidence[] {
-  const at = checkedAt(options.checkedAt)
+  const at = checkedAt(field(options, 'checkedAt') as number | undefined)
   let subject: Nip05SubjectParts
   try {
-    subject = parseNip05Subject(options.subject)
+    subject = parseNip05Subject(field(options, 'subject') as string)
   } catch (error) {
     const summary = error instanceof Error ? error.message : 'NIP-05/domain subject is invalid'
-    return NIP05_DOMAIN_COMPANION_EVIDENCE_IDS.map(id => evidence(id, 'fail', options.subject, at, summary))
+    return NIP05_DOMAIN_COMPANION_EVIDENCE_IDS.map(id => evidence(id, 'fail', field(options, 'subject') as string, at, summary))
   }
 
   const nip05Passes = passes(() => {
-    if (subject.name === undefined) return false
-    const resolvedPubkey: unknown = options.nip05Document?.names[subject.name]
+    if (field(subject, 'name') === undefined) return false
+    // The document is read once, and nothing past it is read where it is left out
+    const document = field(options, 'nip05Document')
+    const resolvedPubkey: unknown = document === null || document === undefined
+      ? undefined
+      : field(field(document, 'names'), field(subject, 'name') as string)
     return typeof resolvedPubkey === 'string'
       && HEX64_RE.test(resolvedPubkey)
-      && (options.expectedPubkey === undefined || options.expectedPubkey === resolvedPubkey)
+      && (field(options, 'expectedPubkey') === undefined || field(options, 'expectedPubkey') === resolvedPubkey)
   })
   const httpsPasses = passes(() => {
-    const probe = options.httpsProbe
-    const status: unknown = probe?.status
-    const url: unknown = probe?.url
+    const probe = field(options, 'httpsProbe')
+    const status: unknown = optionalField(probe, 'status')
+    const url: unknown = optionalField(probe, 'url')
     // An HTTP status is a whole number, and an HTTPS probe is of an https URL
     // on the subject's domain
-    return probe?.ok === true
+    return optionalField(probe, 'ok') === true
       && (status === undefined || (Number.isSafeInteger(status) && (status as number) >= 200 && (status as number) < 400))
       && (url === undefined || httpsHostFromUrl(url) === subject.domain)
   })
   let dnsDomain: string | undefined
   try {
-    dnsDomain = options.dnsOwnerCheck === undefined
+    dnsDomain = field(options, 'dnsOwnerCheck') === undefined
       ? undefined
-      : canonicalDomainSubject(options.dnsOwnerCheck.domain).slice('domain:'.length)
+      : canonicalDomainSubject(field(field(options, 'dnsOwnerCheck'), 'domain') as string).slice('domain:'.length)
   } catch {
     dnsDomain = undefined
   }
-  const dnsPasses = passes(() => options.dnsOwnerCheck?.matched === true && dnsDomain === subject.domain)
+  const dnsPasses = passes(() => optionalField(field(options, 'dnsOwnerCheck'), 'matched') === true && dnsDomain === subject.domain)
 
   return [
     evidence(
       'nip05-resolution',
       nip05Passes ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       nip05Passes
         ? 'NIP-05 document resolves the reviewed name to the expected pubkey'
@@ -1282,7 +1290,7 @@ export function resolveNip05DomainCompanionEvidence(
     evidence(
       'https-probe',
       httpsPasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       httpsPasses
         ? 'HTTPS probe succeeded for the reviewed provider subject'
@@ -1291,7 +1299,7 @@ export function resolveNip05DomainCompanionEvidence(
     evidence(
       'dns-owner-check',
       dnsPasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       dnsPasses
         ? 'DNS owner check matches the reviewed provider subject'
@@ -1301,14 +1309,15 @@ export function resolveNip05DomainCompanionEvidence(
 }
 
 function isSignedEvent(event: ListRevisionEvent): event is SignedEvent {
-  return typeof event.id === 'string'
-    && typeof event.pubkey === 'string'
-    && typeof event.sig === 'string'
-    && typeof event.created_at === 'number'
+  return typeof field(event, 'id') === 'string'
+    && typeof field(event, 'pubkey') === 'string'
+    && typeof field(event, 'sig') === 'string'
+    && typeof field(event, 'created_at') === 'number'
 }
 
 function tagValue(event: EventTemplate, name: string): string | undefined {
-  return event.tags.find(tag => tag[0] === name)?.[1]
+  // By index through field() as well: a tag with no value of its own has none
+  return optionalField((field(event, 'tags') as string[][]).find(tag => field(tag, '0') === name), '1') as string | undefined
 }
 
 function parseAddressSubject(subject: string): AddressSubjectParts {
@@ -1330,8 +1339,8 @@ function parseAddressSubject(subject: string): AddressSubjectParts {
  */
 function eventAddress(event: ListRevisionEvent): string | undefined {
   const d: unknown = tagValue(event, 'd')
-  const kind: unknown = event.kind
-  const pubkey: unknown = event.pubkey
+  const kind: unknown = field(event, 'kind')
+  const pubkey: unknown = field(event, 'pubkey')
   if (typeof d !== 'string' || typeof kind !== 'number' || !Number.isSafeInteger(kind) || typeof pubkey !== 'string') {
     return undefined
   }
@@ -1364,7 +1373,7 @@ export function listLabelerCompanionEvidenceRequirements(
 }
 
 function defaultWebSocket(): NostrRelayWebSocketConstructor {
-  const candidate = (globalThis as { WebSocket?: NostrRelayWebSocketConstructor }).WebSocket
+  const candidate = field(globalThis, 'WebSocket') as NostrRelayWebSocketConstructor | undefined
   if (typeof candidate !== 'function') {
     throw new Error('WebSocket is not available; pass a NostrRelayWebSocketConstructor')
   }
@@ -1400,28 +1409,28 @@ function signedEventFromRelay(value: unknown): SignedEvent | undefined {
   const event = record(value)
   if (event === undefined) return undefined
   if (
-    typeof event.id !== 'string'
-    || typeof event.pubkey !== 'string'
-    || typeof event.sig !== 'string'
-    || typeof event.content !== 'string'
-    || typeof event.created_at !== 'number'
-    || typeof event.kind !== 'number'
-    || !Array.isArray(event.tags)
+    typeof field(event, 'id') !== 'string'
+    || typeof field(event, 'pubkey') !== 'string'
+    || typeof field(event, 'sig') !== 'string'
+    || typeof field(event, 'content') !== 'string'
+    || typeof field(event, 'created_at') !== 'number'
+    || typeof field(event, 'kind') !== 'number'
+    || !Array.isArray(field(event, 'tags'))
   ) {
     return undefined
   }
   const tags: string[][] = []
-  for (const tag of event.tags) {
+  for (const tag of field(event, 'tags') as unknown[]) {
     if (!Array.isArray(tag) || !tag.every(item => typeof item === 'string')) return undefined
     tags.push([...tag])
   }
   return {
-    content: event.content,
-    created_at: event.created_at,
-    id: event.id,
-    kind: event.kind,
-    pubkey: event.pubkey,
-    sig: event.sig,
+    content: field(event, 'content') as string,
+    created_at: field(event, 'created_at') as number,
+    id: field(event, 'id') as string,
+    kind: field(event, 'kind') as number,
+    pubkey: field(event, 'pubkey') as string,
+    sig: field(event, 'sig') as string,
     tags,
   }
 }
@@ -1429,16 +1438,16 @@ function signedEventFromRelay(value: unknown): SignedEvent | undefined {
 export async function fetchAddressableEventFromRelay(
   options: FetchAddressableEventFromRelayOptions,
 ): Promise<SignedEvent | undefined> {
-  const subject = parseAddressSubject(options.subject)
-  const WebSocketImpl = options.WebSocket ?? defaultWebSocket()
-  const deadline = deadlineFrom(options.timeoutMs, RELAY_TIMEOUT_MS)
-  if (deadline.problem !== undefined) throw new Error(deadline.problem)
+  const subject = parseAddressSubject(field(options, 'subject') as string)
+  const WebSocketImpl = field(options, 'WebSocket') as NostrRelayWebSocketConstructor | undefined ?? defaultWebSocket()
+  const deadline = deadlineFrom(field(options, 'timeoutMs'), RELAY_TIMEOUT_MS)
+  if (field(deadline, 'problem') !== undefined) throw new Error(field(deadline, 'problem') as string)
   const subscriptionId = relaySubscriptionId()
 
   return new Promise((resolve, reject) => {
     let settled = false
     let latest: SignedEvent | undefined
-    const ws = new WebSocketImpl(options.relayUrl)
+    const ws = new WebSocketImpl(field(options, 'relayUrl') as string)
     let timeout: ReturnType<typeof setTimeout> | undefined
     const finish = (value: SignedEvent | undefined) => {
       if (settled) return
@@ -1463,7 +1472,7 @@ export async function fetchAddressableEventFromRelay(
       reject(error)
       return
     }
-    if (!settled && deadline.ms !== undefined) timeout = setTimeout(() => finish(latest), deadline.ms)
+    if (!settled && field(deadline, 'ms') !== undefined) timeout = setTimeout(() => finish(latest), field(deadline, 'ms') as number)
 
     function listen(): void {
       ws.addEventListener('open', () => {
@@ -1480,12 +1489,12 @@ export async function fetchAddressableEventFromRelay(
       })
 
       ws.addEventListener('message', (message) => {
-        const data = relayMessage(message.data)
+        const data = relayMessage(field(message, 'data'))
         if (data === undefined || data[1] !== subscriptionId) return
 
         if (data[0] === 'EVENT') {
           const event = signedEventFromRelay(data[2])
-          if (event === undefined || eventAddress(event) !== options.subject) return
+          if (event === undefined || eventAddress(event) !== field(options, 'subject')) return
           if (latest === undefined || event.created_at > latest.created_at) latest = event
           return
         }
@@ -1500,7 +1509,7 @@ export async function fetchAddressableEventFromRelay(
         settled = true
         if (timeout !== undefined) clearTimeout(timeout)
         closeQuietly(ws)
-        reject(new Error(`WebSocket error while fetching ${options.subject} from ${options.relayUrl}`))
+        reject(new Error(`WebSocket error while fetching ${field(options, 'subject') as string} from ${field(options, 'relayUrl') as string}`))
       })
 
       ws.addEventListener('close', () => finish(latest))
@@ -1513,13 +1522,13 @@ export async function probeCorrectionChannel(
   options: ProbeCorrectionChannelOptions = {},
 ): Promise<CorrectionChannelEvidence> {
   try {
-    const fetch = options.fetch ?? defaultFetch()
-    const response = await withinDeadline('correction channel', options.timeoutMs, async (signal) => {
+    const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
+    const response = await withinDeadline('correction channel', field(options, 'timeoutMs'), async (signal) => {
       const answer = await fetch(url, withSignal({ method: 'GET' }, signal))
       return answer
     }, ownRequest(fetch))
     return {
-      reachable: response.ok,
+      reachable: field(response, 'ok') as boolean,
       url,
     }
   } catch {
@@ -1533,37 +1542,37 @@ export async function probeCorrectionChannel(
 export async function collectListLabelerCompanionEvidence(
   options: CollectListLabelerCompanionEvidenceOptions,
 ): Promise<CompanionEvidence[]> {
-  const givenListEventPromise = given(options.listEvent)
-  const givenSampleReviewPromise = given(options.sampleReview)
-  const givenCorrectionPromise = typeof options.correctionChannel === 'string'
+  const givenListEventPromise = given(field(options, 'listEvent') as ListRevisionEvent | undefined)
+  const givenSampleReviewPromise = given(field(options, 'sampleReview') as SampleReviewEvidence | undefined)
+  const givenCorrectionPromise = typeof field(options, 'correctionChannel') === 'string'
     ? Promise.resolve({ value: undefined })
-    : given(options.correctionChannel)
-  const at = checkedAt(options.checkedAt)
+    : given(field(options, 'correctionChannel') as CorrectionChannelEvidence | undefined)
+  const at = checkedAt(field(options, 'checkedAt') as number | undefined)
   try {
-    parseAddressSubject(options.subject)
+    parseAddressSubject(field(options, 'subject') as string)
   } catch (error) {
     const summary = error instanceof Error ? error.message : 'list subject is invalid'
-    return failedEvidence(LIST_LABELER_COMPANION_EVIDENCE_IDS, options.subject, at, summary)
+    return failedEvidence(LIST_LABELER_COMPANION_EVIDENCE_IDS, field(options, 'subject') as string, at, summary)
   }
   // Each fetch and given promise below is waited on until the deadline
-  const { timeoutMs } = options
+  const timeoutMs = field(options, 'timeoutMs') as number | undefined
   const deadline = deadlineFrom(timeoutMs)
-  if (deadline.problem !== undefined) {
-    return failedEvidence(LIST_LABELER_COMPANION_EVIDENCE_IDS, options.subject, at, deadline.problem)
+  if (field(deadline, 'problem') !== undefined) {
+    return failedEvidence(LIST_LABELER_COMPANION_EVIDENCE_IDS, field(options, 'subject') as string, at, field(deadline, 'problem') as string)
   }
 
   // Only what is not given is fetched, and what is given is read by given()
-  const listEventPromise = options.listEvent !== undefined || options.relayUrl === undefined
+  const listEventPromise = field(options, 'listEvent') !== undefined || field(options, 'relayUrl') === undefined
     ? Promise.resolve(undefined)
     : fetchAddressableEventFromRelay({
-        WebSocket: options.WebSocket,
-        relayUrl: options.relayUrl,
-        subject: options.subject,
+        WebSocket: field(options, 'WebSocket') as NostrRelayWebSocketConstructor | undefined,
+        relayUrl: field(options, 'relayUrl') as string,
+        subject: field(options, 'subject') as string,
         timeoutMs,
       }).catch(() => undefined)
 
-  const correctionPromise = typeof options.correctionChannel === 'string'
-    ? probeCorrectionChannel(options.correctionChannel, { fetch: options.fetch, timeoutMs })
+  const correctionPromise = typeof field(options, 'correctionChannel') === 'string'
+    ? probeCorrectionChannel(field(options, 'correctionChannel') as string, { fetch: field(options, 'fetch') as EvidenceFetch | undefined, timeoutMs })
     : Promise.resolve(undefined)
 
   const [fetchedListEvent, probedCorrection, givenListEvent, givenCorrection, givenSampleReview] = await Promise.all([
@@ -1576,49 +1585,49 @@ export async function collectListLabelerCompanionEvidence(
 
   return resolveListLabelerCompanionEvidence({
     checkedAt: at,
-    correctionChannel: typeof options.correctionChannel === 'string' ? probedCorrection : givenCorrection.value,
-    listEvent: options.listEvent !== undefined ? givenListEvent.value : fetchedListEvent,
-    requireSignature: options.requireSignature,
-    sampleReview: options.sampleReview === undefined ? undefined : givenSampleReview.value,
-    subject: options.subject,
+    correctionChannel: typeof field(options, 'correctionChannel') === 'string' ? probedCorrection : givenCorrection.value,
+    listEvent: field(options, 'listEvent') !== undefined ? givenListEvent.value : fetchedListEvent,
+    requireSignature: field(options, 'requireSignature') as boolean | undefined,
+    sampleReview: field(options, 'sampleReview') === undefined ? undefined : givenSampleReview.value,
+    subject: field(options, 'subject') as string,
   })
 }
 
 export function resolveListLabelerCompanionEvidence(
   options: ResolveListLabelerCompanionEvidenceOptions,
 ): CompanionEvidence[] {
-  const at = checkedAt(options.checkedAt)
-  const requireSignature = options.requireSignature ?? true
+  const at = checkedAt(field(options, 'checkedAt') as number | undefined)
+  const requireSignature = field(options, 'requireSignature') as boolean | undefined ?? true
   let listRevisionPasses = false
   let addressMatches = false
-  if (options.listEvent !== undefined) {
-    const listEvent = options.listEvent
-    addressMatches = passes(() => eventAddress(listEvent) === options.subject)
+  if (field(options, 'listEvent') !== undefined) {
+    const listEvent = field(options, 'listEvent') as ListRevisionEvent
+    addressMatches = passes(() => eventAddress(listEvent) === field(options, 'subject'))
     const signaturePasses = !requireSignature || passes(() => isSignedEvent(listEvent) && verifySignedEvent(listEvent))
     listRevisionPasses = addressMatches && signaturePasses
   }
   const samplePasses = passes(() => {
-    const review = options.sampleReview
+    const review = field(options, 'sampleReview')
     if (review === undefined) return false
     // Counts are whole numbers of items, none of them below zero, and a
     // review of no items is no review, whatever it was asked for
-    const reviewed: unknown = review.reviewedItems
-    const required: unknown = review.requiredItems
+    const reviewed: unknown = field(review, 'reviewedItems')
+    const required: unknown = field(review, 'requiredItems')
     return Number.isSafeInteger(reviewed)
       && (required === undefined || (Number.isSafeInteger(required) && (required as number) >= 0))
       && (reviewed as number) >= Math.max(1, required === undefined ? 1 : required as number)
   })
   const correctionPasses = passes(() => {
-    const channel = options.correctionChannel
-    const url: unknown = channel?.url
-    return channel !== undefined && channel.reachable === true && typeof url === 'string' && validHttpUrl(url)
+    const channel = field(options, 'correctionChannel')
+    const url: unknown = optionalField(channel, 'url')
+    return channel !== undefined && field(channel, 'reachable') === true && typeof url === 'string' && validHttpUrl(url)
   })
 
   return [
     evidence(
       'list-revision-fetch',
       listRevisionPasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       listRevisionPasses
         ? 'fetched list revision matches the reviewed addressable subject and signature policy'
@@ -1629,7 +1638,7 @@ export function resolveListLabelerCompanionEvidence(
     evidence(
       'sample-review',
       samplePasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       samplePasses
         ? 'list sampling policy reviewed enough entries'
@@ -1638,7 +1647,7 @@ export function resolveListLabelerCompanionEvidence(
     evidence(
       'correction-channel',
       correctionPasses ? 'pass' : 'fail',
-      options.subject,
+      field(options, 'subject') as string,
       at,
       correctionPasses
         ? 'correction channel is reachable for disputes or superseding assertions'

@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
+import { field } from './field.js'
 
 export interface UnsignedEvent {
   kind: number
@@ -36,13 +37,15 @@ export interface SignedEvent {
 export function computeEventId(
   event: { pubkey: string; created_at: number; kind: number; tags: string[][]; content: string }
 ): string {
+  // Each field is read through field(), so a field Object.prototype holds is
+  // not hashed as one the event leaves out
   const serialised = JSON.stringify([
     0,
-    event.pubkey,
-    event.created_at,
-    event.kind,
-    event.tags,
-    event.content,
+    field(event, 'pubkey'),
+    field(event, 'created_at'),
+    field(event, 'kind'),
+    field(event, 'tags'),
+    field(event, 'content'),
   ])
   return bytesToHex(sha256(new TextEncoder().encode(serialised)))
 }
@@ -65,14 +68,14 @@ export function computeEventId(
  */
 export function signEvent(template: UnsignedEvent, privateKey: string): SignedEvent {
   const pubkey = bytesToHex(schnorr.getPublicKey(hexToBytes(privateKey)))
-  const created_at = template.created_at ?? Math.floor(Date.now() / 1000)
+  const created_at = field(template, 'created_at') as number | undefined ?? Math.floor(Date.now() / 1000)
 
   const event = {
     pubkey,
     created_at,
-    kind: template.kind,
-    tags: template.tags,
-    content: template.content,
+    kind: field(template, 'kind'),
+    tags: field(template, 'tags'),
+    content: field(template, 'content'),
   }
 
   const id = computeEventId(event)
@@ -94,12 +97,17 @@ export function verifySignedEvent(event: SignedEvent): boolean {
   // The id is a hash of JSON, which has no form for a number that is not
   // finite and writes it as null. An id made over one date of that kind is the
   // id for every other, so such an event is not what anybody signed.
-  if (!Number.isFinite(event.created_at) || !Number.isFinite(event.kind)) return false
+  if (!Number.isFinite(field(event, 'created_at')) || !Number.isFinite(field(event, 'kind'))) return false
+  // The id hashes the event's tags and content as field() reads them. An event
+  // whose tags is not a list, or whose content is not text, is not a Nostr
+  // event, and its signature must not vouch for tags a verifier would then
+  // find elsewhere
+  if (!Array.isArray(field(event, 'tags')) || typeof field(event, 'content') !== 'string') return false
   try {
     // Inside the guard as well: serialising an event whose tags or content are
     // nested thousands deep overflows the stack
-    if (computeEventId(event) !== event.id) return false
-    return schnorr.verify(hexToBytes(event.sig), hexToBytes(event.id), hexToBytes(event.pubkey))
+    if (computeEventId(event) !== field(event, 'id')) return false
+    return schnorr.verify(hexToBytes(field(event, 'sig')), hexToBytes(field(event, 'id')), hexToBytes(field(event, 'pubkey')))
   } catch {
     return false
   }

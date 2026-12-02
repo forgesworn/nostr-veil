@@ -1,4 +1,5 @@
 import { computeCircleId } from '../proof/circle.js'
+import { field } from '../field.js'
 import { CodedErrors, issuesOf } from './coded.js'
 import { manifestFieldProblems } from './fields.js'
 import { hexListKey, readHexList, type HexList } from './hexlist.js'
@@ -113,7 +114,7 @@ function listed(values: unknown): unknown[] | undefined {
   if (values !== undefined && values !== null) {
     let length: unknown
     try {
-      length = (values as { length?: unknown }).length
+      length = field(values, 'length')
     } catch {
       // 0.44.2 never read it, and refused the list as it is refused below
     }
@@ -179,22 +180,22 @@ function manifestStatus(value: CircleManifestStatus | undefined): CircleManifest
 export function createCircleManifest(options: CreateCircleManifestOptions): CircleManifest {
   // Each date is read once, so what is stored is what was checked, and the
   // expiry is not read once the issue time is found at fault
-  const issuedAt = options.issuedAt
+  const issuedAt = field(options, 'issuedAt')
   // Required, as the verifier turns away a manifest with no issue time
   if (issuedAt === undefined) throw new Error('issuedAt must be a non-negative Unix timestamp')
   assertSafeUnix(issuedAt, 'issuedAt')
-  const expiresAt = options.expiresAt
+  const expiresAt = field(options, 'expiresAt')
   assertSafeUnix(expiresAt, 'expiresAt')
   if (expiresAt !== undefined && expiresAt <= issuedAt) {
     throw new Error('expiresAt must be greater than issuedAt')
   }
 
-  const members = sortedUniqueHex(options.members, 'members')
-  const contact = tagString(options.contact)
-  const evidenceProcess = tagString(options.evidenceProcess)
-  const policyUri = tagString(options.policyUri)
-  const revokedCircleIds = optionalSortedUniqueHex(options.revokedCircleIds, 'revokedCircleIds')
-  const supersedes = optionalSortedUniqueHex(options.supersedes, 'supersedes')
+  const members = sortedUniqueHex(field(options, 'members'), 'members')
+  const contact = tagString(field(options, 'contact'))
+  const evidenceProcess = tagString(field(options, 'evidenceProcess'))
+  const policyUri = tagString(field(options, 'policyUri'))
+  const revokedCircleIds = optionalSortedUniqueHex(field(options, 'revokedCircleIds'), 'revokedCircleIds')
+  const supersedes = optionalSortedUniqueHex(field(options, 'supersedes'), 'supersedes')
   const manifest: CircleManifest = {
     version: 1,
     circleId: computeCircleId([...members]),
@@ -203,12 +204,12 @@ export function createCircleManifest(options: CreateCircleManifestOptions): Circ
     ...(expiresAt === undefined ? {} : { expiresAt }),
     issuedAt,
     members,
-    name: assertNonEmpty(options.name, 'name'),
+    name: assertNonEmpty(field(options, 'name'), 'name'),
     ...(policyUri === undefined ? {} : { policyUri }),
-    profileIds: profileIds(options.profileIds),
-    purpose: assertNonEmpty(options.purpose, 'purpose'),
+    profileIds: profileIds(field(options, 'profileIds')),
+    purpose: assertNonEmpty(field(options, 'purpose'), 'purpose'),
     ...(revokedCircleIds === undefined ? {} : { revokedCircleIds }),
-    status: manifestStatus(options.status),
+    status: manifestStatus(field(options, 'status')),
     ...(supersedes === undefined ? {} : { supersedes }),
   }
 
@@ -247,11 +248,11 @@ function validateOptionalHexList(
 }
 
 function validateProfileIds(manifest: CircleManifest, profileId: string | undefined, found: CodedErrors): void {
-  if (manifest.profileIds.length === 0) {
+  if (field(manifest, 'profileIds').length === 0) {
     found.add('circle.manifest_invalid', 'profileIds must contain at least one value')
   }
   const seen = new Set<string>()
-  for (const [index, id] of manifest.profileIds.entries()) {
+  for (const [index, id] of field(manifest, 'profileIds').entries()) {
     if (id.trim() === '') found.add('circle.manifest_invalid', `profileIds[${index}] must be non-empty`)
     if (seen.has(id)) found.add('circle.manifest_invalid', `profileIds[${index}] is duplicated`)
     seen.add(id)
@@ -272,16 +273,16 @@ export function verifyCircleManifest(
   if (problems.length > 0) {
     const found = new CodedErrors()
     for (const problem of problems) found.add('circle.manifest_field_invalid', problem.message, problem.path)
-    if (verificationTime(options.now) === undefined) found.add('verification.now_invalid', NOW_INVALID)
+    if (verificationTime(field(options, 'now')) === undefined) found.add('verification.now_invalid', NOW_INVALID)
     // The circle id it states is still given back where it is well formed
     const stated: unknown = manifest !== null && typeof manifest === 'object'
-      ? (manifest as { circleId?: unknown }).circleId
+      ? field(manifest, 'circleId')
       : undefined
     return { circleId: typeof stated === 'string' && HEX64_RE.test(stated) ? stated : null, errors: found.errors, manifest, valid: false }
   }
-  const now = verificationTime(options.now)
+  const now = verificationTime(field(options, 'now'))
   // The caller's list of revoked circles, each id read in any case
-  const revoked = readHexList(options.revokedCircleIds, 'revokedCircleIds', 'circle ids', 'circle id')
+  const revoked = readHexList(field(options, 'revokedCircleIds'), 'revokedCircleIds', 'circle ids', 'circle id')
   return verifyManifestAt(manifest, options, now, now === undefined, revoked, true)
 }
 
@@ -307,51 +308,51 @@ function verifyManifestAt(
   // manifest rather than let a revoked circle through
   if (revoked.problem !== undefined) found.add('circle.accepted_invalid', revoked.problem)
 
-  if (manifest.version !== 1) found.add('circle.manifest_invalid', 'manifest version must be 1')
-  if (manifest.name.trim() === '') found.add('circle.manifest_invalid', 'manifest name must be non-empty')
-  if (manifest.purpose.trim() === '') found.add('circle.manifest_invalid', 'manifest purpose must be non-empty')
-  validateSortedHexList(manifest.members, 'members', 'circle.manifest_invalid', found)
-  validateProfileIds(manifest, options.profileId, found)
-  validateOptionalHexList(manifest.revokedCircleIds, 'revokedCircleIds', 'circle.manifest_invalid', found)
-  validateOptionalHexList(manifest.supersedes, 'supersedes', 'circle.manifest_invalid', found)
+  if (field(manifest, 'version') !== 1) found.add('circle.manifest_invalid', 'manifest version must be 1')
+  if (field(manifest, 'name').trim() === '') found.add('circle.manifest_invalid', 'manifest name must be non-empty')
+  if (field(manifest, 'purpose').trim() === '') found.add('circle.manifest_invalid', 'manifest purpose must be non-empty')
+  validateSortedHexList(field(manifest, 'members'), 'members', 'circle.manifest_invalid', found)
+  validateProfileIds(manifest, field(options, 'profileId'), found)
+  validateOptionalHexList(field(manifest, 'revokedCircleIds'), 'revokedCircleIds', 'circle.manifest_invalid', found)
+  validateOptionalHexList(field(manifest, 'supersedes'), 'supersedes', 'circle.manifest_invalid', found)
 
-  const computedCircleId = computeCircleId([...manifest.members])
-  if (!HEX64_RE.test(manifest.circleId)) {
+  const computedCircleId = computeCircleId([...field(manifest, 'members')])
+  if (!HEX64_RE.test(field(manifest, 'circleId'))) {
     found.add('circle.manifest_invalid', 'circleId must be a 64-character lowercase hex string')
-  } else if (manifest.circleId !== computedCircleId) {
+  } else if (field(manifest, 'circleId') !== computedCircleId) {
     found.add('circle.manifest_invalid', 'circleId does not match manifest members')
   }
 
-  if (!Number.isSafeInteger(manifest.issuedAt) || manifest.issuedAt < 0) {
+  if (!Number.isSafeInteger(field(manifest, 'issuedAt')) || field(manifest, 'issuedAt') < 0) {
     found.add('circle.manifest_invalid', 'issuedAt must be a non-negative Unix timestamp')
   }
-  if (manifest.expiresAt !== undefined) {
-    if (!Number.isSafeInteger(manifest.expiresAt) || manifest.expiresAt < 0) {
+  if (field(manifest, 'expiresAt') !== undefined) {
+    if (!Number.isSafeInteger(field(manifest, 'expiresAt')) || field(manifest, 'expiresAt')! < 0) {
       found.add('circle.manifest_invalid', 'expiresAt must be a non-negative Unix timestamp')
-    } else if (manifest.expiresAt <= manifest.issuedAt) {
+    } else if (field(manifest, 'expiresAt')! <= field(manifest, 'issuedAt')) {
       found.add('circle.manifest_invalid', 'expiresAt must be greater than issuedAt')
-    } else if (now !== undefined && now > manifest.expiresAt) {
+    } else if (now !== undefined && now > field(manifest, 'expiresAt')!) {
       found.add('circle.manifest_expired', 'manifest is expired')
     }
   }
-  if (now !== undefined && manifest.issuedAt > now) {
+  if (now !== undefined && field(manifest, 'issuedAt') > now) {
     found.add('circle.manifest_issued_at_future', 'manifest issuedAt is in the future')
   }
 
-  if (manifest.status !== 'active' && manifest.status !== 'revoked' && manifest.status !== 'superseded') {
+  if (field(manifest, 'status') !== 'active' && field(manifest, 'status') !== 'revoked' && field(manifest, 'status') !== 'superseded') {
     found.add('circle.manifest_invalid', 'manifest status must be active, revoked, or superseded')
   }
-  if (manifest.status === 'revoked') found.add('circle.revoked', 'manifest is revoked')
-  if (manifest.status === 'superseded' && options.allowSuperseded !== true) {
+  if (field(manifest, 'status') === 'revoked') found.add('circle.revoked', 'manifest is revoked')
+  if (field(manifest, 'status') === 'superseded' && field(options, 'allowSuperseded') !== true) {
     found.add('circle.superseded', 'manifest is superseded')
   }
-  const ownId = readInAnyCase ? hexListKey(manifest.circleId) : undefined
-  if (revoked.values.has(manifest.circleId) || (ownId !== undefined && revoked.values.has(ownId))) {
+  const ownId = readInAnyCase ? hexListKey(field(manifest, 'circleId')) : undefined
+  if (revoked.values.has(field(manifest, 'circleId')) || (ownId !== undefined && revoked.values.has(ownId))) {
     found.add('circle.revoked', 'manifest circle is revoked by deployment policy')
   }
 
   return {
-    circleId: HEX64_RE.test(manifest.circleId) ? manifest.circleId : null,
+    circleId: HEX64_RE.test(field(manifest, 'circleId')) ? field(manifest, 'circleId') : null,
     errors: found.errors,
     manifest,
     valid: found.length === 0,
@@ -370,7 +371,7 @@ export function resolveCircleManifests(
   const list: unknown = manifests
   if (!Array.isArray(list)) {
     found.add('circle.manifest_field_invalid', 'manifests must be a list', 'manifests')
-    if (verificationTime(options.now) === undefined) found.add('verification.now_invalid', NOW_INVALID)
+    if (verificationTime(field(options, 'now')) === undefined) found.add('verification.now_invalid', NOW_INVALID)
     return { acceptedCircleIds: [], errors: found.errors, revokedCircleIds: [], supersededCircleIds: [], valid: false }
   }
   // Each manifest's lists are read below before any manifest is verified, so a
@@ -388,15 +389,15 @@ export function resolveCircleManifests(
   const revoked = new Set<string>()
   const superseded = new Set<string>()
   // Reported once here for the whole set, not by each manifest
-  const now = verificationTime(options.now)
+  const now = verificationTime(field(options, 'now'))
   if (now === undefined) found.add('verification.now_invalid', NOW_INVALID)
 
   for (const [index, manifest] of manifests.entries()) {
     if (malformed.has(index)) continue
-    addAll(revoked, manifest.revokedCircleIds)
-    addAll(superseded, manifest.supersedes)
-    if (manifest.status === 'revoked') revoked.add(manifest.circleId)
-    if (manifest.status === 'superseded') superseded.add(manifest.circleId)
+    addAll(revoked, field(manifest, 'revokedCircleIds'))
+    addAll(superseded, field(manifest, 'supersedes'))
+    if (field(manifest, 'status') === 'revoked') revoked.add(field(manifest, 'circleId'))
+    if (field(manifest, 'status') === 'superseded') superseded.add(field(manifest, 'circleId'))
   }
   // No circle is accepted from a set that could not be read in full. What the
   // well-formed manifests in it revoke or supersede still stands.
@@ -412,8 +413,8 @@ export function resolveCircleManifests(
 
   for (const [index, manifest] of manifests.entries()) {
     const verification = verifyManifestAt(manifest, {
-      allowSuperseded: options.allowSuperseded,
-      profileId: options.profileId,
+      allowSuperseded: field(options, 'allowSuperseded'),
+      profileId: field(options, 'profileId'),
     }, now, false, { values: revoked, problem: undefined }, false)
 
     if (!verification.valid) {
@@ -422,15 +423,15 @@ export function resolveCircleManifests(
       for (const issue of issuesOf(verification)) found.add(issue.code, `${place}: ${issue.message}`, place)
       continue
     }
-    if (manifest.status === 'active') {
-      accepted.add(manifest.circleId)
-    } else if (manifest.status === 'superseded' && options.allowSuperseded === true) {
-      accepted.add(manifest.circleId)
+    if (field(manifest, 'status') === 'active') {
+      accepted.add(field(manifest, 'circleId'))
+    } else if (field(manifest, 'status') === 'superseded' && field(options, 'allowSuperseded') === true) {
+      accepted.add(field(manifest, 'circleId'))
     }
   }
 
   for (const circleId of revoked) accepted.delete(circleId)
-  if (options.allowSuperseded !== true) {
+  if (field(options, 'allowSuperseded') !== true) {
     for (const circleId of superseded) accepted.delete(circleId)
   }
 

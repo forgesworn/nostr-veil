@@ -1,4 +1,5 @@
 import { syntaxErrorKinds } from '../nip85/error-kinds.js'
+import { field } from '../field.js'
 import { validateAssertionStrict } from '../nip85/validators.js'
 import { readableEvent, shown } from '../nip85/shape.js'
 import { isAggregateTagValue } from '../proof/aggregate.js'
@@ -49,9 +50,9 @@ function minDistinctSignersFrom(
   options: VerifyUseCaseProfileOptions,
   found: CodedErrors,
 ): number | undefined {
-  const value: unknown = options.minDistinctSigners === undefined
-    ? profile.minDistinctSigners
-    : options.minDistinctSigners
+  const value: unknown = field(options, 'minDistinctSigners') === undefined
+    ? field(profile, 'minDistinctSigners')
+    : field(options, 'minDistinctSigners')
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     found.add('policy.min_distinct_signers_invalid', 'minDistinctSigners must be a positive integer')
     return undefined
@@ -73,7 +74,7 @@ function maxAgeSecondsFrom(
   options: VerifyUseCaseProfileOptions,
   found: CodedErrors,
 ): number | undefined {
-  const value: unknown = options.maxAgeSeconds === undefined ? profile.maxAgeSeconds : options.maxAgeSeconds
+  const value: unknown = field(options, 'maxAgeSeconds') === undefined ? field(profile, 'maxAgeSeconds') : field(options, 'maxAgeSeconds')
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     found.add('policy.max_age_seconds_invalid', 'maxAgeSeconds must be a non-negative integer')
     return undefined
@@ -99,7 +100,7 @@ function maxFutureSecondsFrom(
   maxAgeSeconds: number | undefined,
   found: CodedErrors,
 ): number | undefined {
-  const value: unknown = options.maxFutureSeconds
+  const value: unknown = field(options, 'maxFutureSeconds')
   if (value === undefined) return DEFAULT_MAX_FUTURE_SECONDS
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     found.add('policy.max_future_seconds_invalid', 'maxFutureSeconds must be a non-negative integer')
@@ -169,9 +170,9 @@ function proofCode(kind: ProofErrorKind | undefined): VerificationIssueCode {
 }
 
 function acceptedCircleSet(options: VerifyUseCaseProfileOptions): Set<string> | undefined {
-  return options.acceptedCircleIds === undefined
+  return field(options, 'acceptedCircleIds') === undefined
     ? undefined
-    : new Set(options.acceptedCircleIds)
+    : new Set(field(options, 'acceptedCircleIds'))
 }
 
 /**
@@ -188,7 +189,7 @@ function proofCircleSet(
 ): Set<string> | undefined {
   const ids = acceptedCircles !== undefined && acceptedCircles.size > 0
     ? [...acceptedCircles].filter(id => typeof id === 'string' && HEX64.test(id))
-    : options.requireKnownCircle === false ? undefined : []
+    : field(options, 'requireKnownCircle') === false ? undefined : []
   if (ids === undefined) return undefined
   // Read as the proof verifier reads a list, once, so that no event's check
   // reads it again
@@ -219,10 +220,10 @@ function contributionBoundsFor(
 ): ContributionBounds | undefined {
   // No prototype, so a metric named like an Object.prototype member cannot be read from it
   const bounds = Object.create(null) as Record<string, ContributionBound>
-  for (const metric of profile.metrics) {
-    if (metric.contribution !== undefined) bounds[metric.name] = metric.contribution
+  for (const metric of field(profile, 'metrics')) {
+    if (field(metric, 'contribution') !== undefined) bounds[field(metric, 'name')] = field(metric, 'contribution')!
   }
-  const supplied: unknown = options.contributionBounds
+  const supplied: unknown = field(options, 'contributionBounds')
   if (supplied !== undefined) {
     // A malformed value is passed through whole so verifyProof reports it
     if (typeof supplied !== 'object' || supplied === null || Array.isArray(supplied) || isCollection(supplied)) {
@@ -267,24 +268,24 @@ function verifyEvent(
   // the event as given.
   const event = readableEvent(given)
 
-  if (event.kind !== profile.kind) {
-    raise('profile.kind_mismatch', `kind ${shown(event.kind)} does not match profile kind ${profile.kind}`)
+  if (event.kind !== field(profile, 'kind')) {
+    raise('profile.kind_mismatch', `kind ${shown(event.kind)} does not match profile kind ${field(profile, 'kind')}`)
   }
 
   const subject = singletonTagValue(event, 'd', found, prefix)
-  if (subject !== null && !subjectMatchesAnyFormat(subject, profile.subjectFormats)) {
-    raise('profile.subject_format_invalid', `subject does not match profile formats: ${profile.subjectFormats.join(', ')}`)
+  if (subject !== null && !subjectMatchesAnyFormat(subject, field(profile, 'subjectFormats'))) {
+    raise('profile.subject_format_invalid', `subject does not match profile formats: ${field(profile, 'subjectFormats').join(', ')}`)
   }
-  if (options.expectedSubject !== undefined && subject !== options.expectedSubject) {
+  if (field(options, 'expectedSubject') !== undefined && subject !== field(options, 'expectedSubject')) {
     raise('profile.subject_mismatch', 'subject does not match expected subject')
   }
 
-  const subjectTagValue = singletonTagValue(event, profile.subjectTag, found, prefix)
-  const expectedSubjectTagValue = options.expectedSubjectTagValue
-    ?? profile.subjectTagValue
+  const subjectTagValue = singletonTagValue(event, field(profile, 'subjectTag'), found, prefix)
+  const expectedSubjectTagValue = field(options, 'expectedSubjectTagValue')
+    ?? field(profile, 'subjectTagValue')
     ?? subject
   if (expectedSubjectTagValue !== null && subjectTagValue !== expectedSubjectTagValue) {
-    raise('profile.subject_hint_mismatch', `${profile.subjectTag} tag does not match expected subject hint`)
+    raise('profile.subject_hint_mismatch', `${field(profile, 'subjectTag')} tag does not match expected subject hint`)
   }
 
   // Whether the circle check turns the event away: its ring names no circle
@@ -294,7 +295,7 @@ function verifyEvent(
   // they hold cannot change what is reported of it
   const circle = namedCircle(given, event)
   const circleRejected = acceptedCircles === undefined || acceptedCircles.size === 0
-    ? options.requireKnownCircle !== false
+    ? field(options, 'requireKnownCircle') !== false
     : circle === null || !acceptedCircles.has(circle.id)
   // A fault in the proof settings, which come from the policy, is reported
   // for every event, as the proof verifier reports it before it reads any of
@@ -303,9 +304,9 @@ function verifyEvent(
   const proof = circleRejected && circle !== null && settings.sound
     ? circleNotAccepted(circle.size)
     : verifyProof(given, {
-      aggregateFn: options.aggregateFn,
-      ...(options.limits === undefined ? {} : { limits: options.limits }),
-      requireProofVersion: profile.proofVersion,
+      aggregateFn: field(options, 'aggregateFn'),
+      ...(field(options, 'limits') === undefined ? {} : { limits: field(options, 'limits') }),
+      requireProofVersion: field(profile, 'proofVersion'),
       ...(settings.requireAggregate === undefined ? {} : { requireAggregate: settings.requireAggregate }),
       ...(settings.contributionBounds === undefined ? {} : { contributionBounds: settings.contributionBounds }),
       ...(proofCircles === undefined ? {} : { acceptedCircleIds: proofCircles }),
@@ -326,7 +327,7 @@ function verifyEvent(
   // own, and it is set aside. A proof that fails already is counted as before.
   const setAside = proof.valid && proof.subjectInRing
   if (
-    profile.federation === undefined
+    field(profile, 'federation') === undefined
     && !circleTurnedAway
     && minDistinctSigners !== undefined
     && (setAside ? proof.independentSigners : proof.distinctSigners) < minDistinctSigners
@@ -340,7 +341,7 @@ function verifyEvent(
   // undefined when it cannot be compared. Each is reported once for the run,
   // and nothing is compared against any of them.
   if (maxAgeSeconds !== undefined && maxAgeSeconds > 0) {
-    const createdAt: unknown = event.created_at
+    const createdAt: unknown = field(event, 'created_at')
     if (createdAt === undefined) {
       raise('assertion.created_at_missing', 'missing created_at for freshness check')
     } else if (typeof createdAt !== 'number' || !Number.isSafeInteger(createdAt)) {
@@ -396,7 +397,7 @@ function unreadEvent(given: EventTemplate, options: VerifyUseCaseProfileOptions,
   return {
     circleId: null,
     event: given,
-    proof: verifyProof(given, options.limits === undefined ? undefined : { limits: options.limits }),
+    proof: verifyProof(given, field(options, 'limits') === undefined ? undefined : { limits: field(options, 'limits') }),
     subject: null,
     syntax: { valid: false, errors: [reason] },
   }
@@ -419,7 +420,7 @@ export function verifyUseCaseProfile(
   if (fieldProblems.length > 0) {
     const stopped = new CodedErrors()
     for (const problem of fieldProblems) stopped.add('profile.field_invalid', problem.message, problem.path)
-    if (verificationTime(options.now) === undefined) stopped.add('verification.now_invalid', NOW_INVALID)
+    if (verificationTime(field(options, 'now')) === undefined) stopped.add('verification.now_invalid', NOW_INVALID)
     return { valid: false, errors: stopped.errors, issues: stopped.issues, events: [], federation: undefined, profile }
   }
 
@@ -436,7 +437,7 @@ export function verifyUseCaseProfile(
   let settings: ProofSettings | undefined
   const proofSettings = (): ProofSettings => {
     if (settings === undefined) {
-      const requireAggregate = options.aggregate ?? profile.aggregate
+      const requireAggregate = field(options, 'aggregate') ?? field(profile, 'aggregate')
       const aggregate: unknown = requireAggregate
       const aggregateSound = aggregate === undefined || isAggregateTagValue(aggregate)
       const merged = contributionBoundsFor(profile, options)
@@ -455,7 +456,7 @@ export function verifyUseCaseProfile(
   // Each event's tag count, tag names and subject are held to the limits
   // before any check reads its tags. An event over one is turned away whole.
   // A limit that is not one fails the run, and no event is checked at all.
-  const limits = resolveLimits(DEFAULT_VERIFY_LIMITS, options.limits)
+  const limits = resolveLimits(DEFAULT_VERIFY_LIMITS, field(options, 'limits'))
   const limitsError = limitsProblem(limits)
   if (limitsError !== undefined) found.add('verification.limits_invalid', limitsError)
   const excesses = eventList.map(event => (limitsError === undefined ? eventLimitExcess(event, limits) : undefined))
@@ -465,14 +466,14 @@ export function verifyUseCaseProfile(
     found.add('profile.event_count_invalid', 'profile verification requires at least one event')
   }
 
-  if (profile.federation === undefined && eventList.length !== 1) {
+  if (field(profile, 'federation') === undefined && eventList.length !== 1) {
     found.add('profile.event_count_invalid', 'profile expects exactly one assertion event')
   }
-  if (profile.federation !== undefined) {
-    if (eventList.length < profile.federation.minCircles) {
-      found.add('federation.invalid', `profile federation requires at least ${profile.federation.minCircles} circles`)
+  if (field(profile, 'federation') !== undefined) {
+    if (eventList.length < field(field(profile, 'federation')!, 'minCircles')) {
+      found.add('federation.invalid', `profile federation requires at least ${field(field(profile, 'federation')!, 'minCircles')} circles`)
     }
-    if (profile.federation.requireScope) {
+    if (field(field(profile, 'federation')!, 'requireScope')) {
       for (let i = 0; i < eventList.length; i++) {
         if (unread(i)) continue
         if (tagValues(readableEvent(eventList[i]), 'veil-scope').length !== 1) {
@@ -484,7 +485,7 @@ export function verifyUseCaseProfile(
 
   // Undefined when the caller's now cannot be compared. Then no date is
   // compared against it, here or for NIP-40 expiry, and the run fails for that.
-  const now = verificationTime(options.now)
+  const now = verificationTime(field(options, 'now'))
   if (now === undefined) found.add('verification.now_invalid', NOW_INVALID)
   const minDistinctSigners = minDistinctSignersFrom(profile, options, found)
   const maxAgeSeconds = maxAgeSecondsFrom(profile, options, found)
@@ -516,14 +517,14 @@ export function verifyUseCaseProfile(
   // The federation check verifies each proof again, under the same limits and
   // from the same circles. Under a limit that is not one there is nothing it
   // may read.
-  const federation = profile.federation === undefined || limitsError !== undefined
+  const federation = field(profile, 'federation') === undefined || limitsError !== undefined
     ? undefined
     : verifyFederation(eventList, {
-      aggregateFn: options.aggregateFn,
-      ...(options.limits === undefined ? {} : { limits: options.limits }),
+      aggregateFn: field(options, 'aggregateFn'),
+      ...(field(options, 'limits') === undefined ? {} : { limits: field(options, 'limits') }),
       ...(proofCircles === undefined ? {} : { acceptedCircleIds: proofCircles }),
     })
-  if (federation !== undefined && profile.federation !== undefined) {
+  if (federation !== undefined && field(profile, 'federation') !== undefined) {
     if (!federation.valid) {
       // Whatever the federation check says, and it quotes the events, it is a federation failure
       for (const error of federation.errors) found.add('federation.invalid', `federation: ${error}`)
@@ -532,10 +533,10 @@ export function verifyUseCaseProfile(
     // of events. Fewer events than that are reported above.
     if (
       federation.valid
-      && eventList.length >= profile.federation.minCircles
-      && federation.circleCount < profile.federation.minCircles
+      && eventList.length >= field(field(profile, 'federation')!, 'minCircles')
+      && federation.circleCount < field(field(profile, 'federation')!, 'minCircles')
     ) {
-      found.add('federation.invalid', `profile federation requires at least ${profile.federation.minCircles} circles`)
+      found.add('federation.invalid', `profile federation requires at least ${field(field(profile, 'federation')!, 'minCircles')} circles`)
     }
     // As for one proof: in a federation that verifies, a subject in any ring
     // may hold one of the signatures, and it is set aside. That is a
@@ -545,7 +546,7 @@ export function verifyUseCaseProfile(
     // fails already is counted as before.
     const verified = federation.valid
       && verifiedEvents.every(item => item.proof.valid)
-      && federation.circleCount >= profile.federation.minCircles
+      && federation.circleCount >= field(field(profile, 'federation')!, 'minCircles')
     const setAside = verified && federation.subjectInRing
     // As for one proof, an event turned away for its circle was not read, and
     // the circle check says why. The rest of its federation is not counted

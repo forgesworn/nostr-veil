@@ -1,4 +1,5 @@
 import { schnorr } from '@noble/curves/secp256k1.js'
+import { field } from '../field.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { matches } from '../nip85/shape.js'
@@ -215,14 +216,14 @@ function presentationDigest(payload: AdmissionPresentationPayload): Uint8Array {
 
 
 function firstRank(result: ProductionDeploymentVerification): number | null {
-  const value = result.deployment.metrics.rank?.[0]
+  const value = (field(result.deployment.metrics, 'rank') as unknown[] | undefined)?.[0]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 function decisionForRank(rank: number | null, options: VerifyAdmissionRequestOptions): AdmissionDecision {
-  const admitRank = options.admitRank ?? 90
-  const rateLimitRank = options.rateLimitRank ?? 75
-  const manualReviewRank = options.manualReviewRank ?? 0
+  const admitRank = field(options, 'admitRank') as number | undefined ?? 90
+  const rateLimitRank = field(options, 'rateLimitRank') as number | undefined ?? 75
+  const manualReviewRank = field(options, 'manualReviewRank') as number | undefined ?? 0
 
   if (rank === null) return 'manual-review'
   if (rank >= admitRank) return 'admit'
@@ -239,22 +240,22 @@ function decisionForRank(rank: number | null, options: VerifyAdmissionRequestOpt
  * binds a live admission attempt to an applicant and audience.
  */
 export function createAdmissionChallenge(options: CreateAdmissionChallengeOptions): AdmissionChallenge {
-  const issuedAt = options.issuedAt ?? nowSeconds()
-  const maxAgeSeconds = options.maxAgeSeconds ?? DEFAULT_CHALLENGE_MAX_AGE_SECONDS
-  const expiresAt = options.expiresAt ?? issuedAt + maxAgeSeconds
+  const issuedAt = field(options, 'issuedAt') as number | undefined ?? nowSeconds()
+  const maxAgeSeconds = field(options, 'maxAgeSeconds') as number | undefined ?? DEFAULT_CHALLENGE_MAX_AGE_SECONDS
+  const expiresAt = field(options, 'expiresAt') as number | undefined ?? issuedAt + maxAgeSeconds
   assertSafeUnix(issuedAt, 'issuedAt')
   assertSafeUnix(expiresAt, 'expiresAt')
-  if (options.expiresAt === undefined) assertPositiveInteger(maxAgeSeconds, 'maxAgeSeconds')
+  if (field(options, 'expiresAt') === undefined) assertPositiveInteger(maxAgeSeconds, 'maxAgeSeconds')
   if (expiresAt <= issuedAt) throw new Error('expiresAt must be greater than issuedAt')
 
   const payload: AdmissionChallengePayload = {
     version: 1,
     type: ADMISSION_CHALLENGE_TYPE,
-    applicantPubkey: options.applicantPubkey.toLowerCase(),
-    audience: normaliseAudience(options.audience),
+    applicantPubkey: (field(options, 'applicantPubkey') as string).toLowerCase(),
+    audience: normaliseAudience(field(options, 'audience') as string),
     expiresAt,
     issuedAt,
-    nonce: options.nonce === undefined ? randomNonceHex() : normaliseNonce(options.nonce),
+    nonce: field(options, 'nonce') === undefined ? randomNonceHex() : normaliseNonce(field(options, 'nonce') as string),
   }
   assertHex64(payload.applicantPubkey, 'applicantPubkey')
 
@@ -287,7 +288,7 @@ export function createAdmissionPresentation(
     applicantPubkey,
     audience: challenge.audience,
     challengeId: challenge.id,
-    createdAt: options.createdAt ?? nowSeconds(),
+    createdAt: field(options, 'createdAt') as number | undefined ?? nowSeconds(),
   }
   assertSafeUnix(payload.createdAt, 'createdAt')
 
@@ -359,16 +360,16 @@ export function verifyAdmissionPresentation(
   if (presentation.applicantPubkey !== challenge.applicantPubkey) {
     errors.push('presentation applicant does not match challenge')
   }
-  if (options.expectedAudience !== undefined && challenge.audience !== options.expectedAudience) {
+  if (field(options, 'expectedAudience') !== undefined && challenge.audience !== field(options, 'expectedAudience')) {
     errors.push('admission audience does not match expected audience')
   }
-  if (options.expectedApplicantPubkey !== undefined && presentation.applicantPubkey !== options.expectedApplicantPubkey) {
+  if (field(options, 'expectedApplicantPubkey') !== undefined && presentation.applicantPubkey !== field(options, 'expectedApplicantPubkey')) {
     errors.push('admission applicant does not match expected applicant')
   }
   if (!presentationCreatedAtValid) errors.push('presentation createdAt must be a non-negative Unix timestamp')
   // Undefined when the caller's now cannot be compared. Then the challenge is
   // not compared against it, and the presentation fails for that instead.
-  const now = verificationTime(options.now)
+  const now = verificationTime(field(options, 'now'))
   if (now === undefined) errors.push(NOW_INVALID)
   if (now !== undefined && challengeIssuedAtValid && challengeExpiresAtValid) {
     if (challenge.issuedAt > now) errors.push('admission challenge issuedAt is in the future')
@@ -383,7 +384,7 @@ export function verifyAdmissionPresentation(
 
   // The operator's list of used challenges, each id read in any case; one it
   // cannot read fails the presentation rather than let a replay through
-  const used = readHexList(options.usedChallengeIds, 'usedChallengeIds', 'challenge ids', 'challenge id')
+  const used = readHexList(field(options, 'usedChallengeIds'), 'usedChallengeIds', 'challenge ids', 'challenge id')
   if (used.problem !== undefined) errors.push(used.problem)
   const id = hexListKey(challenge.id)
   const replayed = id !== undefined && used.values.has(id)
@@ -436,7 +437,7 @@ export function verifyAdmissionRequest(
   // not a string, vouches for nobody either, and the deployment reports why
   const policy: unknown = authentic ? bundle.policy : undefined
   const subject: unknown = policy !== null && typeof policy === 'object'
-    ? (policy as { expectedSubject?: unknown }).expectedSubject
+    ? field(policy, 'expectedSubject')
     : undefined
   const vouchedFor: string | undefined = typeof subject === 'string' ? subject : undefined
   // The applicant comes from the presentation, which need not be an object
@@ -445,9 +446,9 @@ export function verifyAdmissionRequest(
     : undefined) as string
   const presentationVerification = verifyAdmissionPresentation(presentation, challenge, {
     expectedApplicantPubkey: vouchedFor,
-    expectedAudience: options.expectedAudience,
-    now: options.now,
-    usedChallengeIds: options.usedChallengeIds,
+    expectedAudience: field(options, 'expectedAudience') as string | undefined,
+    now: field(options, 'now') as number | undefined,
+    usedChallengeIds: field(options, 'usedChallengeIds') as Iterable<string> | undefined,
   })
   // Both parts read the same now, and each reports one it cannot compare
   const errors = withoutRepeatedTimeError([
@@ -462,7 +463,7 @@ export function verifyAdmissionRequest(
   // The operator's revocation list, each key read in any case. An applicant on
   // it is revoked even where another entry cannot be read, and a list with one
   // it cannot read denies the rest, rather than admit someone it names
-  const revocations = readHexList(options.revokedApplicantPubkeys, 'revokedApplicantPubkeys', 'pubkeys', 'pubkey')
+  const revocations = readHexList(field(options, 'revokedApplicantPubkeys'), 'revokedApplicantPubkeys', 'pubkeys', 'pubkey')
   const applicantKey = hexListKey(applicant)
   const revoked = applicantKey !== undefined && revocations.values.has(applicantKey)
   if (revoked) errors.push('admission applicant is revoked')

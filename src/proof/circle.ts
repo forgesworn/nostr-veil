@@ -2,6 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
 import type { ProofContext, SubjectTag, TrustCircle } from './types.js'
 import { assertMetricNamesAllowed } from './metric-names.js'
+import { field, optionalField } from '../field.js'
 
 /** Maximum length of a federation scope string (and of a `veil-scope` tag value). */
 export const MAX_SCOPE_LENGTH = 128
@@ -210,17 +211,17 @@ export function createTrustCircle(
     circleId: computeCircleId(sorted),
     size: sorted.length,
   }
-  if (options?.scope !== undefined) {
-    if (typeof options.scope !== 'string' || options.scope.length === 0) {
+  if (optionalField(options, 'scope') !== undefined) {
+    if (typeof field(options, 'scope') !== 'string' || (field(options, 'scope') as string).length === 0) {
       throw new Error('Trust circle scope must be a non-empty string')
     }
-    if (options.scope.length > MAX_SCOPE_LENGTH) {
+    if ((field(options, 'scope') as string).length > MAX_SCOPE_LENGTH) {
       throw new Error(`Trust circle scope exceeds maximum length (${MAX_SCOPE_LENGTH})`)
     }
-    if (!SCOPE_RE.test(options.scope)) {
+    if (!SCOPE_RE.test(field(options, 'scope') as string)) {
       throw new Error('Trust circle scope must be a lowercase slug (a-z, 0-9, dot, hyphen, underscore)')
     }
-    circle.scope = options.scope
+    circle.scope = field(options, 'scope') as string
   }
   return circle
 }

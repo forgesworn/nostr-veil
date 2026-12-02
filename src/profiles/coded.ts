@@ -1,4 +1,5 @@
 import type { VerificationIssue, VerificationIssueCode } from './issues.js'
+import { field } from '../field.js'
 
 /**
  * The issues behind each list of errors a collector has handed out, so that a
@@ -62,7 +63,7 @@ export class CodedErrors {
 export function issuesOf(
   result: { errors: readonly string[]; issues?: readonly VerificationIssue[] },
 ): readonly VerificationIssue[] {
-  if (result.issues !== undefined) return result.issues
+  if (field(result, 'issues') !== undefined) return field(result, 'issues') as readonly VerificationIssue[]
 
   const recorded = RECORDED.get(result.errors) ?? []
   return result.errors.map((message, index) => recorded[index]?.message === message
