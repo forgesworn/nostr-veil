@@ -1,3 +1,11 @@
+## 0.51.0 (2026-12-02)
+
+### Features
+
+- add five Nostr-native subject use cases (#105)
+
+
+
 ## 0.50.0 (2026-12-02)
 
 ### Features
