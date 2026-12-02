@@ -1,3 +1,11 @@
+## 0.50.0 (2026-12-02)
+
+### Features
+
+- add ten threshold flag and collective statement use cases (#104)
+
+
+
 ## 0.49.0 (2026-12-02)
 
 ### Features
