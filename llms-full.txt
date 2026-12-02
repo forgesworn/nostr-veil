@@ -84,12 +84,19 @@ The shipped primitives cover these concrete shapes:
 - Kind 30382 user assertions: user reputation, abuse reporting, source
   corroboration where the source has a pubkey, onboarding vouches, AI agent
   vouches from a human-curated circle, pubkey-backed trade reputation, paying
-  customers' scores for a DVM or a paid API that has a Nostr service key, and
-  counts of concerns about a maintainer's or a release-signing key.
+  customers' scores for a DVM or a paid API that has a Nostr service key,
+  counts of concerns about a maintainer's or a release-signing key, and
+  misconduct reports about a person that surface at a threshold.
 - Kind 30383 event assertions: event, claim, announcement, and proposal review,
   vulnerability confirmation on a private advisory event id before disclosure,
-  and review of model weights, data sets, and firmware images through their
-  NIP-94 file metadata event (kind 1063).
+  review of model weights, data sets, and firmware images through their NIP-94
+  file metadata event (kind 1063), and statements whose message is how many
+  members signed them: petitions and open letters, co-signed advisories and
+  statements, leaked statements, multi-source confirmation of a claim, and
+  field confirmations of an incident report. Each signer contributes exactly 1
+  under `sum`, so the published `rank` equals `distinctSigners`. A count equal
+  to the ring size shows that every member signed, and a collector who sees who
+  sends each signature knows who signed.
 - Kind 30384 addressable assertions: long-form notes, research artefacts,
   grant applications, community lists, labeler profiles, moderation lists, and
   client apps by their NIP-89 handler record (`31990:<app-pubkey>:<d-tag>`).
@@ -98,15 +105,36 @@ The shipped primitives cover these concrete shapes:
   credential verifiers, Cashu ecash mints, Lightning service providers and
   wallet back ends, MCP servers, agent tools, and skills, counts of
   reproducible-build confirmations on a package digest, counts of release or
-  merge sign-offs on a git commit, and other external identifiers. The `k` tag
-  is the NIP-73 identifier type (`web`, `isbn`, `podcast:guid` and so on); the
-  built-in profiles use decimal `k` namespaces for subjects NIP-73 has no type
-  for: `0` for application-private identifiers, `10002` for relays and
-  services, `38172` for Cashu mints, `13194` for Lightning providers, `40000`
-  for agent tools, `40001` for rebuild confirmations, and `40002` for
-  sign-offs. Proof v2 binds `k`, so a score cannot be moved to another
-  namespace, and new built-in identifier profiles get a namespace of their own
-  wherever their subjects overlap another profile's.
+  merge sign-offs on a git commit, scam payee flags on Lightning addresses,
+  hazard and near-miss reports, counterfeit and product-safety reports on GS1
+  batch URIs, censorship and outage sightings of relays, and other external
+  identifiers. The `k` tag is the NIP-73 identifier type (`web`, `isbn`,
+  `podcast:guid` and so on); the built-in profiles use decimal `k` namespaces
+  for subjects NIP-73 has no type for: `0` for application-private
+  identifiers, `10002` for relays and services, `38172` for Cashu mints,
+  `13194` for Lightning providers, `9734` for scam payees, `1984` for hazard
+  reports, `30166` for relay sightings, `40000` for agent tools, `40001` for
+  rebuild confirmations, and `40002` for sign-offs. The counterfeit and
+  product-safety profile uses `web`, because its subject is a plain URL. Proof
+  v2 binds `k`, so a score cannot be moved to another namespace, and new
+  built-in identifier profiles get a namespace of their own wherever their
+  subjects overlap another profile's.
+- Flags and warnings: the misconduct, scam payee, counterfeit, and censorship
+  profiles publish a count only once enough distinct members have raised a
+  flag. Each flag is exactly 1 under `{ aggregate: 'sum' }`, with
+  `contributionBounds` of `{ min: 1, max: 1, integer: true, required: true }`,
+  so the count equals `distinctSigners`; a bound of 0 to 1 would let a member
+  who raised nothing count. Hazard reports publish the median of coarse
+  severities instead. A surfaced flag shows how many members raised it, not
+  that it is right, and the ring still lists every member key. It hides who
+  raised a flag only while the ring is well above the count, as a count equal
+  to the size of the ring shows that every member did, and only from a
+  collector that cannot see who sent each flag. The profiles keep the
+  five-minute freshness window, so raise `maxAgeSeconds` where a count should
+  persist. A longer window keeps a withdrawn count verifying until it passes,
+  so the collector sets each publication's NIP-40 `expiration` shortly after
+  the next is due; that bounds a count's life only while the collector is
+  named in `acceptedPublishers`.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles.
 
@@ -840,7 +868,11 @@ lowercase hex keys in sorted order, which the proof verifier rejects too. Every
 built-in profile pins
 `aggregate`: `median`, and `sum` for `anonymous-group-decisions`, whose `rank`
 metric also carries `contribution: { min: 0, max: 1, integer: true, required: true }`
-(`required` rejects a signer who left the ballot out). An event
+(`required` rejects a signer who left the ballot out), and for the profiles that count signers
+(the rebuild, sign-off and concern counts, the four flag counts, and the five
+statement counts), whose count metric carries `{ min: 1, max: 1, integer: true, required: true }`. The
+median `hazard-near-miss-reports` profile bounds each `rank` to 0 to 75,
+required, so every signer it counts reported a hazard. An event
 published under another function fails with issue code
 `proof.aggregate_mismatch`; a contribution outside the bounds fails with
 `proof.contribution_out_of_bounds`. Options `aggregate` and

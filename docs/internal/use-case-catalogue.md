@@ -304,15 +304,16 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The twenty-seven atlas pages sit in six of the patterns:
+The thirty-seven atlas pages sit in seven of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
 | P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images |
 | P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission |
-| P3 | Concerns about a maintainer or a key |
+| P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings |
 | P4 | Anonymous group decisions |
-| P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums |
+| P6 | Leak authentication, multi-source confirmation |
+| P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums, petitions and open letters, co-signed advisories and statements, field confirmations of an incident |
 | P10 | Federated moderation |
 
 ### P1. Consensus score on a subject
@@ -397,15 +398,15 @@ though not who sent them. Removing that trust is Research.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Misconduct reports that surface only at K distinct reporters | A community, conference or project roster | A pubkey, or an agreed identifier | Retaliation, and nobody wants to be first | Ready | legal: it names a person; transport |
-| Hazard and near-miss reports | The staff roster | An identifier for the place, machine or procedure | Blame culture | Ready | transport |
+| Misconduct reports that surface only at K distinct reporters | A community, conference or project roster | A pubkey, or an agreed identifier | Retaliation, and nobody wants to be first | Atlas: the pubkey, each report exactly 1 under `sum` | legal: it names a person; transport |
+| Hazard and near-miss reports | The staff roster | An identifier for the place, machine or procedure | Blame culture | Atlas: `hazard:<site>:<entry>:<YYYY-MM>` under `k` 1984, the median of coarse severities | transport |
 | Redemption or withdrawal failures at a mint or custodian | Users | The mint or custodian identifier | It shows where you hold funds | Ready | curation. A false alarm can start a run |
-| Censorship and outage sightings from hostile networks | Vetted volunteers | An identifier with the target and date | Personal safety | Ready | transport is the whole risk; roster |
-| Scam payee flags | Member firms or traders | A `web` URL, or a blockchain address identifier | Admitting you were targeted | Ready | legal; needs an appeal route |
+| Censorship and outage sightings from hostile networks | Vetted volunteers | An identifier with the target and date | Personal safety | Atlas, for relays: `unreachable:<date>:<network>:<relay>` under `k` 30166 | transport is the whole risk; roster |
+| Scam payee flags | Member firms or traders | A `web` URL, or a blockchain address identifier | Admitting you were targeted | Atlas, for Lightning addresses: `lnurlp:` subjects under `k` 9734. Not for on-chain addresses | legal; needs an appeal route |
 | Threat-intelligence sightings | Member organisations, one key each | An indicator hash as an identifier | Admitting a compromise | Ready | curation |
 | Concerns about a maintainer or a key | Maintainers | The key's pubkey, on kind 30382. A forge account (`maintainer:` subject) is still scored by the release and package page | Confronting a colleague | Atlas, for Nostr keys | legal |
 | Emergency pause calls | A security council | An identifier for the system | Responders become targets | Ready | curation |
-| Counterfeit and product-safety reports | Professionals such as pharmacists or inspectors | A product identifier | Supplier retaliation | Ready | curation |
+| Counterfeit and product-safety reports | Professionals such as pharmacists or inspectors | A product identifier | Supplier retaliation | Atlas: the batch's GS1 Digital Link URI under `k` `web` | curation |
 | Media-hash takedown quorums for media servers | Trusted flaggers | A blob hash as an identifier | Flagger safety | Ready mechanically | Never on public relays: a public list of flagged hashes is an index of the material. legal |
 
 ### P4. Tally a decision
@@ -448,13 +449,15 @@ The original use of a ring signature. One member stands behind a message, and
 readers learn only that it came from inside the ring. Here the message is a
 Nostr event and the proof is a one-signer assertion about its id. Settings:
 event route, one or two signers, circle scope, often an ad-hoc ring. Profile
-validation warns below three signers, and that warning is deliberate. Limits 6
-and 8 bite hardest here.
+validation warns below three signers, and that warning is deliberate. Built-in
+profiles carry no warnings, so the P6 atlas pages ask for three signers, and a
+deployment that accepts one or two lowers `minDistinctSigners` in its policy.
+Limits 6 and 8 bite hardest here.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Leak authentication: "someone inside wrote this" | An ad-hoc ring of insiders' keys | The statement event | Career, liberty | Ready mechanically | raw key; coercion by alibi; the other ring members did not consent |
-| Two-source confirmation | The insider ring | The claim event, with `distinctSigners` of at least 2 | As above | Ready | As above |
+| Leak authentication: "someone inside wrote this" | An ad-hoc ring of insiders' keys | The statement event | Career, liberty | Atlas, asking for three signers. A lone source needs a policy that lowers the threshold to one | raw key; coercion by alibi; the other ring members did not consent |
+| Two-source confirmation | The insider ring | The claim event, with `distinctSigners` of at least 2 | As above | Atlas as multi-source confirmation, asking for three. Two needs a policy that lowers the threshold | As above |
 | Verified-profession posts: "a registered nurse wrote this" | Credential holders | The post event | Professional sanction | Companion | Someone must issue the ring from a register |
 | Referee reports with a proven reviewer pool | A programme committee | The report event | Author retaliation | Ready | Very small rings |
 | Staff questions to leadership | The staff roster | The question event | Candour | Ready per question. Extension to cap questions per person | one-per-subject |
@@ -469,11 +472,11 @@ or shared scope.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Petitions and open letters | Staff, members, a faculty | The letter event | Signing is the risk | Ready within the size limit. Shards beyond it (P10). Research for thousands | size |
-| Co-signed advisories and statements | Maintainers, a board | The statement event | Individual targeting | Ready | curation |
+| Petitions and open letters | Staff, members, a faculty | The letter event | Signing is the risk | Atlas within the size limit. Shards beyond it (P10). Research for thousands | size |
+| Co-signed advisories and statements | Maintainers, a board | The statement event | Individual targeting | Atlas | curation |
 | Release and merge sign-off quorums | Maintainers | The commit, as a git subject with its full commit id | "Who approved it" pressure | Atlas | curation |
 | Attendance, delivery and witness confirmations | Ticket holders, recipients | An event or order identifier | Attendance is private | Ready | curation |
-| Field confirmations of an incident | A press club, monitors | An incident identifier | Safety | Ready | transport |
+| Field confirmations of an incident | A press club, monitors | An incident identifier | Safety | Atlas, with the incident report event as the subject | transport |
 | Milestone acceptance that triggers a payout | Reviewers | A milestone identifier | Applicant pressure | Companion | Something must turn a verified proof into a payment |
 
 ### P8. Anonymous measurement

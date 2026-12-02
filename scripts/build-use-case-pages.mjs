@@ -121,6 +121,36 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'misconduct-reports-threshold',
+    file: 'misconduct-reports-threshold.md',
+    group: 'Flags and warnings',
+    status: 'Supported today',
+  },
+  {
+    slug: 'scam-payee-flags',
+    file: 'scam-payee-flags.md',
+    group: 'Flags and warnings',
+    status: 'Supported today',
+  },
+  {
+    slug: 'hazard-near-miss-reports',
+    file: 'hazard-near-miss-reports.md',
+    group: 'Flags and warnings',
+    status: 'Supported today',
+  },
+  {
+    slug: 'counterfeit-product-safety-reports',
+    file: 'counterfeit-product-safety-reports.md',
+    group: 'Flags and warnings',
+    status: 'Supported today',
+  },
+  {
+    slug: 'censorship-outage-sightings',
+    file: 'censorship-outage-sightings.md',
+    group: 'Flags and warnings',
+    status: 'Supported today',
+  },
+  {
     slug: 'vendor-marketplace-signals',
     file: 'vendor-marketplace-signals.md',
     group: 'Markets',
@@ -154,6 +184,36 @@ const cases = [
     slug: 'grant-funding-proposal-review',
     file: 'grant-funding-proposal-review.md',
     group: 'Governance',
+    status: 'Supported today',
+  },
+  {
+    slug: 'petitions-open-letters',
+    file: 'petitions-open-letters.md',
+    group: 'Statements',
+    status: 'Supported today',
+  },
+  {
+    slug: 'co-signed-advisories-statements',
+    file: 'co-signed-advisories-statements.md',
+    group: 'Statements',
+    status: 'Supported today',
+  },
+  {
+    slug: 'leak-authentication',
+    file: 'leak-authentication.md',
+    group: 'Statements',
+    status: 'Supported today',
+  },
+  {
+    slug: 'multi-source-confirmation',
+    file: 'multi-source-confirmation.md',
+    group: 'Statements',
+    status: 'Supported today',
+  },
+  {
+    slug: 'field-incident-confirmations',
+    file: 'field-incident-confirmations.md',
+    group: 'Statements',
     status: 'Supported today',
   },
   {

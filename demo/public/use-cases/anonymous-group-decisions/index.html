@@ -664,7 +664,7 @@
             </div>
             <div>
               <dt>Pages</dt>
-              <dd>27 worked examples</dd>
+              <dd>37 worked examples</dd>
             </div>
           </dl>
         </aside>
@@ -691,12 +691,22 @@
 <a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
 <a href="../model-dataset-firmware-review/">Model weights, data sets, and firmware images</a>
 <a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../misconduct-reports-threshold/">Misconduct reports that surface at a threshold</a>
+<a href="../scam-payee-flags/">Scam payee flags</a>
+<a href="../hazard-near-miss-reports/">Hazard and near-miss reports</a>
+<a href="../counterfeit-product-safety-reports/">Counterfeit and product-safety reports</a>
+<a href="../censorship-outage-sightings/">Censorship and outage sightings</a>
 <a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
 <a href="../ecash-mint-reliability/">Ecash mint reliability</a>
 <a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
 <a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
 <a href="../federated-moderation/">Federated moderation</a>
 <a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../petitions-open-letters/">Petitions and open letters</a>
+<a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
+<a href="../leak-authentication/">Leak authentication</a>
+<a href="../multi-source-confirmation/">Multi-source confirmation</a>
+<a href="../field-incident-confirmations/">Field confirmations of an incident</a>
 <a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
 <a href="../relay-community-admission/">Relay or community admission</a>
 <a href="../anonymous-group-decisions/" aria-current="page">Anonymous group decisions, voting, and petitions</a>
@@ -704,7 +714,7 @@
       <article>
         <p>A fixed, known circle can make or signal a decision — a vote, a board or committee resolution, or a petition — and publish a verifiable, one-vote-per-member tally without recording who voted which way. Every other page in this atlas scores a subject; this profile tallies a decision with the same machinery. The LSAG primitive nostr-veil builds on gives a duplicate-resistant, unlinkable ballot — a strong foundation for verifiable group decisions — so the proof carries an anonymous threshold tally. The workflow around it (ballot format and coercion-resistance) and the range limits below are what keep this a future profile.</p>
 <h2>Fit</h2>
-<ul><li>Status: future profile, with a supported tally building block today.</li><li>NIP-85 kind: 30383 for a posted motion event. Use 30384 for a standing or addressable motion, or 30385 for an app-private ballot identifier.</li><li>Subject: the motion, proposal, or petition id. Never a voter.</li><li>Helpers: <code>contributeEventAssertion</code>, then <code>aggregateEventContributions</code> with <code>{ aggregate: 'sum' }</code>, then <code>verifyUseCaseProfile</code>, or <code>verifyProof</code> with <code>requireAggregate: 'sum'</code> and <code>contributionBounds</code> for the ballot. Use <code>verifyFederation</code> to count distinct voters across sub-circles that share a <code>scope</code>.</li><li>Proof version: v2, so the ballot is bound to the motion kind and id and cannot be replayed onto another motion.</li><li>Useful metric: <code>rank</code> as the ballot — 1 for aye, 0 against, summed into the count of ayes. Because <code>rank</code> is validated as 0–100, the aye-count must stay within 100, so the sum tally suits boards, committees, and panels (the small-electorate boardroom setting) rather than mass ballots.</li><li>For a petition or approval count, read <code>distinctSigners</code>, the number of distinct signatories, instead of a summed <code>rank</code>, so the count is not limited to the 0–100 range. It is still limited by event size: each signature carries one response per ring member, so an event grows with ring size times signers (see *Operational requirements*). Multi-choice and ranked ballots are not supported yet; see *What a full profile still needs*.</li></ul>
+<ul><li>Status: future profile, with a supported tally building block today.</li><li>NIP-85 kind: 30383 for a posted motion event. Use 30384 for a standing or addressable motion, or 30385 for an app-private ballot identifier.</li><li>Subject: the motion, proposal, or petition id. Never a voter.</li><li>Helpers: <code>contributeEventAssertion</code>, then <code>aggregateEventContributions</code> with <code>{ aggregate: 'sum' }</code>, then <code>verifyUseCaseProfile</code>, or <code>verifyProof</code> with <code>requireAggregate: 'sum'</code> and <code>contributionBounds</code> for the ballot. Use <code>verifyFederation</code> to count distinct voters across sub-circles that share a <code>scope</code>.</li><li>Proof version: v2, so the ballot is bound to the motion kind and id and cannot be replayed onto another motion.</li><li>Useful metric: <code>rank</code> as the ballot — 1 for aye, 0 against, summed into the count of ayes. Because <code>rank</code> is validated as 0–100, the aye-count must stay within 100, so the sum tally suits boards, committees, and panels (the small-electorate boardroom setting) rather than mass ballots.</li><li>For an approval count, read <code>distinctSigners</code>, the number of distinct signatories. It is limited by event size: each signature carries one response per ring member, so an event grows with ring size times signers (see *Operational requirements*). Multi-choice and ranked ballots are not supported yet; see *What a full profile still needs*.</li><li>A petition or an open letter has a profile of its own, which counts signatures only: see <a href="../petitions-open-letters/">petitions and open letters</a>.</li></ul>
 <h2>Subject design</h2>
 <ul><li>Identify the decision by a stable id: an event id for a posted motion, a NIP-33 address for a standing motion, or an app-private identifier for an internal ballot.</li><li>Use one subject, and therefore one election id, per decision. Reusing a subject across two votes would let a ballot from the first count in the second.</li><li>Keep voter identity and ballot-secrecy material out of the subject. The subject is public once published.</li><li>Keep the motion text, eligibility list, and quorum rule in the circle's governance record, not inside the proof.</li></ul>
 <h2>What to publish</h2>
@@ -827,7 +837,7 @@
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-12-02T13:32:49.000Z</strong>
+    <strong>2026-12-02T15:32:16.000Z</strong>
   </div>
   <dl>
     <div>
@@ -840,7 +850,7 @@
     </div>
     <div>
       <dt>Run</dt>
-      <dd><code>tpf6yp-909506fa4a</code></dd>
+      <dd><code>tpfchs-ed04ad3ed6</code></dd>
     </div>
   </dl>
   <ul class="relay-checks">
@@ -853,7 +863,7 @@
     <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="acbc359cabd2ef47bf0d10637ba56aa73b5316c245403a585e9f4ab21ffc82e7">acbc359cabd2...1ffc82e7</code>
+    <code title="a0c20f348c114d47db701792380a319554b84e2ed7be60611fbbd34734e6bc6d">a0c20f348c11...34e6bc6d</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
 </div>

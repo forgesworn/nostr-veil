@@ -72,12 +72,21 @@ function tally(ballots: number[], aggregate: AggregateName = 'sum'): EventTempla
 
 describe('profiles pin the aggregate function', () => {
   it('names the aggregate for every built-in profile', () => {
-    // A tally or a count is a sum; every other built-in profile is a score
+    // A tally or a count is a sum, flags included; every other built-in profile is a score
     const sums = new Set([
       'anonymous-group-decisions',
       'reproducible-build-confirmations',
       'release-merge-signoff-quorums',
       'maintainer-key-concerns',
+      'misconduct-reports-threshold',
+      'scam-payee-flags',
+      'counterfeit-product-safety-reports',
+      'censorship-outage-sightings',
+      'petitions-open-letters',
+      'co-signed-advisories-statements',
+      'leak-authentication',
+      'multi-source-confirmation',
+      'field-incident-confirmations',
     ])
     for (const profile of USE_CASE_PROFILES) {
       expect(profile.aggregate, profile.id).toBe(sums.has(profile.id) ? 'sum' : 'median')

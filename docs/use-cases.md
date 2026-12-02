@@ -142,7 +142,7 @@ For any supported use case:
    chooses the `veil-agg` tag and the circle does not sign it, so the same
    signatures can be republished as a `max` or a `min` and still verify. The
    built-in profiles pin it for you: `median` for a score, and `sum` for a
-   tally or a count.
+   tally and for the profiles that count signers.
 
 Use proof v2 for new non-user workflows:
 
@@ -176,23 +176,25 @@ For kind 30385, NIP-85 asks for a NIP-73 `k` tag: the identifier type, such as
 `web`, `isbn`, `geo`, `doi`, `podcast:guid` or `<blockchain>:tx`. The
 strict validation and `aggregateIdentifierContributions` accept any `k` of 1 to
 64 printable ASCII characters without spaces (`buildIdentifierAssertion` does not validate it), and proof
-v2 binds it. The built-in profiles in `nostr-veil/profiles` use decimal values instead
-(`k = 0` for application-private identifiers, `k = 10002` for relays and
-services, `k = 38172` for Cashu mints, `k = 13194` for Lightning service
-providers and wallet back ends, `k = 40000` for MCP servers, agent tools, and
-skills, `k = 40001` for reproducible-build confirmations, and `k = 40002` for
-release and merge sign-offs). That is a nostr-veil profile convention for
-subjects NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide
-registry. Proof v2 binds `k`, so new built-in identifier profiles get a
-namespace of their own wherever their subjects overlap another profile's: a
-Nostr kind for that class of subject where there is one, a NIP-73 type where
-one fits, and otherwise a number from 40000 upwards, outside every NIP-01 kind
-range. `k` is not part of an event's relay address, which is its
-kind, author, and `d` tag, so one publisher's assertions about the same subject
-under two namespaces replace one another on relays: publish each profile under
-a key of its own. A custom profile for
-a subject NIP-73 does have a type for names that type, for example
-`subjectTagValue: 'doi'`.
+v2 binds it. The built-in profiles in `nostr-veil/profiles` mostly use decimal
+values instead (`k = 0` for application-private identifiers, `k = 10002` for
+relays and services, `k = 38172` for Cashu mints, `k = 13194` for Lightning
+service providers and wallet back ends, `k = 9734` for scam payee flags,
+`k = 1984` for hazard and near-miss reports, `k = 30166` for censorship and
+outage sightings, `k = 40000` for MCP servers, agent tools, and skills,
+`k = 40001` for reproducible-build confirmations, and `k = 40002` for release
+and merge sign-offs). That is a nostr-veil profile convention for subjects
+NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide registry. Proof
+v2 binds `k`, so new built-in identifier profiles get a namespace of their own
+wherever their subjects overlap another profile's: a Nostr kind for that class
+of subject where there is one, a NIP-73 type where one fits, and otherwise a
+number from 40000 upwards, outside every NIP-01 kind range. `k` is not part of
+an event's relay address, which is its kind, author, and `d` tag, so one
+publisher's assertions about the same subject under two namespaces replace one
+another on relays: publish each profile under a key of its own. A profile for a
+subject NIP-73 does have a type for names that type: the counterfeit and
+product-safety profile uses `web`, because its subject is a plain URL, and a
+custom profile can use, for example, `subjectTagValue: 'doi'`.
 
 Use the canonical subject helpers from `nostr-veil/profiles` where one exists.
 They keep package, repository, maintainer, service, NIP-05, LNURLp, NIP-96,
@@ -230,9 +232,19 @@ security boundary, and policy choices for one use case:
 | DVMs and paid APIs | Supported today | [DVMs and paid APIs](./use-case-pages/dvm-paid-api-reputation.md) |
 | Client apps and NIP-89 handlers | Supported today | [client apps and NIP-89 handlers](./use-case-pages/client-app-nip89-handler-review.md) |
 | MCP servers, agent tools, and skills | Supported today | [MCP servers, agent tools, and skills](./use-case-pages/mcp-agent-tool-skill-review.md) |
+| Misconduct reports that surface at a threshold | Supported today | [misconduct reports](./use-case-pages/misconduct-reports-threshold.md) |
+| Scam payee flags | Supported today | [scam payee flags](./use-case-pages/scam-payee-flags.md) |
+| Hazard and near-miss reports | Supported today | [hazard and near-miss reports](./use-case-pages/hazard-near-miss-reports.md) |
+| Counterfeit and product-safety reports | Supported today | [counterfeit and product-safety reports](./use-case-pages/counterfeit-product-safety-reports.md) |
+| Censorship and outage sightings | Supported today | [censorship and outage sightings](./use-case-pages/censorship-outage-sightings.md) |
+| Petitions and open letters | Supported today | [petitions and open letters](./use-case-pages/petitions-open-letters.md) |
+| Co-signed advisories and statements | Supported today | [co-signed advisories and statements](./use-case-pages/co-signed-advisories-statements.md) |
+| Leak authentication | Supported today | [leak authentication](./use-case-pages/leak-authentication.md) |
+| Multi-source confirmation | Supported today | [multi-source confirmation](./use-case-pages/multi-source-confirmation.md) |
+| Field confirmations of an incident | Supported today | [field confirmations of an incident](./use-case-pages/field-incident-confirmations.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
-| Anonymous group decisions, voting, and petitions | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
+| Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
 
 The runnable cross-check for these shapes is
 [`examples/use-cases.ts`](../examples/use-cases.ts).
@@ -701,6 +713,250 @@ sandboxing and approval for high-risk calls. For npm subjects the package
 companion evidence (`npm-provenance`, `sbom`, `vulnerability-feed`) applies.
 See [MCP servers, agent tools, and skills](./use-case-pages/mcp-agent-tool-skill-review.md).
 
+### Flags and warnings
+
+The next five profiles publish a flag only once enough distinct members have
+raised it. The collector holds flags until the count reaches the threshold,
+which is its promise, not the proof's, and it sees each flag as it arrives.
+Every flag but a hazard report is exactly 1 under `sum`, bounded with
+`{ min: 1, max: 1, integer: true, required: true }`, so the count equals
+`distinctSigners` and no value of the metric can single out a member; refuse
+a contribution that carries any other metric, and set `rejectUnknownMetrics: true` in the deployment policy,
+with the profile's metric named in `metricPolicies`. A bound of 0 to 1
+would let a member who raised nothing count towards the threshold.
+
+What a surfaced flag shows is that the threshold of distinct members raised it.
+It does not show the flag is right, that the members did not coordinate, or
+that a subject with no flag is sound. It hides who raised a flag only while the
+ring is well above the count, as a count equal to the size of the ring shows
+that every member raised it, and only from those who cannot see who sent each
+flag, so collect flags without the sender's identity. Nobody can withdraw a
+flag or open a signature to find who raised one, so appeal is a process
+outside the proof. The profiles keep the five-minute freshness window of every
+built-in profile, so a flag goes stale five minutes after its `created_at` unless
+the collector publishes it again: raise `maxAgeSeconds` where a flag should
+persist. A verifier with a longer window keeps accepting a withdrawn flag until
+that window has passed, so the collector sets each publication's NIP-40
+`expiration` shortly after the next is due, which the profile verifier checks
+whatever its window. The expiration bounds a flag's life only while the
+collector is named in `acceptedPublishers`, as the circle does not sign the
+tag.
+
+### Misconduct reports that surface at a threshold
+
+- Use: kind 30382 user assertion.
+- Subject: the pubkey of the person reported, in `d` and `p`.
+- Canonical helper: `canonicalPubkeySubject`.
+- Helper: `contributeAssertion` and `aggregateContributions` with
+  `{ aggregate: 'sum' }`.
+- Metric: `reports_cnt_recd`, exactly 1 per report.
+- Proof: proof v2.
+
+Members of a community, a conference, or a project report a person, and the
+count goes to the conduct committee only once several have. The person is often
+on the roster, so the profile verifier sets one signature aside and the count
+needs one more report. A proof does not say which profile it was made for, so the
+circle gives it its meaning: give the circle member keys that no other circle
+uses and name the collector in `acceptedPublishers`.
+
+Boundary: the count names a person, and it does not show they did anything.
+Keep it inside a governed conduct process with a response from the person and
+appeal, and publish it on public relays only if that process decides to. See
+[misconduct reports](./use-case-pages/misconduct-reports-threshold.md).
+
+### Scam payee flags
+
+- Use: kind 30385 identifier assertion, with `k = 9734`.
+- Subject: a Lightning address with its name in lower case, such as
+  `lnurlp:refunds@payouts.example`. The helper lower-cases only the domain.
+- Canonical helper: `canonicalLnurlpSubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `reaction_cnt`, exactly 1 per flag.
+- Proof: proof v2.
+
+Member firms or traders flag a Lightning address they saw used to take money
+in a scam, and a wallet warns before paying. The `9734` namespace keeps a flag
+apart from a provider trust score of the same address, which uses `0`.
+
+Boundary: the flag is not a score for coins or on-chain addresses, and it does
+not show whoever holds the address is a fraudster. Publish an appeal route,
+and resolve the address over HTTPS at the time of payment. See
+[scam payee flags](./use-case-pages/scam-payee-flags.md).
+
+### Hazard and near-miss reports
+
+- Use: kind 30385 identifier assertion, with `k = 1984`.
+- Subject: `hazard:<site host>:<register entry>:<YYYY-MM>`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`, which takes the median.
+- Metric: `rank` as potential severity in coarse steps, where lower is worse,
+  never above 75.
+- Proof: proof v2.
+
+Staff report a hazard at a place, a machine, or a procedure on the site's
+register for the month, and the median severity surfaces once several have
+reported it. The month gives each month its own key images, so a report from
+one month cannot count in the next.
+
+Boundary: every severity is public, so in a small roster an unusual step can
+point to its reporter. Pin the expected subject, publish a no-blame policy, and
+inspect before acting. See
+[hazard and near-miss reports](./use-case-pages/hazard-near-miss-reports.md).
+
+### Counterfeit and product-safety reports
+
+- Use: kind 30385 identifier assertion, with `k = web`.
+- Subject: the batch's GS1 Digital Link URI, such as
+  `https://id.gs1.org/01/09506000134352/10/ABC123`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `reaction_cnt`, exactly 1 per report.
+- Proof: proof v2.
+
+Pharmacists, inspectors, or other professionals report a batch they suspect is
+counterfeit or unsafe, and the count goes to the manufacturer and the
+regulator. The supplier does not learn who reported while the ring is well
+above the count and the collector cannot see who sent each report.
+
+Boundary: the count is not a test result. Quarantine the batch while it is
+tested, give the brand owner a route to answer, and warn the public only on
+what testing finds. See
+[counterfeit and product-safety reports](./use-case-pages/counterfeit-product-safety-reports.md).
+
+### Censorship and outage sightings
+
+- Use: kind 30385 identifier assertion, with `k = 30166`.
+- Subject: `unreachable:<UTC date>:<network>:<relay subject>`, with the relay
+  from `canonicalRelaySubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `reaction_cnt`, exactly 1 per sighting.
+- Proof: proof v2.
+
+Vetted volunteers report a relay they cannot reach from a network on a day, so
+clients there can try other relays. The date is signed with each sighting, so
+an old sighting cannot pass for today's.
+
+Boundary: the ring is public, so the proof never hides who is in the circle,
+and it hides which volunteers sighted the relay only while the ring is well
+above the count and the collector cannot see who sent each sighting. Use
+per-circle keys, send sightings over a channel that shows neither the network
+nor the collector who sent them, and keep the count off public relays unless
+the circle accepts that exposure. See
+[censorship and outage sightings](./use-case-pages/censorship-outage-sightings.md).
+
+### Petitions and open letters
+
+- Use: kind 30383 event assertion.
+- Subject: the letter's event id in `d` and `e`.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`.
+- Metrics: `rank` as a signature, exactly 1 per signer, so the published `rank`
+  equals `distinctSigners`.
+- Proof: proof v2.
+
+Members of a known roster sign an open letter, and the number who signed is
+the message. A petition counts supporters only: a member who did not sign is
+not counted against it.
+
+A proof does not say which profile it was made for, so the circle gives it its
+meaning. Give each circle member keys that no other circle uses, name the
+collector's key in `acceptedPublishers`, and pin the event id as the expected
+subject.
+
+Boundary: the ring is public, so it names everyone who could have signed. A
+count equal to the roster size shows that everyone signed, a collector who sees
+who sends each signature knows who signed, and a member who did not sign can
+prove it. One event within a 64 KiB relay limit holds every signature from a
+roster of 24, 14 from a roster of 50, or 7 from a roster of 100. See
+[petitions and open letters](./use-case-pages/petitions-open-letters.md).
+
+### Co-signed advisories and statements
+
+- Use: kind 30383 event assertion.
+- Subject: the statement's event id in `d` and `e`.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`.
+- Metrics: `rank` as a co-signature, exactly 1 per co-signer. The body's quorum
+  is the signer threshold.
+- Proof: proof v2.
+
+A named body, such as a project's maintainers or a board, publishes an advisory
+or a statement under its own key, and a quorum of its members co-signs it
+without being named.
+
+Boundary: the proof does not show the advisory is correct, or what each
+co-signer checked, and a small body gives each co-signer little cover. Check
+the statement event's own signature against the body's key, and name that key
+in `acceptedPublishers`. See
+[co-signed advisories and statements](./use-case-pages/co-signed-advisories-statements.md).
+
+### Leak authentication
+
+- Use: kind 30383 event assertion.
+- Subject: the statement's event id in `d` and `e`.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`.
+- Metrics: `rank` as a signature, exactly 1 per signing key.
+- Threshold: three signatures. A lone source's signature verifies under a
+  deployment policy that sets `minDistinctSigners: 1`.
+- Proof: proof v2.
+
+Insiders publish a statement, and readers can check that keys tied to the
+organisation signed it, without seeing which.
+
+Boundary: the signers choose the ring. Three signatures are three insiders only
+if every ring key belongs to a different insider, which the reader must check.
+A count close to the ring size, or a collector who sees who sends each
+signature, gives the signers away. A member who did not sign can prove it, so
+anyone who can make every member show their key finds the signers, and the
+proof does not hide the statement's wording, timing, or network. See
+[leak authentication](./use-case-pages/leak-authentication.md).
+
+### Multi-source confirmation
+
+- Use: kind 30383 event assertion.
+- Subject: the claim's event id in `d` and `e`.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`.
+- Metrics: `rank` as a confirmation, exactly 1 per confirming key.
+- Threshold: three confirmations. A newsroom that keeps to the two-source rule
+  sets `minDistinctSigners: 2` in its deployment policy.
+- Proof: proof v2.
+
+A reporter writes a claim, insiders confirm it, and the editor checks how many
+distinct ring keys confirmed without learning whose.
+
+Boundary: the proof does not show the sources are independent of each other,
+or that the claim is true, and it does not hide the sources from a reporter
+who sees who sends each confirmation. Keep the proof with the editor unless
+every source accepts publishing the ring. See
+[multi-source confirmation](./use-case-pages/multi-source-confirmation.md).
+
+### Field confirmations of an incident
+
+- Use: kind 30383 event assertion.
+- Subject: the incident report's event id in `d` and `e`.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`.
+- Metrics: `rank` as a confirmation, exactly 1 per monitor.
+- Proof: proof v2.
+
+Accredited monitors confirm a report of one incident, and readers see how many
+confirmed without learning which monitors were there.
+
+Boundary: the proof does not show the monitors were present or right, and the
+ring shows the roster. Enrol per-circle keys, keep the roster well above the
+threshold, and collect confirmations over a channel that hides location and
+sender. See
+[field confirmations of an incident](./use-case-pages/field-incident-confirmations.md).
+
 ## Future profiles
 
 These are good fits for the design, but nostr-veil does not ship the whole
@@ -747,8 +1003,10 @@ tally — `{ aggregate: 'sum' }` over a `rank` ballot via
 ballot, not a ballot worth more than one, so verify through the profile or pass
 `requireAggregate: 'sum'` and `contributionBounds` of 0 to 1 to `verifyProof`.
 The summed `rank` is validated as 0–100, so the tally suits small electorates
-(boards, committees, panels); a petition instead counts distinct signatories
-with `distinctSigners`. Either way the event grows with ring size times
+(boards, committees, panels); a petition instead counts distinct signatories,
+which a profile of its own publishes in `rank`, in
+[petitions and open letters](./use-case-pages/petitions-open-letters.md).
+Either way the event grows with ring size times
 signers, because each signature carries one response per ring member: a ring of
 100 with 10 signers is about 80 KiB, above the 64 KiB default event limit of a
 stock strfry relay.

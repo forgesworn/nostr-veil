@@ -52,7 +52,9 @@ describe('atlas profile settings', () => {
     identifier.forEach((first, index) => {
       for (const second of identifier.slice(index + 1)) {
         if (PROFILES_BEFORE_THE_RULE.has(first.id) && PROFILES_BEFORE_THE_RULE.has(second.id)) continue
-        const overlap = first.subjectFormats.some(format => second.subjectFormats.includes(format))
+        // An identifier subject can be anything, so it overlaps every format
+        const overlap = first.subjectFormats.some(format => format === 'identifier' || second.subjectFormats.includes(format))
+          || second.subjectFormats.includes('identifier')
         if (overlap && first.subjectTagValue === second.subjectTagValue) shared.push(`${first.id} ${second.id}`)
       }
     })

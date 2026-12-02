@@ -57,6 +57,22 @@ export const quietMembers: ExampleKey[] = ['66', '77'].map(byte => {
   const priv = byte.repeat(32)
   return { priv, pub: bytesToHex(schnorr.getPublicKey(hexToBytes(priv))) }
 })
+/**
+ * Members who do not contribute in an example. A count equal to the size of
+ * its ring shows that every member signed, so the flag examples add these
+ * members to keep the ring larger than the count.
+ */
+export const nonSignerPubkeys = ['66', '77', '88', '99', 'aa'].map(byte =>
+  bytesToHex(schnorr.getPublicKey(hexToBytes(byte.repeat(32)))),
+)
+
+/** Keys for an example ring larger than the shared ones: each private key is one byte repeated 32 times. */
+export function exampleKeys(bytes: string[]): ExampleKey[] {
+  return bytes.map(byte => {
+    const priv = byte.repeat(32)
+    return { priv, pub: bytesToHex(schnorr.getPublicKey(hexToBytes(priv))) }
+  })
+}
 
 export function memberIndex(circle: TrustCircle, pubkey: string): number {
   const index = circle.members.indexOf(pubkey)
