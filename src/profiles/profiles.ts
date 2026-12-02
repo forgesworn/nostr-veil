@@ -1962,6 +1962,314 @@ export const FIELD_INCIDENT_CONFIRMATIONS_PROFILE = profile({
   }),
 })
 
+/** A proof does not say which profile it was made for, so the circle gives it its meaning. */
+const ownCircleControl = {
+  risk: 'A proof does not say which profile it was made for, so the circle gives it its meaning.',
+  control: 'Give the circle member keys that no other circle uses, such as per-circle keys derived with nsec-tree, and publish under a key used for this profile only, named in acceptedPublishers.',
+}
+
+const publicRingControl = {
+  risk: 'The ring is public, so a score from every member shows who took part, and a collector who sees each sender learns who gave each score.',
+  control: 'Keep the ring well above the threshold, and collect scores over a channel that does not show the sender.',
+}
+
+/**
+ * Market moderators or reviewers score one classified listing by its address:
+ * a NIP-99 listing (kind 30402) or a NIP-15 product (kind 30018). The listing
+ * is addressable, so its seller can change it after the review without
+ * changing the address.
+ */
+export const CLASSIFIED_LISTING_REVIEW_PROFILE = profile({
+  id: 'classified-listing-review',
+  title: 'Classifieds and single listings',
+  group: 'Markets',
+  status: 'supported',
+  kind: NIP85_KINDS.ADDRESSABLE,
+  subjectTag: 'a',
+  subjectFormats: ['address'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Review score for one revision of a listing, under the checklist the circle publishes: whether the listing looks genuine, describes what is offered honestly, and states a price and terms the seller can be held to.',
+      direction: 'higher-is-better',
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as a review of the listing revision the circle saw, not of later revisions or of the seller\'s other listings.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted review circle scored the same listing address.',
+    ],
+    proofLimitations: [
+      'It does not show the item or service exists, matches the listing, or will be delivered, or that the seller is honest.',
+      'It does not pin a revision: the listing is addressable, so its seller can change the price, the description, or the terms without changing the address.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Use the score to order or flag listings in a market client, and keep escrow, payment after delivery, and the market\'s dispute process in place.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The seller changes the listing after the review.',
+        control: 'Record the event id of the revision the circle reviewed, fetch the current listing before acting, and treat a changed listing as unreviewed until the circle reviews it again.',
+      },
+      {
+        risk: 'The address format accepts an address of any kind, and a seller can sit in the circle that reviews their listing.',
+        control: 'Pin the exact listing address as the expected subject, and keep a listing\'s seller out of the circle that reviews it.',
+      },
+      {
+        risk: 'A circle of one listing\'s buyers publishes who bought, and the seller knows whom it sold to.',
+        control: 'Curate reviewers who check many listings, such as market moderators, rather than the buyers of one listing.',
+      },
+      {
+        risk: 'A low score names a seller and their listing.',
+        control: 'Keep the evidence behind each score in the market\'s dispute process, give the seller a route to answer it, and publish a new score when the review changes.',
+      },
+      publicRingControl,
+      ownCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Freelancers who have worked for a client score it by the key that signs its
+ * job posts and bounties. A job post can be a NIP-99 listing for work, and
+ * the client is the key that publishes it.
+ */
+export const JOB_BOUNTY_CLIENT_REPUTATION_PROFILE = profile({
+  id: 'job-bounty-client-reputation',
+  title: 'Clients who post jobs and bounties',
+  group: 'Markets',
+  status: 'supported',
+  kind: NIP85_KINDS.USER,
+  subjectTag: 'p',
+  subjectFormats: ['pubkey'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the client dealt with members who worked for it, in coarse steps because every contributed value is public: 100 paid in full on the agreed terms, 50 paid late or only after a dispute, 0 did not pay or misdescribed the work.',
+      direction: 'higher-is-better',
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a low score as a reason to ask for payment up front or escrow, not as a finding that the client acted in bad faith.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted freelancer circle scored the same client key, with one signature set aside from the count where the client is a ring member, as it may be the client\'s own.',
+    ],
+    proofLimitations: [
+      'It does not show the client will pay for the next job or bounty, or that each score is fair to the client.',
+      'It does not show the members who scored worked for the client: that is the circle\'s collection rule.',
+      'It does not hide who scored from the client where few members have worked for it, or a low score from the client at all: it knows whom it hired and how it treated each of them, so it can match a 50 or a 0 to whoever it paid late or did not pay.',
+      'It does not hide who scored when every member of the ring scores, less the client where the client is a member, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Use the score to decide whether to take a job or a bounty, or to ask for part payment up front or escrow, and keep written terms for every job.',
+    ],
+    requiredControls: [
+      ...peopleControls,
+      {
+        risk: 'The client knows which members it hired, so a score from a few of them points at those few.',
+        control: 'Publish a client\'s score only once well more members have worked for it than the threshold, and treat every value as visible to the client: coarse steps hide a value only from those who do not know how the client treated each member, and the client can match a 50 or a 0 to whoever it paid late or did not pay.',
+      },
+      {
+        risk: 'The client may be a member of the circle, and could sign about their own key.',
+        control: 'Verify through the profile, which sets one signature aside when the subject is in the ring, so a score about a member needs one more signer than the threshold.',
+      },
+      publicRingControl,
+      ownCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Members score how a NIP-72 moderated community is run, by the address of its
+ * community definition (kind 34550), which lists its moderators. The owner can
+ * change the definition, and with it the moderators, without changing the
+ * address.
+ */
+export const MODERATED_COMMUNITY_REVIEW_PROFILE = profile({
+  id: 'moderated-community-review',
+  title: 'Moderated communities',
+  group: 'Governance',
+  status: 'supported',
+  kind: NIP85_KINDS.ADDRESSABLE,
+  subjectTag: 'a',
+  subjectFormats: ['address'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Members\' score of how the community is moderated, for the definition revision they reviewed: whether the moderators it lists apply the community\'s stated rules fairly and consistently.',
+      direction: 'higher-is-better',
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as a review of the moderators and rules in the definition revision the circle saw, not of a later revision.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted circle scored the same community definition address.',
+    ],
+    proofLimitations: [
+      'It does not show the moderators act fairly, or that any approval or removal was right.',
+      'It does not pin a revision: the definition is addressable, so its owner can change the rules or the moderators without changing the address.',
+      'It does not show the members who scored belong to the community: that is the curator\'s admission rule.',
+      'It does not hide who is in the circle, as the ring lists every member key, or who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people choose a community to join or post in, and show a community whose definition has changed since the review as unreviewed.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The owner changes the definition, and with it the rules or the moderators, after the review.',
+        control: 'Record the event id of the definition revision the circle reviewed, fetch the current definition before acting, and treat a changed definition as unreviewed until the circle reviews it again.',
+      },
+      {
+        risk: 'The ring lists every member key, so a circle of one community\'s members publishes who belongs to it, to its moderators among others.',
+        control: 'Have members enrol per-circle keys, such as keys derived with nsec-tree, so that the ring does not show their main keys, and keep the ring well above the threshold.',
+      },
+      {
+        risk: 'The address format accepts an address of any kind, and the owner or a moderator can sit in the circle and score their own moderation.',
+        control: 'Pin the exact 34550 address as the expected subject, and keep the owner and the moderators the definition lists out of the circle.',
+      },
+      {
+        risk: 'A collector who sees each sender learns who gave each score, and a distinctive value can single out its author to the moderators.',
+        control: 'Collect scores over a channel that does not show the sender, and score in coarse steps.',
+      },
+      ownCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Subject experts score one NIP-54 wiki entry (kind 30818) by its address.
+ * Several authors can publish entries under the same d tag, so each competing
+ * fork is a subject of its own.
+ */
+export const WIKI_ENTRY_FORK_REVIEW_PROFILE = profile({
+  id: 'wiki-entry-fork-review',
+  title: 'Wiki entries and competing forks',
+  group: 'Content',
+  status: 'supported',
+  kind: NIP85_KINDS.ADDRESSABLE,
+  subjectTag: 'a',
+  subjectFormats: ['address'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Review score for one revision of a wiki entry, under the editorial standard the circle publishes: how accurate, well sourced, and complete the entry is.',
+      direction: 'higher-is-better',
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as a review of the entry revision the circle saw, and compare competing entries only where the same circle scored each of them.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted expert circle scored the same wiki entry address.',
+    ],
+    proofLimitations: [
+      'It does not show the entry is accurate, neutral, or complete.',
+      'It does not pin a revision: the entry is addressable, so its author can rewrite it without changing the address.',
+      'It does not cover another author\'s entry under the same d tag: each fork has an address of its own.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Use the scores to order competing entries on a topic, mark entries the circle has not reviewed, and link to the revision it reviewed.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The author rewrites the entry after the review.',
+        control: 'Record the event id of the revision the circle reviewed, fetch the current entry before acting, and treat a rewritten entry as unreviewed until the circle reviews it again.',
+      },
+      {
+        risk: 'The address format accepts an address of any kind, and an expert who wrote or forked an entry on a topic can score their own entry and its rivals.',
+        control: 'Pin the exact 30818 address as the expected subject, and keep the authors of entries on a topic out of the circle that scores entries on it.',
+      },
+      {
+        risk: 'An address must spell the d tag exactly as the entry\'s event does.',
+        control: 'Copy the d tag from the entry\'s event. NIP-54 requires lower case and hyphens for whitespace, and asks for punctuation to be removed, and canonicalAddressSubject only trims the d tag, so one typed by hand can name another address.',
+      },
+      publicRingControl,
+      ownCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Client and relay developers state whether they would implement a protocol
+ * proposal, by the id of the NIP-34 event that carries the revision they read:
+ * a patch (kind 1617), a pull request (kind 1618), or a pull request update
+ * (kind 1619). Each revision is a new event.
+ */
+export const PROTOCOL_PROPOSAL_REVIEW_PROFILE = profile({
+  id: 'protocol-proposal-review',
+  title: 'Protocol proposals',
+  group: 'Governance',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Implementer stance on one revision of a proposal, in coarse steps because every contributed value is public: 100 would implement as written, 50 would implement with changes, 0 would not implement.',
+      direction: 'higher-is-better',
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the id of the patch, pull request, or pull request update the verifier holds.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted implementer circle stated a stance on the same proposal revision, which the assertion names by the id of the event that carries it.',
+    ],
+    proofLimitations: [
+      'It does not show the proposal is sound, secure, or compatible, or that any member will implement it: the score records stated intent.',
+      'It does not cover another revision: a revised patch or a pull request update is a new event, and one patch of a set does not pin the others.',
+      'It does not show the members maintain distinct implementations: distinct keys are not distinct projects.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Use the score as one input when deciding whether to revise, merge, or drop a proposal, beside the public discussion and working implementations.',
+    ],
+    requiredControls: [
+      {
+        risk: 'A score for one revision can be read as a score for the proposal as it now stands.',
+        control: 'Score the event that carries the revision the circle read: a single patch, or a pull request or pull request update, whose c tag names the tip commit. Treat a later revision as unscored.',
+      },
+      {
+        risk: 'One developer can hold several keys in the circle, and a proposal\'s authors can score their own proposal.',
+        control: 'Admit one key per implementation, say which implementations the circle covers, and leave a proposal\'s authors out of the ring that scores it.',
+      },
+      publicRingControl,
+      ownCircleControl,
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -2000,6 +2308,11 @@ export const USE_CASE_PROFILES = [
   LEAK_AUTHENTICATION_PROFILE,
   MULTI_SOURCE_CONFIRMATION_PROFILE,
   FIELD_INCIDENT_CONFIRMATIONS_PROFILE,
+  CLASSIFIED_LISTING_REVIEW_PROFILE,
+  JOB_BOUNTY_CLIENT_REPUTATION_PROFILE,
+  MODERATED_COMMUNITY_REVIEW_PROFILE,
+  WIKI_ENTRY_FORK_REVIEW_PROFILE,
+  PROTOCOL_PROPOSAL_REVIEW_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

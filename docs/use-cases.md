@@ -242,6 +242,11 @@ security boundary, and policy choices for one use case:
 | Leak authentication | Supported today | [leak authentication](./use-case-pages/leak-authentication.md) |
 | Multi-source confirmation | Supported today | [multi-source confirmation](./use-case-pages/multi-source-confirmation.md) |
 | Field confirmations of an incident | Supported today | [field confirmations of an incident](./use-case-pages/field-incident-confirmations.md) |
+| Classifieds and single listings | Supported today | [classifieds and single listings](./use-case-pages/classified-listing-review.md) |
+| Clients who post jobs and bounties | Supported today | [clients who post jobs and bounties](./use-case-pages/job-bounty-client-reputation.md) |
+| Moderated communities | Supported today | [moderated communities](./use-case-pages/moderated-community-review.md) |
+| Wiki entries and competing forks | Supported today | [wiki entries and competing forks](./use-case-pages/wiki-entry-fork-review.md) |
+| Protocol proposals | Supported today | [protocol proposals](./use-case-pages/protocol-proposal-review.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -956,6 +961,111 @@ ring shows the roster. Enrol per-circle keys, keep the roster well above the
 threshold, and collect confirmations over a channel that hides location and
 sender. See
 [field confirmations of an incident](./use-case-pages/field-incident-confirmations.md).
+
+### Classifieds and single listings
+
+- Use: kind 30384 addressable assertion.
+- Subject: the listing's address, `30402:<seller-pubkey>:<d-tag>` for a NIP-99
+  classified listing, or `30018:<merchant-pubkey>:<d-tag>` for a NIP-15
+  product.
+- Canonical helper: `canonicalAddressSubject`.
+- Helper: `contributeAddressableAssertion` and
+  `aggregateAddressableContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+Market moderators or reviewers score one listing before buyers act on it. The
+listing is replaceable, so record the event id of the revision the circle
+reviewed, and treat any other revision as unreviewed.
+
+Boundary: the proof does not inspect what is offered or show it will be
+delivered. Curate reviewers who check many listings rather than one listing's
+buyers, keep a listing's seller out of the circle that reviews it, and keep
+escrow and dispute handling for the trade. See
+[classifieds and single listings](./use-case-pages/classified-listing-review.md).
+
+### Clients who post jobs and bounties
+
+- Use: kind 30382 user assertion.
+- Subject: the client's pubkey in `d` and `p`, the key that publishes its job
+  posts and bounties, such as NIP-99 listings for work.
+- Canonical helper: `canonicalPubkeySubject`.
+- Helper: `contributeAssertion` and `aggregateContributions`.
+- Metric: `rank` in coarse steps: 100 paid in full on the agreed terms, 50
+  paid late or only after a dispute, 0 did not pay or misdescribed the work.
+- Proof: proof v2.
+
+Freelancers who worked for a client score how it dealt with them, so others
+can decide whether to take its next job or bounty.
+
+Boundary: the client knows whom it hired and how it treated each of them, so
+publish only once well more members have worked for it than the threshold, and
+expect it to match a low score to whoever it paid late or did not pay. The
+proof cannot show that the members who scored worked for it. Give the client a route to answer a
+score. See
+[clients who post jobs and bounties](./use-case-pages/job-bounty-client-reputation.md).
+
+### Moderated communities
+
+- Use: kind 30384 addressable assertion.
+- Subject: a NIP-72 community definition's address,
+  `34550:<owner-pubkey>:<d-tag>`.
+- Canonical helper: `canonicalAddressSubject`.
+- Helper: `contributeAddressableAssertion` and
+  `aggregateAddressableContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+Members score how a community is moderated. The definition lists the
+moderators, and its owner can change them under the same address, so record
+the event id of the revision the circle reviewed.
+
+Boundary: the ring lists every member key, so a circle of one community's
+members publishes who belongs to it. Have members enrol per-circle keys, keep
+the owner and the moderators out of the circle, and keep the ring well above
+the threshold. See
+[moderated communities](./use-case-pages/moderated-community-review.md).
+
+### Wiki entries and competing forks
+
+- Use: kind 30384 addressable assertion.
+- Subject: one NIP-54 entry's address, `30818:<author-pubkey>:<d-tag>`, with
+  the `d` tag copied from the entry's event.
+- Canonical helper: `canonicalAddressSubject`.
+- Helper: `contributeAddressableAssertion` and
+  `aggregateAddressableContributions`.
+- Metrics: `rank`.
+- Proof: proof v2.
+
+Subject experts score each entry on a topic, competing forks included, and
+clients order the entries by score.
+
+Boundary: each fork is a subject of its own, and an entry can be rewritten
+under the same address. Record the event id of the revision reviewed, compare
+entries only where the same circle scored each, and keep the authors of entries
+on a topic out of the ring that scores them. See
+[wiki entries and competing forks](./use-case-pages/wiki-entry-fork-review.md).
+
+### Protocol proposals
+
+- Use: kind 30383 event assertion.
+- Subject: the id of the NIP-34 patch (kind 1617), pull request (kind 1618),
+  or pull request update (kind 1619) that carries the revision the circle
+  read.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions`.
+- Metric: `rank` as a stance in coarse steps: 100 would implement as written,
+  50 would implement with changes, 0 would not implement.
+- Proof: proof v2.
+
+Client and relay developers state whether they would implement a proposal.
+Each revision is a new event, so a score stays with the change the circle
+read.
+
+Boundary: a stance is stated intent, and distinct keys are not distinct
+projects. Admit one key per implementation, and leave a proposal's authors out
+of the ring that scores it. See
+[protocol proposals](./use-case-pages/protocol-proposal-review.md).
 
 ## Future profiles
 

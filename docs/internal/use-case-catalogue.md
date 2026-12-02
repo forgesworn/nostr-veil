@@ -304,11 +304,11 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The thirty-seven atlas pages sit in seven of the patterns:
+The forty-two atlas pages sit in seven of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
-| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images |
+| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images, classifieds and single listings, clients who post jobs and bounties, moderated communities, wiki entries and competing forks, protocol proposals |
 | P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission |
 | P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings |
 | P4 | Anonymous group decisions |
@@ -331,11 +331,11 @@ Nostr-native subjects:
 | Lightning service providers and wallet back ends | Customers, node operators | A `web` identifier | It shows which provider you depend on | Atlas: `service:<class>:<host>` under `k` 13194 | curation |
 | Client apps and NIP-89 handlers | Security reviewers | The handler record (kind 31990) by address | Pressure from app authors | Atlas | curation |
 | DVMs and paid APIs | Paying customers | The service pubkey, or a service identifier | It shows what you buy | Atlas: the service pubkey. A URL-only API is a relay and service subject | curation |
-| Single listings and classifieds | Buyers, market moderators | The listing by address (kinds 30018, 30402) | It shows what you bought | Ready | legal |
-| Job posts, bounties and clients | A freelancers' guild | The post by address, or the client pubkey | Fear of losing future work | Ready | legal |
-| Communities and groups | Members and former members | The community definition (kind 34550) by address | The moderators can remove you | Ready | roster |
-| Wiki entries and competing forks | Subject experts | The entry by address (kind 30818) | Keeps disputes about the text | Ready | curation |
-| Protocol proposals | Client and relay developers | The draft by address, or an agreed identifier | Honest implementer sentiment without public politics | Ready | curation |
+| Single listings and classifieds | Buyers, market moderators | The listing by address (kinds 30018, 30402) | It shows what you bought | Atlas: scored by market moderators rather than one listing's buyers, with the reviewed revision's event id recorded beside the score | legal |
+| Job posts, bounties and clients | A freelancers' guild | The post by address, or the client pubkey | Fear of losing future work | Atlas: the client pubkey on kind 30382, scored in coarse steps. A job post can be a NIP-99 listing, which the listing page covers | legal; the client knows whom it hired |
+| Communities and groups | Members and former members | The community definition (kind 34550) by address | The moderators can remove you | Atlas: NIP-72 communities, with per-circle member keys and the reviewed revision's event id recorded. NIP-29 groups list their admins in a separate relay-signed event (kind 39001) and are not covered | roster |
+| Wiki entries and competing forks | Subject experts | The entry by address (kind 30818) | Keeps disputes about the text | Atlas: one assertion per fork, with the reviewed revision's event id recorded | curation |
+| Protocol proposals | Client and relay developers | The draft by address, or an agreed identifier | Honest implementer sentiment without public politics | Atlas: the id of the NIP-34 patch, pull request or pull request update that carries the revision, on kind 30383, as a stance in coarse steps. The NIPs as checked (upstream to 2026-03-25) have no kind for a draft protocol spec | curation |
 | Score providers and other circles | Auditors | The provider pubkey, or a `circle:<id>` identifier | Retaliation from the provider | Ready | curation |
 
 Software, security and infrastructure:
