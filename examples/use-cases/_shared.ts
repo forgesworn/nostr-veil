@@ -52,6 +52,11 @@ export const subjectPubkey = keys[3].pub
 export const authorPubkey = keys[0].pub
 /** A pubkey that is in none of the example circles, for assertions whose circles together span every example key. */
 export const outsideSubjectPubkey = bytesToHex(schnorr.getPublicKey(hexToBytes('55'.repeat(32))))
+/** Members who do not sign in some examples, so that the signers do not fill the ring. */
+export const quietMembers: ExampleKey[] = ['66', '77'].map(byte => {
+  const priv = byte.repeat(32)
+  return { priv, pub: bytesToHex(schnorr.getPublicKey(hexToBytes(priv))) }
+})
 
 export function memberIndex(circle: TrustCircle, pubkey: string): number {
   const index = circle.members.indexOf(pubkey)

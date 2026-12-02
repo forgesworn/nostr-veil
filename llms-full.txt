@@ -83,15 +83,30 @@ The shipped primitives cover these concrete shapes:
 
 - Kind 30382 user assertions: user reputation, abuse reporting, source
   corroboration where the source has a pubkey, onboarding vouches, AI agent
-  vouches from a human-curated circle, and pubkey-backed trade reputation.
-- Kind 30383 event assertions: event, claim, announcement, and proposal review.
+  vouches from a human-curated circle, pubkey-backed trade reputation, paying
+  customers' scores for a DVM or a paid API that has a Nostr service key, and
+  counts of concerns about a maintainer's or a release-signing key.
+- Kind 30383 event assertions: event, claim, announcement, and proposal review,
+  vulnerability confirmation on a private advisory event id before disclosure,
+  and review of model weights, data sets, and firmware images through their
+  NIP-94 file metadata event (kind 1063).
 - Kind 30384 addressable assertions: long-form notes, research artefacts,
-  grant applications, community lists, labeler profiles, and moderation lists.
+  grant applications, community lists, labeler profiles, moderation lists, and
+  client apps by their NIP-89 handler record (`31990:<app-pubkey>:<d-tag>`).
 - Kind 30385 identifier assertions: relays, services, vendors, marketplaces,
   packages, releases, maintainers, NIP-05 identifiers, domains, method-scoped
-  credential verifiers, and other external identifiers. The `k` tag is the
-  NIP-73 identifier type (`web`, `isbn`, `podcast:guid` and so on); the built-in
-  profiles use decimal `k` namespaces for subjects NIP-73 has no type for.
+  credential verifiers, Cashu ecash mints, Lightning service providers and
+  wallet back ends, MCP servers, agent tools, and skills, counts of
+  reproducible-build confirmations on a package digest, counts of release or
+  merge sign-offs on a git commit, and other external identifiers. The `k` tag
+  is the NIP-73 identifier type (`web`, `isbn`, `podcast:guid` and so on); the
+  built-in profiles use decimal `k` namespaces for subjects NIP-73 has no type
+  for: `0` for application-private identifiers, `10002` for relays and
+  services, `38172` for Cashu mints, `13194` for Lightning providers, `40000`
+  for agent tools, `40001` for rebuild confirmations, and `40002` for
+  sign-offs. Proof v2 binds `k`, so a score cannot be moved to another
+  namespace, and new built-in identifier profiles get a namespace of their own
+  wherever their subjects overlap another profile's.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles.
 

@@ -3,12 +3,20 @@ import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import {
   ANONYMOUS_GROUP_DECISIONS_PROFILE,
+  MAINTAINER_KEY_CONCERNS_PROFILE,
+  NIP85_KINDS,
+  RELEASE_MERGE_SIGNOFF_QUORUMS_PROFILE,
+  REPRODUCIBLE_BUILD_CONFIRMATIONS_PROFILE,
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   USE_CASE_PROFILES,
   aggregateContributions,
   aggregateEventContributions,
+  aggregateIdentifierContributions,
+  canonicalGithubRepositorySubject,
+  canonicalPackageDigestSubject,
   contributeAssertion,
   contributeEventAssertion,
+  contributeIdentifierAssertion,
   createDeploymentPolicy,
   createSignedDeploymentBundle,
   createTrustCircle,
@@ -64,8 +72,15 @@ function tally(ballots: number[], aggregate: AggregateName = 'sum'): EventTempla
 
 describe('profiles pin the aggregate function', () => {
   it('names the aggregate for every built-in profile', () => {
+    // A tally or a count is a sum; every other built-in profile is a score
+    const sums = new Set([
+      'anonymous-group-decisions',
+      'reproducible-build-confirmations',
+      'release-merge-signoff-quorums',
+      'maintainer-key-concerns',
+    ])
     for (const profile of USE_CASE_PROFILES) {
-      expect(profile.aggregate, profile.id).toBe(profile.id === 'anonymous-group-decisions' ? 'sum' : 'median')
+      expect(profile.aggregate, profile.id).toBe(sums.has(profile.id) ? 'sum' : 'median')
     }
   })
 
@@ -162,6 +177,101 @@ describe('anonymous tally profile', () => {
     const wider = { rank: { min: 0, max: 5, integer: true } }
     const result = verifyUseCaseProfile(tally([1, 0, 3]), decisions, { ...decisionOptions, contributionBounds: wider })
     expect(result.valid, result.errors.join('; ')).toBe(true)
+  })
+})
+
+describe('count profiles', () => {
+  // A confirmation, a sign-off or a concern can only say yes, so the published
+  // sum is the number of members who said it
+  const counts = [
+    [REPRODUCIBLE_BUILD_CONFIRMATIONS_PROFILE, canonicalPackageDigestSubject('npm', 'widget', '1.4.2', 'sha256', '5e'.repeat(32))],
+    [RELEASE_MERGE_SIGNOFF_QUORUMS_PROFILE, canonicalGithubRepositorySubject('example-org', 'widget', '3f'.repeat(20))],
+    [MAINTAINER_KEY_CONCERNS_PROFILE, subject],
+  ] as const
+
+  /** Three members contribute to the profile's subject, summed by a publisher who applies no bounds. */
+  function count(profile: UseCaseProfile, countSubject: string, metrics: Array<Record<string, number>>): EventTemplate {
+    const contributions = metrics.map((values, index) => {
+      const signer = circle.members.indexOf(members[index].pub)
+      return profile.kind === NIP85_KINDS.USER
+        ? contributeAssertion(circle, countSubject, values, members[index].priv, signer, { proofVersion: 'v2' })
+        : contributeIdentifierAssertion(circle, countSubject, String(profile.subjectTagValue), values, members[index].priv, signer, { proofVersion: 'v2' })
+    })
+    const event = profile.kind === NIP85_KINDS.USER
+      ? aggregateContributions(circle, countSubject, contributions, { aggregate: 'sum' })
+      : aggregateIdentifierContributions(circle, countSubject, String(profile.subjectTagValue), contributions, { aggregate: 'sum' })
+    return { ...event, created_at: NOW }
+  }
+
+  function options(countSubject: string) {
+    return { acceptedCircleIds: [circle.circleId], expectedSubject: countSubject, now: NOW }
+  }
+
+  it('bounds each contribution to exactly 1, and requires it', () => {
+    for (const [profile] of counts) {
+      expect(profile.metrics, profile.id).toHaveLength(1)
+      expect(profile.metrics[0].contribution, profile.id).toEqual({ min: 1, max: 1, integer: true, required: true })
+    }
+  })
+
+  it('accepts three contributions of 1 and publishes their count', () => {
+    for (const [profile, countSubject] of counts) {
+      const name = profile.metrics[0].name
+      const event = count(profile, countSubject, [{ [name]: 1 }, { [name]: 1 }, { [name]: 1 }])
+      const result = verifyUseCaseProfile(event, profile, options(countSubject))
+
+      expect(result.valid, `${profile.id}: ${result.errors.join('; ')}`).toBe(true)
+      expect(event.tags.find(tag => tag[0] === name)?.[1], profile.id).toBe('3')
+    }
+  })
+
+  it('rejects a contribution of 0, one worth 2, and a signer who left the metric out', () => {
+    for (const [profile, countSubject] of counts) {
+      const name = profile.metrics[0].name
+      const other = name === 'rank' ? 'comment_cnt' : 'rank'
+      const cases = [
+        [{ [name]: 0 }, `metric "${name}" value 0 is below the contribution minimum 1`],
+        [{ [name]: 2 }, `metric "${name}" value 2 is above the contribution maximum 1`],
+        [{ [other]: 1 }, `metric "${name}" is missing, as the contribution bounds require`],
+      ] as const
+
+      for (const [last, violation] of cases) {
+        const result = verifyUseCaseProfile(
+          count(profile, countSubject, [{ [name]: 1 }, { [name]: 1 }, last]),
+          profile,
+          options(countSubject),
+        )
+
+        expect(result.valid, `${profile.id}: ${violation}`).toBe(false)
+        expect(result.errors, profile.id).toContain(`event[0] proof: Signature at index 2 ${violation}`)
+        expect(result.issues?.map(issue => issue.code), profile.id).toContain('proof.contribution_out_of_bounds')
+      }
+    }
+  })
+
+  it('rejects the same contributions published under any aggregate but sum', () => {
+    for (const [profile, countSubject] of counts) {
+      const name = profile.metrics[0].name
+      const contributions = members.map(member => {
+        const signer = circle.members.indexOf(member.pub)
+        return profile.kind === NIP85_KINDS.USER
+          ? contributeAssertion(circle, countSubject, { [name]: 1 }, member.priv, signer, { proofVersion: 'v2' })
+          : contributeIdentifierAssertion(circle, countSubject, String(profile.subjectTagValue), { [name]: 1 }, member.priv, signer, { proofVersion: 'v2' })
+      })
+
+      for (const aggregate of ['median', 'max'] as const) {
+        const event = profile.kind === NIP85_KINDS.USER
+          ? aggregateContributions(circle, countSubject, contributions, { aggregate })
+          : aggregateIdentifierContributions(circle, countSubject, String(profile.subjectTagValue), contributions, { aggregate })
+        const result = verifyUseCaseProfile({ ...event, created_at: NOW }, profile, options(countSubject))
+
+        // The same three contributions read as 1 under either function
+        expect(event.tags.find(tag => tag[0] === name)?.[1], `${profile.id} ${aggregate}`).toBe('1')
+        expect(result.valid, `${profile.id} ${aggregate}`).toBe(false)
+        expect(result.errors, `${profile.id} ${aggregate}`)
+          .toContain(`event[0] proof: veil-agg is "${aggregate}" but "sum" is required`)
+      }
+    }
   })
 })
 

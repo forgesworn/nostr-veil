@@ -1,14 +1,14 @@
 {
   "version": 1,
   "relay": "wss://relay.primal.net",
-  "checkedAt": "2026-10-30T05:15:22.000Z",
-  "runId": "tnpfxm-eab9d410f0",
+  "checkedAt": "2026-12-02T13:32:49.000Z",
+  "runId": "tpf6yp-909506fa4a",
   "mode": "live-relay",
   "command": "npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json",
   "summary": {
-    "useCases": 17,
-    "events": 18,
-    "passed": 17,
+    "useCases": 27,
+    "events": 28,
+    "passed": 27,
     "failed": 0
   },
   "useCases": [
@@ -16,7 +16,7 @@
       "slug": "user-reputation-abuse-reporting",
       "status": "pass",
       "eventIds": [
-        "4e2def8140c77d737feaffaa911a3a36c1ac2157198bbeab12c2e5046f521f08"
+        "5a2a3697a22688acd47246e7af7b54120f01c339b98596245cb175f36bba73a9"
       ],
       "events": 1,
       "accepted": 1,
@@ -43,7 +43,7 @@
       "slug": "privacy-preserving-onboarding",
       "status": "pass",
       "eventIds": [
-        "03c5e3eca5b52a467f7199e6e73aaff6b0312922946465067221485cc46863dc"
+        "e987c60b2694796fddd83356b9c651564d6ad5566c50172c750cc130f4fc283b"
       ],
       "events": 1,
       "accepted": 1,
@@ -70,7 +70,7 @@
       "slug": "ai-agent-trust",
       "status": "pass",
       "eventIds": [
-        "c851001c47b9732fad7c57e3886c93a55a23e2ed5716e552b78786ab6cac1df9"
+        "80261c43708c81ed275e5b272380cae4add111a9326b9ed16c3e05cb5c90d6eb"
       ],
       "events": 1,
       "accepted": 1,
@@ -97,7 +97,7 @@
       "slug": "source-corroboration",
       "status": "pass",
       "eventIds": [
-        "bd68dff44c9cc5bd115044f9c51e65599dcfdf015018c46522ce46ebdab29869"
+        "d6c706b8d01a738ac1a1ec3c058327ef1e5cc57679149336d2b73eb52cda9286"
       ],
       "events": 1,
       "accepted": 1,
@@ -124,7 +124,7 @@
       "slug": "event-claim-verification",
       "status": "pass",
       "eventIds": [
-        "d8ce46f4dacc3f3fb71b081bceeb3408aaf4380fff0953990bdc0c620382b0e5"
+        "8993d07b5ccfd540d2111811ef9326eea1f412b26f65745a2b6e88dbd01115db"
       ],
       "events": 1,
       "accepted": 1,
@@ -151,7 +151,7 @@
       "slug": "article-research-review",
       "status": "pass",
       "eventIds": [
-        "f320606161de8cea85f9de3852446ae83c371ab1f6f3a5180c498d74f69c35cc"
+        "444b2d71ee13301dc82bee0d6537d1e37f22c37f3012bf170d6886b2ee959819"
       ],
       "events": 1,
       "accepted": 1,
@@ -178,7 +178,7 @@
       "slug": "relay-service-reputation",
       "status": "pass",
       "eventIds": [
-        "194eaa15c7b406f7328e8bb1cdeb825b0409397bfbb40c1b9cdf64dc68778166"
+        "7d6cf2ee69ae85d37b2a849b3332a06b1b78638eac9ed7eadf29de20a9d66ca4"
       ],
       "events": 1,
       "accepted": 1,
@@ -205,7 +205,7 @@
       "slug": "nip05-domain-service-provider-trust",
       "status": "pass",
       "eventIds": [
-        "9bc2912915ce95c8964b4109b5367c854923c40ea5cf316063912b7916cc28ec"
+        "3353b25d823d9870a6598a8cd542dc51a962a384a3cb14cd2875984d1b722a49"
       ],
       "events": 1,
       "accepted": 1,
@@ -232,7 +232,7 @@
       "slug": "list-labeler-moderation-list-reputation",
       "status": "pass",
       "eventIds": [
-        "b26181d85031fe046253ded2146a4374e19169cb54c81f8243ce9d8483344dd5"
+        "594edc519e22dddd0bbdaab233a0d380ac6b3388a8aed7475be2537fb99f3300"
       ],
       "events": 1,
       "accepted": 1,
@@ -259,7 +259,7 @@
       "slug": "release-package-maintainer-reputation",
       "status": "pass",
       "eventIds": [
-        "f3f893c0933f7e6a21024baad9550eaa557a63918ebd7f16218a98892f3dfb6d"
+        "6165ea0e22a32cf1a80b9e063428a559509481a9b5340fad10458f29d7413a30"
       ],
       "events": 1,
       "accepted": 1,
@@ -286,7 +286,7 @@
       "slug": "verifier-issuer-legitimacy",
       "status": "pass",
       "eventIds": [
-        "e62f419d9d720c778e4b3ad57abc4b8c203da4d7464130ecb826a6968e2d0ffa"
+        "18967d7c240930697519df65abd4a4926f01f315443292c10c5e3850baadf2aa"
       ],
       "events": 1,
       "accepted": 1,
@@ -313,7 +313,7 @@
       "slug": "vendor-marketplace-signals",
       "status": "pass",
       "eventIds": [
-        "65e8999cbcfcd48ab66a49d629e631178e67b650d449204135d1a437b208c7ba"
+        "815f10915de17c85769875ac25255acd2180c716b0d55de58c3c79f1d2b6505c"
       ],
       "events": 1,
       "accepted": 1,
@@ -340,8 +340,8 @@
       "slug": "federated-moderation",
       "status": "pass",
       "eventIds": [
-        "8308663f210644ffcc3c861bc16073af00fca2d062c55e0562b73b5d7bca33c7",
-        "08bc44418a0cdb620054d6b88237fdb091ef705ed425fc82bf91562789f06d3e"
+        "8cb2ee220f441f9fc9648af3afa8c8c95ea536d2e4adc426abd6931fa9d02511",
+        "a573e56643d4c234e0743ddd84535b24cd996fdd67e70eb479557acd33a66b94"
       ],
       "events": 2,
       "accepted": 2,
@@ -368,7 +368,7 @@
       "slug": "grant-funding-proposal-review",
       "status": "pass",
       "eventIds": [
-        "c6d1bb4ad7c3b5bf3331b5ad9b4c872a64122680969061b2c62f8e8b1eec7182"
+        "f9f8b6d0796c1385feb2f1d2ee849c9c3e8f41ce92a9182727bcab4a36116185"
       ],
       "events": 1,
       "accepted": 1,
@@ -395,7 +395,7 @@
       "slug": "anonymous-credential-attestation-cosigning",
       "status": "pass",
       "eventIds": [
-        "93023bff1a7e0bb02a502de0ce289398bf11cf787e7970ca1cbe6309e676d080"
+        "8fbc2340bd83f83c2c3f5ff87c029b033dd837e3180df60137ec8854a175e432"
       ],
       "events": 1,
       "accepted": 1,
@@ -422,7 +422,7 @@
       "slug": "relay-community-admission",
       "status": "pass",
       "eventIds": [
-        "ed62ed2b4462f6bceebf87ecc581a7aba5a4f23f4bbf2f3c3af3009509843525"
+        "124ee5d7a5c23d07d174796f245be913c571c99e45191617135de584da45ff5f"
       ],
       "events": 1,
       "accepted": 1,
@@ -449,7 +449,7 @@
       "slug": "anonymous-group-decisions",
       "status": "pass",
       "eventIds": [
-        "b8060be45916b33f796492da1aa06a2a47f3ab648708fb472bd73caaec5e7033"
+        "acbc359cabd2ef47bf0d10637ba56aa73b5316c245403a585e9f4ab21ffc82e7"
       ],
       "events": 1,
       "accepted": 1,
@@ -468,6 +468,276 @@
         "distinctSigners": 3,
         "threshold": 3,
         "circleSize": 3,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "ecash-mint-reliability",
+      "status": "pass",
+      "eventIds": [
+        "7e874cdd99cf41f04f2587b63296e5ae8ad797f011a2a4bd0c5d0c2e53fe048f"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 3,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "lightning-service-providers-wallet-backends",
+      "status": "pass",
+      "eventIds": [
+        "e2865d829b5d3e305cc0ac66d121d1b40b170575bf0e326465bfc7b624a41088"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 3,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "dvm-paid-api-reputation",
+      "status": "pass",
+      "eventIds": [
+        "27193e4164860eb6fd1645abd9c3310258f130d97be301e4c305e440b5c3d767"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 3,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "client-app-nip89-handler-review",
+      "status": "pass",
+      "eventIds": [
+        "b7b23920b69daf9faf7d94a01acc4e0d14dc3e3efa3d5292b322452ee225008c"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 3,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "mcp-agent-tool-skill-review",
+      "status": "pass",
+      "eventIds": [
+        "7b3ffe243ed3d5aa8b480ed84d5609152f4e23f754a1c498eaabf736380402b3"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 3,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "reproducible-build-confirmations",
+      "status": "pass",
+      "eventIds": [
+        "bcd7b8bc978b9f395667889942fd4e4449b9dc041a5ae8d28adeddd262a9b8dc"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 5,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "vulnerability-confirmation-before-disclosure",
+      "status": "pass",
+      "eventIds": [
+        "26e3b1c9412b21670816333cc0610606333db68aec849c7022d699dbdb73d474"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 5,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "release-merge-signoff-quorums",
+      "status": "pass",
+      "eventIds": [
+        "b9bd132ffe84c5d0328437f48548ce9ae692079195748b5cccad8d44c5d2eb49"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 5,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "model-dataset-firmware-review",
+      "status": "pass",
+      "eventIds": [
+        "99efe657e4fa3fb521ed4e431bfecb1a42efbcf11a295218441df45d9ad6a410"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 3,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "maintainer-key-concerns",
+      "status": "pass",
+      "eventIds": [
+        "317bae7071a1e4af77cb81145ae3b7a81f0a1c5d983fe4e1fabee82daf815084"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 5,
         "errors": []
       },
       "publishMessages": []

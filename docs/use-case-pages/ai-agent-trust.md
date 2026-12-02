@@ -81,10 +81,14 @@ circle's trust still comes from who curates its member list.
   the gate building block described in
   [relay or community admission](./relay-community-admission.md). Full anonymous
   access for agents remains a future profile.
-- Anonymous review of agents and the services they front. A circle of verified
-  users publishes a kind 30385 identifier assertion, as in
-  [vendor and marketplace signals](./vendor-marketplace-signals.md) and
-  [relay and service reputation](./relay-service-reputation.md).
+- Anonymous review of agents and the services they front. Paying customers
+  score a service that acts under a Nostr key, such as a DVM, with a kind 30382
+  assertion, as in [DVMs and paid APIs](./dvm-paid-api-reputation.md). A
+  service known only by its URL or a marketplace id is a kind 30385 identifier,
+  as in [relay and service reputation](./relay-service-reputation.md) and
+  [vendor and marketplace signals](./vendor-marketplace-signals.md). The tools
+  an agent runs are scored as in
+  [MCP servers, agent tools, and skills](./mcp-agent-tool-skill-review.md).
 
 ## What to verify
 

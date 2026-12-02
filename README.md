@@ -582,6 +582,10 @@ Supported today:
 - Federated moderation where scoped circles count overlapping contributors once, not once per circle.
 - Privacy-preserving onboarding where an already-trusted circle can vouch for a new account without naming the individual vouchees.
 - AI agent trust and vouching, where a human-curated circle vouches for an agent's pubkey without naming the humans. Agent-only circles prove nothing about Sybil resistance.
+- Ecash mint reliability and Lightning service-provider and wallet back-end reputation, with NIP-85 kind 30385 identifier assertions under `k` namespaces of their own (`38172` and `13194`), from circles that score many mints or providers, so that membership does not show which one a member uses.
+- DVM and paid API reputation from paying customers, on the service's Nostr pubkey with NIP-85 kind 30382 user assertions.
+- Client app review by NIP-89 handler record with NIP-85 kind 30384, and MCP server, agent tool, and skill review with NIP-85 kind 30385 under a `k` namespace of its own (`40000`), apart from release review.
+- Software supply chain signals: counts of reproducible-build confirmations on a package digest and of release or merge sign-offs on a git commit (kind 30385 under `k` namespaces of their own, `40001` and `40002`, summed with each contribution bounded to exactly 1), vulnerability confirmation on a private advisory event id before disclosure and review of model weights, data sets, and firmware images through their NIP-94 file metadata event (kind 30383), and a count of concerns about a maintainer's or a release-signing key (kind 30382).
 - Relay or community admission gate building blocks, using a standard NIP-85
   kind 30382 vouch plus the additive admission challenge helpers.
 
