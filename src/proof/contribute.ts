@@ -4,6 +4,7 @@ import { hexToBytes } from '@noble/hashes/utils.js'
 import { NIP85_KINDS } from '../nip85/types.js'
 import type { Contribution, ProofContext, ProofVersion, TrustCircle } from './types.js'
 import { canonicalMessage, canonicalMessageV2, electionId, electionIdV2 } from './circle.js'
+import { mapEntries, setSize } from './collection.js'
 import { DEFAULT_LSAG_DOMAIN } from './lsag-domain.js'
 
 export type ContributionOptions = ProofContext
@@ -89,6 +90,7 @@ function typedOptions(
  * @returns A {@link Contribution} containing the LSAG signature, key image, and metrics
  * @throws If `memberIndex` is out of range or the private key doesn't match the pubkey at that index
  * @throws {ValidationError} If `metrics` is not an object, a function not being taken as one (`metrics must be an object`)
+ * @throws {ValidationError} If `metrics` is a Set holding any entry, or a Map holding an entry its own fields do not also hold under the same name with the same value, which signing would lose (`metrics must be an object keyed by metric name`)
  * @throws {ValidationError} If a metric name is empty (`metric name must be non-empty`), which `verifyProof` never accepts
  * @throws {ValidationError} If `options.proofVersion` is given as anything but `v1` or `v2` (`proofVersion must be v1 or v2`). Left out or null, it is v1 here and v2 in the typed helpers.
  * @throws {ValidationError} If the member at `memberIndex` is the `subject`. A circle member cannot contribute to an assertion about themselves. A modified client can still do it, so verifiers should read `subjectInRing` and `independentSigners` from {@link verifyProof}.
@@ -117,6 +119,17 @@ function isSubject(member: unknown, subject: unknown): boolean {
 }
 
 /**
+ * Whether metrics given as a Map or Set would be signed without an entry they
+ * hold: any entry of a Set, or an entry of a Map that the copy of its own
+ * fields does not hold under the same name with the same value.
+ */
+function losesEntries(given: object, copy: Record<string, unknown>): boolean {
+  const held = setSize(given)
+  if (held !== undefined) return held > 0
+  return mapEntries(given)?.some(([name, value]) => typeof name !== 'string' || !Object.hasOwn(copy, name) || copy[name] !== value) ?? false
+}
+
+/**
  * The message and election id a contribution is signed over, after the
  * self-assertion guard, and the metrics it holds. The metrics are read once,
  * into a copy that is both signed and kept, so a getter or a caller changing
@@ -136,6 +149,9 @@ function signingInputs(
     throw new ValidationError('metrics must be an object')
   }
   const signed = { ...metrics }
+  // A Map or Set holds its entries where a spread of its fields does not see
+  // them: refused where the copy would be signed without one
+  if (losesEntries(metrics, signed)) throw new ValidationError('metrics must be an object keyed by metric name')
 
   const requested: unknown = options?.proofVersion
   assertProofVersion(requested)
@@ -347,7 +363,7 @@ function checkedSignature(
  * @param signer - Holds the member's key; see {@link LsagSigner}
  * @param memberIndex - 0-based index of this member in `circle.members`
  * @returns A {@link Contribution}, as from {@link contributeAssertion}
- * @throws {ValidationError} If the member at `memberIndex` is the `subject`, `metrics` is not an object (a function is not taken as one), `options.proofVersion` is given as anything but `v1` or `v2`, a metric name is empty, a member is not a string, ring-sig would refuse to sign the request (an election id over 512 bytes, members that are not a list, fewer than 2 or more than 1,000 of them or one twice, a `memberIndex` that is not an integer or not a position among them, or a message over 65,536 bytes), or the signer's answer, once settled, is not an LSAG signature, cannot be read, is for another message, election id or ring, is under an LSAG domain of its own, or does not verify. For members that are a plain list of strings, ring-sig's checks give the errors the local helpers give, in ring-sig's order, and a member key that is not hex, or not a curve point, throws the error ring-sig's own reading of it gives.
+ * @throws {ValidationError} If the member at `memberIndex` is the `subject`, `metrics` is not an object (a function is not taken as one) or is a Map or Set holding an entry that signing would lose, `options.proofVersion` is given as anything but `v1` or `v2`, a metric name is empty, a member is not a string, ring-sig would refuse to sign the request (an election id over 512 bytes, members that are not a list, fewer than 2 or more than 1,000 of them or one twice, a `memberIndex` that is not an integer or not a position among them, or a message over 65,536 bytes), or the signer's answer, once settled, is not an LSAG signature, cannot be read, is for another message, election id or ring, is under an LSAG domain of its own, or does not verify. For members that are a plain list of strings, ring-sig's checks give the errors the local helpers give, in ring-sig's order, and a member key that is not hex, or not a curve point, throws the error ring-sig's own reading of it gives.
  * @throws {TypeError} If `circle.members` is null or undefined, or `memberIndex` cannot be used as an index at all, as in the local helpers
  * @throws Whatever the signer throws, or fails with while its answer settles, as it is: a member declining, say.
  */
