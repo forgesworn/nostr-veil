@@ -1,3 +1,11 @@
+## 0.47.1 (2026-12-02)
+
+### Bug Fixes
+
+- refuse metrics given as a Map or Set whose entries signing would lose (#101)
+
+
+
 ## 0.47.0 (2026-12-01)
 
 ### Features
