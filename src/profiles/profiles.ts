@@ -1274,6 +1274,694 @@ export const MAINTAINER_KEY_CONCERNS_PROFILE = profile({
   }),
 })
 
+/**
+ * A flag can only be raised. Each member who raises one contributes exactly 1,
+ * so the published sum is the number of distinct members who raised it, which
+ * is also the count of distinct signers. A bound of 0 to 1 would let a member
+ * who raised nothing count towards the threshold. A key image stops a second
+ * flag, not one worth more than 1, and `required` stops a signer who left the
+ * metric out from counting.
+ */
+const oneFlag: ContributionBound = { min: 1, max: 1, integer: true, required: true }
+
+/** What a flag profile does not show, whatever it flags. */
+const flagLimitations = [
+  'It does not show the flags are independent or right: members can coordinate, and as few members as the threshold can surface a false flag together.',
+  'It does not show that a subject with no flag is sound: a member who has nothing to flag does not sign.',
+  'It does not hide who flagged where the number of signers equals the size of the ring, less the subject where the subject is a member, as every other member is then known to have signed, and it hides nothing from a collector that can see who sent each flag.',
+  'It does not let a member withdraw a flag, and nobody can open a signature to find who raised one, the circle\'s curator included. Whoever holds a member\'s key can find that member\'s flags from their key images, and a member who raised none can be pressed to show it.',
+]
+
+/** The controls every flag profile needs, whatever it flags. */
+const flagControls = [
+  {
+    risk: 'Members coordinate to surface a false flag, or one member flags many subjects.',
+    control: 'Set the threshold against the size of the circle, keep members with a stake in a subject out of its circle, check the evidence before acting, and watch how often flags surface: key images do not link one member\'s flags across subjects.',
+  },
+  {
+    risk: 'A number of signers close to the size of the ring narrows down who flagged, and one equal to it, less the subject where the subject is a member, shows that every other member did.',
+    control: 'Keep the ring well above the threshold, so that a flag that surfaces leaves many members who may or may not have raised it.',
+  },
+  {
+    risk: 'The collector sees each flag before the count reaches the threshold, and one that can see who sends a flag knows who signed it. Holding flags until the threshold is its promise, not the proof\'s.',
+    control: 'Choose a collector the circle trusts, collect over a channel that does not show who sent each flag, keep no record of senders, addresses, or times, and publish nothing until the count reaches the threshold.',
+  },
+  {
+    risk: 'A flag outlives its review, and a member cannot withdraw one.',
+    control: 'Publish a route to appeal, name the collector in acceptedPublishers, and set each publication\'s NIP-40 expiration shortly after the next publication is due: the circle does not sign the expiration, so without the pin anyone can strip it and sign the proof again. To withdraw a flag, stop republishing it and send a NIP-09 deletion request from the collector\'s key. The last publication then stops verifying at its expiration, which the profile verifier checks whatever its freshness window, and otherwise only once the window the verifier uses has passed.',
+  },
+  {
+    risk: 'Under the five-minute freshness window a flag goes stale five minutes after it is published.',
+    control: 'Have the collector publish a flag again while it stands, or pass a longer maxAgeSeconds where a flag is meant to persist, such as one handed to a committee for review.',
+  },
+]
+
+/**
+ * Members of a community, conference, or project roster report a person by
+ * pubkey, and the reports surface only once enough distinct members have made
+ * one. Nobody wants to be first. The proof shows how many reported, and hides
+ * who only while the ring is well above the count and the collector cannot
+ * see who sent each report. The person reported is often on the roster too.
+ */
+export const MISCONDUCT_REPORTS_THRESHOLD_PROFILE = profile({
+  id: 'misconduct-reports-threshold',
+  title: 'Misconduct reports that surface at a threshold',
+  group: 'Flags and warnings',
+  status: 'supported',
+  kind: NIP85_KINDS.USER,
+  subjectTag: 'p',
+  subjectFormats: ['pubkey'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of reports: published as a median or a max, the same reports
+  // would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reports_cnt_recd',
+      meaning: 'Count of misconduct reports about the person: a member who makes a report contributes exactly 1, and the sum is the number of distinct members who made one. The collector holds the reports and publishes only once the count reaches the threshold.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a report count as a reason to open a case under the community\'s conduct process, not as a finding that the person did anything.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted circle each made a report about the same pubkey, and the published count matches the reports they signed.',
+      'Each report is exactly 1, so the published count equals the number of distinct members who made one.',
+    ],
+    proofLimitations: [
+      'It does not show the person did what was reported, what the reports say, or that they describe the same conduct.',
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Open a case with the conduct committee, hear the person reported, and act on what that process finds, not on the count alone.',
+    ],
+    requiredControls: [
+      {
+        risk: 'A report count names a person and can read as a public accusation.',
+        control: 'Hand the assertion to the conduct committee over a private channel and keep it inside a governed process with evidence, a response from the person, and appeal. Publish it on public relays only if that process decides to.',
+      },
+      {
+        risk: 'The person reported is often on the roster, and could sign about themselves.',
+        control: 'Verify through the profile, which sets one signature aside when the subject is in the ring, so a report about a member needs one more reporter than the threshold.',
+      },
+      {
+        risk: 'A proof does not say which profile it was made for, so the circle gives it its meaning.',
+        control: 'Give the circle member keys that no other circle uses, such as per-circle keys from nsec-tree, and name the collector in acceptedPublishers.',
+      },
+      ...flagControls,
+    ],
+  }),
+})
+
+/**
+ * Member firms or traders flag a Lightning address they saw used to take money
+ * in a scam. It flags a payee: it is not a score for coins, transactions, or
+ * on-chain addresses, and it does not follow funds.
+ */
+export const SCAM_PAYEE_FLAGS_PROFILE = profile({
+  id: 'scam-payee-flags',
+  title: 'Scam payee flags',
+  group: 'Flags and warnings',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-57's kind for a zap request, the event a Nostr client signs to pay a
+  // Lightning address. Here it is a nostr-veil profile namespace, not a NIP-73
+  // type. It keeps a flag apart from a provider trust score of the same
+  // address, which uses 0: proof v2 binds k, so neither verifies as the other.
+  subjectTagValue: '9734',
+  subjectFormats: ['lnurlp'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of flags: published as a median or a max, the same flags would
+  // read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reaction_cnt',
+      meaning: 'Count of scam flags on the Lightning address: a member who saw it used to take money in a scam contributes exactly 1, and the sum is the number of distinct members who flagged it. It is a count, not a score, so more is worse: rank would read the other way round.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a flag count as a reason to warn the payer or hold a payment for review, not as a finding that whoever holds the address is a fraudster.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted circle each flagged the same canonical Lightning address, and the published count matches their flags.',
+      'Each flag is exactly 1, so the published count equals the number of distinct members who flagged the address.',
+    ],
+    proofLimitations: [
+      'It does not show the address took money in a scam, who holds it now, or that a payment to it will be lost.',
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Warn the payer, or hold the payment for review, before paying a flagged address, and give whoever holds it a route to appeal.',
+    ],
+    requiredControls: [
+      {
+        risk: 'A flag names a payee, who may be a person, and can be wrong.',
+        control: 'Publish an appeal route for whoever holds the address and for the operator of its domain, decide appeals on evidence, and keep counts off public relays where the deployment cannot run that process.',
+      },
+      {
+        risk: 'One Lightning address can be written with its name in another case, change hands or domains, or be imitated at a look-alike domain.',
+        control: 'Canonicalise the address with canonicalLnurlpSubject and write the name in lower case, as the helper keeps it as given; pin it as the expected subject, resolve it over HTTPS (LNURLp) at the time of payment, and review the flag when the ownership of its domain changes.',
+      },
+      {
+        risk: 'A member can flag a competitor or a counterparty in a dispute.',
+        control: 'Keep members with a stake in a payee out of the circle, and keep each member\'s evidence of the scam attempt for the review, sent apart from the flag, as evidence can show who flagged.',
+      },
+      ...flagControls,
+    ],
+  }),
+})
+
+/**
+ * Staff report a hazard or a near miss at a place, machine, or procedure on
+ * the site's register, for one month. Each report carries a coarse potential
+ * severity, and the median is published once enough distinct staff have
+ * reported.
+ */
+export const HAZARD_NEAR_MISS_REPORTS_PROFILE = profile({
+  id: 'hazard-near-miss-reports',
+  title: 'Hazard and near-miss reports',
+  group: 'Flags and warnings',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-56's kind for a report. Here it is a nostr-veil profile namespace, not
+  // a NIP-73 type: NIP-73 has no type for an entry on a site's register, and a
+  // geo identifier has no room for the month.
+  subjectTagValue: '1984',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Potential severity of the hazard on the rank scale, where lower is worse, in coarse steps because every value is public: 75 minor injury or damage, 50 an injury needing treatment, 25 a serious injury, 0 a death or a life-changing injury. A report is never above 75, as 100 would mean no hazard. The published rank is the median of the reports.',
+      direction: 'higher-is-better',
+      // Every signer counted towards the threshold reported a hazard
+      contribution: { min: 0, max: 75, integer: true, required: true },
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the register entry and month the verifier asked about.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted staff circle each reported a hazard at the same register entry for the same month, and the published rank is the median of the severities they signed.',
+      'Each report carries a rank from 0 to 75, so none reads as no hazard.',
+    ],
+    proofLimitations: [
+      'It does not show the hazard exists, how serious it is, or who or what caused it.',
+      'It does not hide an unusual value: each severity is public, so in a small roster a step nobody else chose can point to its reporter.',
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Send the safety team to inspect, deal with the most severe entries first, and act on the hazard rather than on who reported it.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so a report about another entry or another month passes the format check.',
+        control: 'Build the subject as hazard:<site host>:<register entry>:<YYYY-MM>, with the month in UTC, and pin the one for the entry and month the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'Reports are used to find and blame whoever made them.',
+        control: 'Publish a no-blame policy, keep line managers out of the collector role, use per-circle keys and a roster wider than one shift, and allow only the coarse severity steps.',
+      },
+      {
+        risk: 'The subject names the site.',
+        control: 'Keep the assertion on the organisation\'s own relay or hand it to the safety committee, and publish it more widely only if the organisation decides to.',
+      },
+      ...flagControls,
+    ],
+  }),
+})
+
+/**
+ * Pharmacists, inspectors, or other professionals report a product batch they
+ * suspect is counterfeit or unsafe, by the batch's GS1 Digital Link URI.
+ */
+export const COUNTERFEIT_PRODUCT_SAFETY_REPORTS_PROFILE = profile({
+  id: 'counterfeit-product-safety-reports',
+  title: 'Counterfeit and product-safety reports',
+  group: 'Flags and warnings',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // The NIP-73 type for a URL. The subject is the batch's GS1 Digital Link URI
+  // on id.gs1.org, a URL with nothing added.
+  subjectTagValue: 'web',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of reports: published as a median or a max, the same reports
+  // would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reaction_cnt',
+      meaning: 'Count of reports on the product batch: a professional who suspects the batch is counterfeit or unsafe contributes exactly 1, and the sum is the number of distinct members who reported it. It is a count, not a score, so more is worse.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a report count as a reason to quarantine stock of the batch and refer it to the manufacturer and the regulator, not as a finding that the batch is counterfeit or unsafe.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted circle each reported the same product batch, and the published count matches their reports.',
+      'Each report is exactly 1, so the published count equals the number of distinct members who reported the batch.',
+    ],
+    proofLimitations: [
+      'It does not show the batch is counterfeit or unsafe, or which of the two the reporters suspect.',
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Quarantine stock of the batch, refer it to the manufacturer and the regulator for testing, and warn the public only on what testing finds.',
+    ],
+    requiredControls: [
+      {
+        risk: 'A report count about a brand and a batch can harm a supplier if it is wrong.',
+        control: 'Send the count to the regulator and the manufacturer over a private channel, give the brand owner a route to answer, and publish a public warning only on what testing finds.',
+      },
+      {
+        risk: 'The identifier format accepts any string, and two reporters can write the same batch differently.',
+        control: 'Build the subject as https://id.gs1.org/01/<GTIN>/10/<batch>, with the GTIN as 14 digits and the batch exactly as printed, and pin it as the expected subject.',
+      },
+      {
+        risk: 'Reporters who all buy through one wholesaler, or a rival of the brand, sit in the circle.',
+        control: 'Admit professionals who buy through different channels, and keep anyone with a commercial interest in the brand or its rivals out of the circle.',
+      },
+      ...flagControls,
+    ],
+  }),
+})
+
+/**
+ * Vetted volunteers report that a relay could not be reached from a network
+ * on a day. The day and the network are in the subject, so a sighting cannot
+ * be passed off as one from another day or network.
+ */
+export const CENSORSHIP_OUTAGE_SIGHTINGS_PROFILE = profile({
+  id: 'censorship-outage-sightings',
+  title: 'Censorship and outage sightings',
+  group: 'Flags and warnings',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-66's kind for relay discovery, which relay monitors publish to say
+  // whether a relay answers. Here it is a nostr-veil profile namespace, not a
+  // NIP-73 type.
+  subjectTagValue: '30166',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of sightings: published as a median or a max, the same sightings
+  // would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reaction_cnt',
+      meaning: 'Count of sightings: a volunteer who could not reach the relay from the network on the day contributes exactly 1, and the sum is the number of distinct volunteers who sighted it. It is a count, not a score, so more is worse.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the relay, network, and day the verifier asked about.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted circle each reported the same relay as unreachable from the same network on the same day, and the published count matches their sightings.',
+      'Each sighting is exactly 1, so the published count equals the number of distinct members who reported one.',
+    ],
+    proofLimitations: [
+      'It does not show the relay was blocked rather than down, who blocked it, or that anyone else on the network was affected.',
+      'It does not hide who is in the circle: the ring lists every member key, and the subject names the network.',
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Compare the count with sightings from other networks and with relay monitors, then point clients on that network to other relays or to a way round the block.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The ring is public: anyone who sees the assertion sees every member key, and a key tied to a person shows that the person is in the circle.',
+        control: 'Enrol per-circle keys used for nothing else, admit only volunteers who accept that exposure, prefer a circle that spans many networks so the ring does not say who is where, and keep the assertion off public relays unless the circle has accepted that risk.',
+      },
+      {
+        risk: 'Sending a sighting can expose the volunteer: the network and the collector can see where and when it was sent.',
+        control: 'Take sightings over Tor or another channel the network cannot read, batch them, keep no record of where they came from, and do not ask for sightings at a fixed time.',
+      },
+      {
+        risk: 'A seized device or key exposes what its holder sighted.',
+        control: 'Rotate per-circle keys often and destroy the old ones: whoever holds a key can find every sighting made with it from the key images.',
+      },
+      {
+        risk: 'The identifier format accepts any string, so a sighting from another day or network passes the format check.',
+        control: 'Build the subject as unreachable:<UTC date>:<network>:<relay subject>, with the relay from canonicalRelaySubject, and pin the one for the day and network the verifier asks about as the expected subject.',
+      },
+      ...flagControls,
+    ],
+  }),
+})
+
+/**
+ * The statement profiles count who stands behind one event: a letter, a
+ * statement, a leaked statement, a claim, or an incident report. Signing is
+ * the only way to say yes, so each signer contributes exactly 1 and the
+ * published sum equals the count of distinct signers. A key image stops a
+ * second signature, not one worth more than 1, and `required` stops a signer
+ * who left the metric out from counting. A proof does not say which profile it
+ * was made for, so the circle gives it its meaning.
+ */
+const statementLimitations = [
+  'It does not hide who signed when the count is close to the ring size, and a count equal to the ring size shows that every member signed.',
+  'It does not hide who signed from a collector who sees who sends each contribution.',
+]
+
+const statementControls = [
+  {
+    risk: 'The proof names the statement only by its event id, while readers are shown its text.',
+    control: 'Fetch the statement event, check that its id is the subject and that its Nostr signature is valid, and show readers that event, not a copy, a quote, or an edited version.',
+  },
+  {
+    risk: 'A count equal to the ring size shows that every member signed, and a collector who sees who sends each contribution knows who signed.',
+    control: 'Keep the ring well above the threshold, and collect contributions over a channel that does not show who sent each.',
+  },
+  {
+    risk: 'A member who did not sign can prove it, and a key seized later shows its own signature.',
+    control: 'Do not rely on the proof where members can be made to show their keys or to prove what they signed.',
+  },
+  {
+    risk: 'A proof does not say which profile it was made for, so the circle gives it its meaning.',
+    control: 'Give the circle member keys that no other circle uses, such as per-circle keys, name the collector\'s key in the deployment policy (acceptedPublishers), and pin the statement event id as the expected subject.',
+  },
+  {
+    risk: 'Under the profile\'s 300-second window a count goes stale five minutes after the created_at its publisher set, and anyone who republishes an event can leave out its NIP-40 expiration tag.',
+    control: 'Raise maxAgeSeconds in the deployment policy where a count should persist, and pin the publisher in acceptedPublishers so that an expiration tag holds.',
+  },
+]
+
+export const PETITIONS_OPEN_LETTERS_PROFILE = profile({
+  id: 'petitions-open-letters',
+  title: 'Petitions and open letters',
+  group: 'Statements',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of signatures: published as a median or a max, the same
+  // signatures would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of signatures on the letter: a member who signs contributes 1, and the sum is the number of distinct members who signed. A member who does not sign is not counted either way, so the count says nothing about how many oppose the letter. Bounded to 0-100 by rank validation, though one event holds far fewer signatures than that on a relay with a 64 KiB event limit.',
+      direction: 'count',
+      // Exactly 1, and required, so the sum is the number of signers
+      contribution: { min: 1, max: 1, integer: true, required: true },
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Read the count against the size of the roster in the ring, and do not read a member who did not sign as an opponent.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted roster signed the same letter event, and the published count matches their signatures.',
+      'Each signature is exactly 1, so the published count equals the number of distinct signers.',
+    ],
+    proofLimitations: [
+      ...statementLimitations,
+      'It does not show how many members oppose the letter, or that the signers agree with every word of it.',
+      'It is limited by event size: every signature carries one response per ring member, so a large roster cannot sign one event in full.',
+    ],
+    recommendedActions: [
+      'Show the count beside the letter as signers out of the roster size, name the roster the ring was drawn from, and handle the letter\'s demands and any reply outside the proof.',
+    ],
+    requiredControls: [
+      ...statementControls,
+      {
+        risk: 'Signing can cost a member their job or standing, and the roster in the ring is public.',
+        control: 'Draw the ring from a roster that can be public, or enrol per-circle keys, and collect signatures over a channel the employer or institution cannot watch.',
+      },
+      {
+        risk: 'The event grows with roster size times signatures, and relays cap event size.',
+        control: 'Size the roster to the event limit of the relays in use, and do not promise a count that one event cannot carry.',
+      },
+    ],
+  }),
+})
+
+export const CO_SIGNED_ADVISORIES_STATEMENTS_PROFILE = profile({
+  id: 'co-signed-advisories-statements',
+  title: 'Co-signed advisories and statements',
+  group: 'Statements',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of co-signers: published as a median or a max, the same
+  // signatures would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of co-signers: a member of the body who stands behind the statement contributes 1, and the sum is the number of distinct members who co-signed. A member who disagrees or abstains does not sign. Bounded to 0-100 by rank validation, so suited to small bodies.',
+      direction: 'count',
+      // Exactly 1, and required, so the sum is the number of co-signers
+      contribution: { min: 1, max: 1, integer: true, required: true },
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject a statement whose event was not signed by the body\'s own key, where the body has one, or whose co-signers fall short of the body\'s quorum.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted body co-signed the same statement event, and the published count matches their signatures.',
+      'Each co-signature is exactly 1, so the published count equals the number of distinct co-signers.',
+    ],
+    proofLimitations: [
+      ...statementLimitations,
+      'It does not show which members co-signed, so a reader cannot hold any one member to the statement.',
+      'It does not show that the members who did not co-sign disagree, or that the advisory or statement is correct.',
+      'It does not show what each co-signer checked before signing.',
+    ],
+    recommendedActions: [
+      'Show the statement as co-signed by N of the body\'s members, set the body\'s quorum as the signer threshold, and act on an advisory through the project\'s own update and disclosure channels.',
+    ],
+    requiredControls: [
+      ...statementControls,
+      {
+        risk: 'Anyone can attach the body\'s co-signatures to a copy of the statement, or republish them under their own key.',
+        control: 'Check that the statement event was signed by the body\'s key, and name the body\'s publisher key in the deployment policy (acceptedPublishers) so that no other key can republish its co-signatures.',
+      },
+      {
+        risk: 'A small body gives each co-signer little cover.',
+        control: 'Show the body size beside the count, and where co-signing puts a member at risk, enrol per-circle keys and say so in the circle manifest.',
+      },
+    ],
+  }),
+})
+
+export const LEAK_AUTHENTICATION_PROFILE = profile({
+  id: 'leak-authentication',
+  title: 'Leak authentication',
+  group: 'Statements',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of signing keys: published as a median or a max, the same
+  // signatures would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of ring keys that signed the statement: each signer contributes 1, and the sum is the number of distinct ring keys that signed. That is a count of people only if every key in the ring belongs to a different person. Bounded to 0-100 by rank validation.',
+      direction: 'count',
+      // Exactly 1, and required, so the sum is the number of signing keys
+      contribution: { min: 1, max: 1, integer: true, required: true },
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the proof as showing that holders of keys in the ring signed the statement, not who wrote it, that what it describes happened, or that any document it quotes is genuine.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys in the accepted ring signed the same statement event, and the published count matches their signatures.',
+      'Each signature is exactly 1, so the published count equals the number of distinct keys that signed.',
+    ],
+    proofLimitations: [
+      ...statementLimitations,
+      'It does not show that the signers are insiders, or different people: that holds only as far as every key in the ring belongs to a different insider, which the reader must check key by key.',
+      'It hides which ring keys signed only from someone who cannot make the key holders prove what they signed: a member who did not sign can prove it, so the signers are whoever cannot.',
+      'It does not hide the statement\'s wording or timing, or the network it was signed and sent from, and it puts every other member of the ring under suspicion.',
+    ],
+    recommendedActions: [
+      'Show the statement as signed by N keys of a named ring, publish how each ring key was tied to an insider, and treat what it says as a claim to investigate.',
+    ],
+    requiredControls: [
+      ...statementControls,
+      {
+        risk: 'A ring the signers chose can hold keys they made, or keys of outsiders, so one person can look like several insiders.',
+        control: 'Accept the ring only when every key is tied to a different insider by a record the signers do not control, such as a staff directory or NIP-05 names under the organisation\'s domain.',
+      },
+      {
+        risk: 'Signing needs the raw private key, and the other members of the ring did not agree to become suspects.',
+        control: 'Sign on a device the organisation does not control, and weigh the harm to the other members of the ring before publishing.',
+      },
+      {
+        risk: 'The statement can identify its author whatever the ring hides.',
+        control: 'Remove metadata and identifying detail, publish through a channel that hides the network it came from, and leave time between signing and publishing.',
+      },
+    ],
+  }),
+})
+
+export const MULTI_SOURCE_CONFIRMATION_PROFILE = profile({
+  id: 'multi-source-confirmation',
+  title: 'Multi-source confirmation',
+  group: 'Statements',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of confirmations: published as a median or a max, the same
+  // confirmations would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of confirmations of the claim: a source who confirms it from their own knowledge contributes 1, and the sum is the number of distinct ring keys that confirmed. A source who cannot confirm does not sign. Bounded to 0-100 by rank validation.',
+      direction: 'count',
+      // Exactly 1, and required, so the sum is the number of confirmations
+      contribution: { min: 1, max: 1, integer: true, required: true },
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a confirmation count as the number of anonymous sources behind a claim, not as a fact-check or as evidence that the sources are independent of each other.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys in the accepted source ring confirmed the same claim event, and the published count matches their confirmations.',
+      'Each confirmation is exactly 1, so the published count equals the number of distinct keys that confirmed.',
+    ],
+    proofLimitations: [
+      ...statementLimitations,
+      'It does not show the sources are independent of each other: they may share one account of events, and one person may hold more than one key in the ring.',
+      'It does not show the claim is true, or how each source knows it.',
+      'It does not hide the sources from anyone who can make the ring\'s members prove what they signed, and a published ring shows who the reporter thought might know.',
+    ],
+    recommendedActions: [
+      'Hand the proof to the editor with the claim, report it as N sources from a named ring, and keep the reporter\'s own checks and the subject\'s right of reply outside the proof.',
+    ],
+    requiredControls: [
+      ...statementControls,
+      {
+        risk: 'One person holding several keys in the ring counts as several sources.',
+        control: 'Build the ring only from keys the reporter has tied to different people, and keep that record out of anything published.',
+      },
+      {
+        risk: 'A published ring tells the organisation which of its people the reporter thought could know.',
+        control: 'Keep the proof between the reporter and the editor, include people in the ring who were not approached, and publish the proof only where every source accepts that risk.',
+      },
+    ],
+  }),
+})
+
+export const FIELD_INCIDENT_CONFIRMATIONS_PROFILE = profile({
+  id: 'field-incident-confirmations',
+  title: 'Field confirmations of an incident',
+  group: 'Statements',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of confirmations: published as a median or a max, the same
+  // confirmations would read as 1.
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of field confirmations: a monitor who saw the incident the report describes contributes 1, and the sum is the number of distinct monitors who confirmed it. A monitor who was not there, or saw it differently, does not sign. Bounded to 0-100 by rank validation.',
+      direction: 'count',
+      // Exactly 1, and required, so the sum is the number of confirmations
+      contribution: { min: 1, max: 1, integer: true, required: true },
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the count as monitors confirming what a report describes, not as an investigation of the incident or of who was responsible for it.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted monitor roster confirmed the same incident report event, and the published count matches their confirmations.',
+      'Each confirmation is exactly 1, so the published count equals the number of distinct monitors who confirmed.',
+    ],
+    proofLimitations: [
+      ...statementLimitations,
+      'It does not show the monitors were present, saw the same thing, or are right about it.',
+      'It does not show that a monitor who did not confirm saw nothing, or disagrees.',
+      'It does not hide when or from which network a monitor sent a confirmation, and the ring shows the roster to anyone who reads the event.',
+    ],
+    recommendedActions: [
+      'Show the report as confirmed by N monitors of a named roster, keep the monitors\' evidence in a separate channel, and leave responsibility for the incident to a later investigation.',
+    ],
+    requiredControls: [
+      ...statementControls,
+      {
+        risk: 'The ring shows the monitor roster to anyone who reads the event, including the people the monitors report on.',
+        control: 'Enrol per-circle keys that do not show monitors\' main identities, and publish who curates the roster rather than who is on it.',
+      },
+      {
+        risk: 'Sending a confirmation from the field can reveal where a monitor is.',
+        control: 'Collect confirmations over a channel that hides the network and location, and publish them together after the monitors have moved on.',
+      },
+      {
+        risk: 'A report that describes more than one thing draws confirmations for parts a monitor did not see.',
+        control: 'Confirm only a report that describes one incident, with its place and time, and file any correction as a new report.',
+      },
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -1302,6 +1990,16 @@ export const USE_CASE_PROFILES = [
   RELEASE_MERGE_SIGNOFF_QUORUMS_PROFILE,
   MODEL_DATASET_FIRMWARE_REVIEW_PROFILE,
   MAINTAINER_KEY_CONCERNS_PROFILE,
+  MISCONDUCT_REPORTS_THRESHOLD_PROFILE,
+  SCAM_PAYEE_FLAGS_PROFILE,
+  HAZARD_NEAR_MISS_REPORTS_PROFILE,
+  COUNTERFEIT_PRODUCT_SAFETY_REPORTS_PROFILE,
+  CENSORSHIP_OUTAGE_SIGHTINGS_PROFILE,
+  PETITIONS_OPEN_LETTERS_PROFILE,
+  CO_SIGNED_ADVISORIES_STATEMENTS_PROFILE,
+  LEAK_AUTHENTICATION_PROFILE,
+  MULTI_SOURCE_CONFIRMATION_PROFILE,
+  FIELD_INCIDENT_CONFIRMATIONS_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

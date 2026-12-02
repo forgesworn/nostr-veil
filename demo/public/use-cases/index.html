@@ -596,7 +596,7 @@
               <span>NIP-85 subject routes</span>
             </span>
             <span class="hero-metric">
-              <strong>27</strong>
+              <strong>37</strong>
               <span>worked use cases</span>
             </span>
             <span class="hero-metric">
@@ -627,13 +627,13 @@
           <article class="route-card">
             <span class="kind">30382</span>
             <h3>User assertion</h3>
-            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, pubkey-backed sources, and DVMs or paid services with a Nostr key.</p>
+            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, pubkey-backed sources, DVMs or paid services with a Nostr key, and people reported for misconduct.</p>
             <p><code>aggregateContributions</code></p>
           </article>
           <article class="route-card">
             <span class="kind">30383</span>
             <h3>Event assertion</h3>
-            <p>Claims, reports, announcements, grant proposals, credentials, and other single-event artefacts.</p>
+            <p>Claims, reports, announcements, grant proposals, credentials, open letters, statements, and other single-event artefacts.</p>
             <p><code>aggregateEventContributions</code></p>
           </article>
           <article class="route-card">
@@ -645,7 +645,7 @@
           <article class="route-card">
             <span class="kind">30385</span>
             <h3>NIP-73/external identifier assertion</h3>
-            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, and agent tools.</p>
+            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, and flagged payees, product batches, hazards, and relay sightings.</p>
             <p><code>aggregateIdentifierContributions</code></p>
           </article>
         </div>
@@ -742,7 +742,9 @@
             <a href="#infrastructure">Infrastructure</a>
             <a href="#supply-chain">Supply chain</a>
             <a href="#markets">Markets</a>
+            <a href="#flags">Flags</a>
             <a href="#governance">Governance</a>
+            <a href="#statements">Statements</a>
             <a href="#future">Future profiles</a>
           </nav>
 
@@ -1169,6 +1171,99 @@
               </div>
             </section>
 
+            <section id="flags" class="case-group">
+              <div class="group-head">
+                <h3>Flags and warnings</h3>
+                <p>A flag surfaces only once enough distinct members have raised it. The proof counts them, hides who they are only while the ring is well above the count and the collector cannot see who sent each flag, and does not show the flag is right.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Conduct</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Misconduct reports that surface at a threshold</h4>
+                  <p>Members of a community, conference, or project report a person, and the count goes to a conduct committee only once several have reported.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30382 / reported pubkey</span>
+                    <span>Helper: aggregateContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a ring well above the threshold, collection that does not show who sent each report, keys no other circle uses, a conduct process, and appeal.</div>
+                  <div class="case-links">
+                    <a href="./misconduct-reports-threshold/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Payments</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Scam payee flags</h4>
+                  <p>Member firms or traders flag a Lightning address used in a scam, so a wallet can warn before paying.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / Lightning address, k 9734</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a ring well above the threshold, collection that does not show who sent each flag, an appeal route for the payee, and a check of the address at payment time.</div>
+                  <div class="case-links">
+                    <a href="./scam-payee-flags/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Safety</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Hazard and near-miss reports</h4>
+                  <p>Staff report a hazard at a place, machine, or procedure for the month, and the median severity surfaces once several have reported it.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / register entry and month, k 1984</span>
+                    <span>Helper: aggregateIdentifierContributions, median</span>
+                  </div>
+                  <div class="requirement">Requires a no-blame policy, a site register, coarse severity steps, a ring well above the threshold, and collection that does not show who sent each report.</div>
+                  <div class="case-links">
+                    <a href="./hazard-near-miss-reports/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Products</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Counterfeit and product-safety reports</h4>
+                  <p>Pharmacists or inspectors report a product batch they suspect is counterfeit or unsafe, and the count goes to the manufacturer and the regulator.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / GS1 Digital Link URI, k web</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a ring well above the threshold, collection that does not show who sent each report, quarantine while the batch is tested, and a route for the brand owner to answer.</div>
+                  <div class="case-links">
+                    <a href="./counterfeit-product-safety-reports/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Censorship</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Censorship and outage sightings</h4>
+                  <p>Vetted volunteers report a relay they cannot reach from a network on a day. The ring shows who is in the circle, and the proof hides who sighted the relay only while the ring is well above the count.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / relay, network, and day, k 30166</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires per-circle keys, a ring well above the threshold, Tor or another channel that does not show who sent each sighting, and key rotation.</div>
+                  <div class="case-links">
+                    <a href="./censorship-outage-sightings/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
             <section id="governance" class="case-group">
               <div class="group-head">
                 <h3>Governance and coordination</h3>
@@ -1206,6 +1301,99 @@
                   <div class="requirement">Requires reviewer criteria, conflict declarations, appeals, and milestone checks.</div>
                   <div class="case-links">
                     <a href="./grant-funding-proposal-review/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="statements" class="case-group">
+              <div class="group-head">
+                <h3>Collective statements</h3>
+                <p>Count who stands behind one event, such as a letter, a statement, or a report. The proof hides which members of the public ring signed only while the ring is well above the count and the collector cannot see who sent each signature.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Petitions</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Petitions and open letters</h4>
+                  <p>Members of a known roster sign an open letter, and the proof counts distinct signers. It does not show which members signed, unless every one of them did.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / letter event id</span>
+                    <span>Helper: aggregateEventContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a roster that can be public and stays well above the threshold, collection that does not show who sent each signature, and a pinned organiser key.</div>
+                  <div class="case-links">
+                    <a href="./petitions-open-letters/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Advisories</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Co-signed advisories and statements</h4>
+                  <p>A quorum of a named body, such as a project's maintainers, stands behind an advisory or statement without naming which members co-signed.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / statement event id</span>
+                    <span>Helper: aggregateEventContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires the body's key on the statement and as the accepted publisher, a body well above its quorum, and collection that does not show who sent each co-signature.</div>
+                  <div class="case-links">
+                    <a href="./co-signed-advisories-statements/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Disclosure</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Leak authentication</h4>
+                  <p>Readers can check that keys tied to an organisation signed a leaked statement, without seeing which. The cover is only as wide as the ring.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / statement event id</span>
+                    <span>Threshold: three keys, or one by deployment choice</span>
+                  </div>
+                  <div class="requirement">Requires every ring key tied to a different insider, a ring well above the count, collection that does not show the sender, and members nobody can make show their keys.</div>
+                  <div class="case-links">
+                    <a href="./leak-authentication/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Sources</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Multi-source confirmation</h4>
+                  <p>Insiders confirm a reporter's claim, and the editor checks how many distinct ring keys confirmed without learning whose.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / claim event id</span>
+                    <span>Threshold: three, or two by deployment choice</span>
+                  </div>
+                  <div class="requirement">Requires keys tied to different people, a ring well above the count, the proof kept with the editor, and collection that does not show the sender where the reporter should not know.</div>
+                  <div class="case-links">
+                    <a href="./multi-source-confirmation/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Monitoring</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Field confirmations of an incident</h4>
+                  <p>Monitors in the field confirm an incident report, and readers see how many confirmed without learning which monitors were there.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / report event id</span>
+                    <span>Helper: aggregateEventContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires per-circle keys, a roster well above the threshold, collection that hides location and sender, single-incident reports, and delayed publication.</div>
+                  <div class="case-links">
+                    <a href="./field-incident-confirmations/">Worked example</a>
                   </div>
                 </article>
               </div>

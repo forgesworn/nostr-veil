@@ -27,12 +27,13 @@ profile.
   count of ayes. Because `rank` is validated as 0–100, the aye-count must stay
   within 100, so the sum tally suits boards, committees, and panels (the
   small-electorate boardroom setting) rather than mass ballots.
-- For a petition or approval count, read `distinctSigners`, the number of
-  distinct signatories, instead of a summed `rank`, so the count is not limited
-  to the 0–100 range. It is still limited by event size: each signature carries
+- For an approval count, read `distinctSigners`, the number of distinct
+  signatories. It is limited by event size: each signature carries
   one response per ring member, so an event grows with ring size times signers
   (see *Operational requirements*). Multi-choice and ranked ballots are not
   supported yet; see *What a full profile still needs*.
+- A petition or an open letter has a profile of its own, which counts
+  signatures only: see [petitions and open letters](./petitions-open-letters.md).
 
 ## Subject design
 

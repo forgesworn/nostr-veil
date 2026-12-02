@@ -25,7 +25,7 @@ should include:
   far ahead of the verifier's clock that may be (`maxFutureSeconds`). An event
   dated ahead would otherwise stay fresh until that date plus the window;
 - the aggregate function, which the built-in profiles pin (`median`, or `sum`
-  for a tally) and a policy can replace with `aggregate`;
+  for a tally or a count of signers) and a policy can replace with `aggregate`;
 - metric bounds and required metrics, which apply to the published aggregate;
 - bounds on each contribution (`contributionBounds`) for any aggregate but
   `median`, where one member's value can move the result;

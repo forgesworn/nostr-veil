@@ -300,7 +300,7 @@ describe('adversarial use-case deployment checks', () => {
     }
   })
 
-  it('rejects cryptographic and subject-binding tampering for every use case', { timeout: 30_000 }, () => {
+  it('rejects cryptographic and subject-binding tampering for every use case', { timeout: 60_000 }, () => {
     const attacks = [
       ['tampered metric', tamperPublishedMetric],
       ['wrong d-tag subject', useWrongSubject],
