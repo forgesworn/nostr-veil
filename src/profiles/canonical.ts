@@ -1,5 +1,6 @@
 import { withoutTrailingSlashes } from './trim.js'
 import type { SubjectFormat } from './types.js'
+import { canonicalBareHost, canonicalHost, urlHostHoldsSharpSAsSs } from './host.js'
 import { hostReadsBack, hostnameSetTo, writtenCredentials, writtenPort, writtenQuery } from './url.js'
 
 const HEX64_RE = /^[0-9a-f]{64}$/
@@ -76,11 +77,24 @@ function canonicalUrl(value: string, label: string, allowedProtocols: string[]):
     throw new Error(`${label} must not contain username or password`)
   }
   // Written from the parsed URL's parts, which are only read: the query and
-  // the fragment are left out
+  // the fragment are left out, and the path's trailing slashes
+  const host = ruledHost(url, urlHostname(url, label), label, value)
+  return `${protocol}//${host}${writtenPort(url)}${withoutTrailingSlashes(url.pathname)}`
+}
+
+/** A parsed URL's hostname without one trailing dot, which the parser must read back as itself */
+function urlHostname(url: URL, label: string): string {
   const hostname = hostnameSetTo(url, normaliseHostname(url.hostname))
-  if (!hostReadsBack(protocol, hostname)) throw new Error(`${label} must have a valid hostname`)
-  const serialised = `${protocol}//${hostname}${writtenPort(url)}${url.pathname}`
-  return serialised.endsWith('/') ? serialised.slice(0, -1) : serialised
+  if (!hostReadsBack(url.protocol, hostname)) throw new Error(`${label} must have a valid hostname`)
+  return hostname
+}
+
+/** A URL's hostname read by the host rule, which the parser must read back as itself */
+function ruledHost(url: URL, hostname: string, label: string, given: string): string {
+  if (urlHostHoldsSharpSAsSs(given)) throw new Error(`${label} must be a hostname`)
+  const host = canonicalHost(hostname, label)
+  if (!hostReadsBack(url.protocol, host)) throw new Error(`${label} must have a valid hostname`)
+  return host
 }
 
 function parseNameAtDomain(rawValue: string, label: string): { name: string, domain: string } {
@@ -89,7 +103,9 @@ function parseNameAtDomain(rawValue: string, label: string): { name: string, dom
   if (name === '' || domain === undefined || domain === '' || extra.length > 0 || /\s/.test(raw)) {
     throw new Error(`${label} must be name@domain`)
   }
-  return { name, domain: normaliseHostname(domain) }
+  // An empty host, or one with a run of dots or a space, is refused first
+  normaliseHostname(domain)
+  return { name, domain: canonicalBareHost(domain, label, `${label} must be name@domain`) }
 }
 
 function normaliseEndpoint(endpoint: string, label: string): string {
@@ -99,7 +115,16 @@ function normaliseEndpoint(endpoint: string, label: string): string {
   }
   const value = raw.replace(/\/$/, '')
   if (value.includes('/')) throw new Error(`${label} must be a hostname or URL`)
-  return normaliseHostname(value)
+  // An empty host, or one with a run of dots or a space, is refused first
+  normaliseHostname(value)
+  // A bare endpoint is a host, with a port where one is given
+  const parts = /^(\[[^\]]*\]\.?|[^:]*)(?::([0-9]+))?$/.exec(value.trim())
+  if (parts === null) throw new Error(`${label} must be a hostname or URL`)
+  const host = canonicalBareHost(parts[1], label, `${label} must be a hostname or URL`)
+  if (parts[2] === undefined) return host
+  const port = Number(parts[2])
+  if (port < 1 || port > 65535) throw new Error(`${label} must be a hostname or URL`)
+  return `${host}:${port}`
 }
 
 /** Canonical 64-char lowercase hex pubkey subject. */
@@ -130,27 +155,41 @@ export function canonicalRelaySubject(relay: string): string {
     throw new Error('relay subject must use ws:// or wss://')
   }
   // Written from the parsed URL's parts, which are only read: the fragment is
-  // left out
-  const hostname = hostnameSetTo(url, normaliseHostname(url.hostname))
-  if (!hostReadsBack(url.protocol, hostname)) throw new Error('relay subject must have a valid hostname')
-  const serialised = `${url.protocol}//${writtenCredentials(url)}${hostname}${writtenPort(url)}${url.pathname}${writtenQuery(url)}`
-  return `relay:${serialised.endsWith('/') && url.search === '' ? serialised.slice(0, -1) : serialised}`
+  // left out, and a path with no query after it drops its trailing slashes
+  const host = ruledHost(url, urlHostname(url, 'relay subject'), 'relay subject', raw)
+  const query = writtenQuery(url)
+  const path = query === '' ? withoutTrailingSlashes(url.pathname) : url.pathname
+  return `relay:${url.protocol}//${writtenCredentials(url)}${host}${writtenPort(url)}${path}${query}`
 }
 
-/** Canonical NIP-05 identifier subject. Domain is lowercased; local part is preserved. */
+/**
+ * Canonical NIP-05 identifier subject. The domain is written as every subject
+ * host is, in lower case without a trailing dot and in its xn-- form where it
+ * is in another script; the local part is kept as given.
+ */
 export function canonicalNip05Subject(identifier: string): string {
   const raw = stripPrefix(trimRequired(identifier, 'nip05 identifier'), 'nip05:')
   const { name, domain } = parseNameAtDomain(raw, 'NIP-05 subject')
   return `nip05:${name}@${domain}`
 }
 
-/** Canonical domain identifier subject: `domain:example.com`. */
+/**
+ * Canonical domain identifier subject: `domain:example.com`.
+ *
+ * Takes a bare host, with at most one trailing `/`, or a URL, of which only
+ * the host is kept.
+ */
 export function canonicalDomainSubject(domain: string): string {
   const raw = stripPrefix(trimRequired(domain, 'domain'), 'domain:')
-  const hostname = raw.includes('://')
-    ? new URL(raw).hostname
-    : raw
-  return `domain:${normaliseHostname(hostname)}`
+  if (raw.includes('://')) {
+    const url = new URL(raw)
+    const hostname = hostnameSetTo(url, normaliseHostname(url.hostname))
+    if (urlHostHoldsSharpSAsSs(raw)) throw new Error('domain must be a hostname')
+    return `domain:${canonicalHost(hostname, 'domain')}`
+  }
+  // An empty host, or one with a run of dots or a space, is refused first
+  normaliseHostname(raw)
+  return `domain:${canonicalBareHost(raw.replace(/\/$/, ''), 'domain', 'domain must be a hostname or URL')}`
 }
 
 /** Canonical npm package release subject: `npm:package@version`. */
@@ -202,20 +241,22 @@ export function canonicalGitRepositorySubject(repository: string, ref?: string):
   }
   // Written from the parsed URL's parts, which are only read: the query and
   // the fragment are left out
-  const hostname = hostnameSetTo(url, normaliseHostname(url.hostname))
-  if (!hostReadsBack(url.protocol, hostname)) throw new Error('git repository subject must have a valid hostname')
+  const hostname = urlHostname(url, 'git repository subject')
   let pathname = withoutTrailingSlashes(url.pathname)
   if (pathname.endsWith('.git')) pathname = pathname.slice(0, -'.git'.length)
   if (pathname === '' || pathname === '/' || /\s/.test(pathname)) {
     throw new Error('git repository subject must include a repository path')
   }
-  // The path as a URL writes it, which resolves a dot segment it now ends in
-  const path = new URL(`${url.protocol}//${hostname}${pathname}`).pathname
-  const serialised = `${url.protocol}//${hostname}${writtenPort(url)}${path}`.replace(/\/$/, '')
   const refSuffix = repositoryRef === undefined
     ? ''
     : `@${trimNoWhitespace(repositoryRef, 'git ref')}`
-  return `git:${serialised}${refSuffix}`
+  const host = ruledHost(url, hostname, 'git repository subject', repositoryUrl)
+  // The path as a URL writes it, which resolves a dot segment it now ends in,
+  // without the trailing slashes that leaves
+  const path = withoutTrailingSlashes(new URL(`${url.protocol}//${host}${pathname}`).pathname)
+  if (path === '') throw new Error('git repository subject must include a repository path')
+  if (path.endsWith('.git')) throw new Error('git repository subject must not end in .git twice')
+  return `git:${url.protocol}//${host}${writtenPort(url)}${path}${refSuffix}`
 }
 
 /** Canonical GitHub repository or revision subject. Owner and repo are lowercased. */
@@ -250,7 +291,10 @@ export function canonicalNip96Subject(endpoint: string): string {
 
 /** Canonical vendor identifier subject scoped to a marketplace hostname. */
 export function canonicalVendorSubject(marketplace: string, vendorId: string): string {
-  return `vendor:${normaliseHostname(marketplace)}:${trimNoWhitespace(vendorId, 'vendor id')}`
+  // An empty host, or one with a run of dots or a space, is refused first
+  normaliseHostname(marketplace)
+  const id = trimNoWhitespace(vendorId, 'vendor id')
+  return `vendor:${canonicalBareHost(marketplace, 'marketplace', 'marketplace must be a hostname')}:${id}`
 }
 
 /** Canonical source identifier subject scoped to an application namespace. */
@@ -315,7 +359,8 @@ function canonicalServiceSubjectFromSubject(subject: string): string {
 function canonicalVendorSubjectFromSubject(subject: string): string {
   if (!subject.startsWith('vendor:')) throw new Error('vendor subject must start with vendor:')
   const rest = subject.slice('vendor:'.length)
-  const separator = rest.indexOf(':')
+  // A marketplace given as an IPv6 address holds colons of its own, inside brackets
+  const separator = rest.startsWith('[') ? rest.indexOf(']:') + 1 : rest.indexOf(':')
   if (separator <= 0 || separator === rest.length - 1) {
     throw new Error('vendor subject must be vendor:marketplace:vendor-id')
   }

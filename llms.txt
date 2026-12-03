@@ -139,6 +139,15 @@ endpoints, NIP-05, domains, LNURLp, NIP-96, npm packages, package artefact
 digests, git repositories, GitHub repositories, maintainers, vendors, sources,
 and method-scoped credential verifiers. Prefer those helpers before signing so
 every contributor scores the same verifier-compatible identifier.
+They read every host by one rule: lower case without a trailing dot, a name in
+another script in its `xn--` form, and an IP address as the URL parser writes
+it. A bare host that holds anything but the host, such as a port, a path, a
+query or a user part, is refused, except that the domain and service helpers
+take one trailing `/`, and a bare service endpoint may give a port, written as
+a number from 1 to 65535. A host that holds a capital sharp S (U+1E9E) is
+refused where the runtime's URL parser writes it as `ss`, as other runtimes
+write it as `ß`. The verifiers read a subject only in the form its helper
+writes.
 
 ## Options and Types
 
@@ -335,8 +344,7 @@ as it is, and a `then` method of its own is never called. A given count, flag
 or URL counts only as written: a vulnerability count other than 0, an `ok` or
 `reachable` other than `true`, a findings list that is not empty, a URL that
 is not a string, a probe URL that is not `https:`, or whose host as
-the URL parser writes it is not the subject's domain as written (write a
-domain in other scripts in its `xn--` form), a
+the URL parser writes it is not the subject's domain, a
 status or review count that is not a whole number, a review requirement
 below 0, or a review of no items, fails, and one left out reads as before.
 Provenance needs an `integrity` or a `shasum` that is a string that is not

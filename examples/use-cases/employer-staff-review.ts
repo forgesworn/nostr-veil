@@ -18,10 +18,9 @@ import {
 const slug = 'employer-staff-review'
 
 // The subject is the employer, an organisation, by the domain it trades under.
-// canonicalDomainSubject lower-cases the host and drops a trailing dot, but it
-// keeps a www. prefix, keeps a path given without a scheme, and keeps a host in
-// another script as written, so pass it the bare host the employer uses for its
-// website and staff email, in its xn-- form where it is in another script. The
+// canonicalDomainSubject lower-cases the host, drops a trailing dot, and writes
+// a host in another script in its xn-- form, but it keeps a www. prefix, so pass
+// it the bare host the employer uses for its website and staff email. The
 // domain is made up. The k value and the bound on each rank are this profile's,
 // read from the profile. The ring is formed for this employer's staff: a
 // curator the staff trust, not the employer, checks each member's employment

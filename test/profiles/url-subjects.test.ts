@@ -214,7 +214,6 @@ describe('URL subjects keep the form they are written in', () => {
     ['wss://user:pw@relay.example.com', 'relay:wss://user:pw@relay.example.com'],
     ['wss://relay.example.com/?', 'relay:wss://relay.example.com/?'],
     ['wss://user@relay.example.com:7777/path/?', 'relay:wss://user@relay.example.com:7777/path/?'],
-    ['wss://example.1../path', 'relay:wss://example.1../path'],
   ])('writes the relay %s as %s', async (input, expected) => {
     const { result, set } = await withPartsWatched(() => canonicalRelaySubject(input))
     expect(set).toStrictEqual([])
@@ -228,7 +227,6 @@ describe('URL subjects keep the form they are written in', () => {
     ['http://upload.example.com/', 'nip96:http://upload.example.com'],
     ['https://[2001:db8::1]/', 'nip96:https://[2001:db8::1]'],
     ['https://upload.example.com./', 'nip96:https://upload.example.com'],
-    ['https://example.1..', 'nip96:https://example.1..'],
   ])('writes the NIP-96 endpoint %s as %s', async (input, expected) => {
     const { result, set } = await withPartsWatched(() => canonicalNip96Subject(input))
     expect(set).toStrictEqual([])
@@ -276,7 +274,6 @@ describe('URL subjects keep the form they are written in', () => {
     ['nip05:alice@example.com', 'https://example.com/.well-known/nostr.json?name=alice'],
     ['nip05:a+b@Example.COM', 'https://example.com/.well-known/nostr.json?name=a%2Bb'],
     ['nip05:_@example.com', 'https://example.com/.well-known/nostr.json?name=_'],
-    ['nip05:alice@example.com?name=x#f', 'https://example.com/?name=alice#f/.well-known/nostr.json'],
   ])('fetches the NIP-05 document for %s from %s', async (subject, url) => {
     const fetched: string[] = []
 
@@ -284,6 +281,14 @@ describe('URL subjects keep the form they are written in', () => {
 
     expect(set).toStrictEqual([])
     expect(fetched).toStrictEqual([url])
+  })
+
+  it('fetches no NIP-05 document for a name whose domain holds a query and a fragment', async () => {
+    const fetched: string[] = []
+
+    await expect(fetchNip05DocumentEvidence('nip05:alice@example.com?name=x#f', { fetch: documentFetch(fetched) })).rejects.toThrow()
+
+    expect(fetched).toStrictEqual([])
   })
 })
 

@@ -787,7 +787,9 @@ appeal, and publish it on public relays only if that process decides to. See
 
 - Use: kind 30385 identifier assertion, with `k = 9734`.
 - Subject: a Lightning address with its name in lower case, such as
-  `lnurlp:refunds@payouts.example`. The helper lower-cases only the domain.
+  `lnurlp:refunds@payouts.example`. The helper writes the domain in lower case
+  without a trailing dot, in its `xn--` form where it is in another script, and
+  keeps the name as given.
 - Canonical helper: `canonicalLnurlpSubject`.
 - Helper: `contributeIdentifierAssertion` and
   `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
@@ -1288,8 +1290,7 @@ Accept only the circle formed for the community the moderator serves. See
 - Use: kind 30385 identifier assertion, with `k = 40004`.
 - Subject: the employer's domain, such as `domain:employer.example`.
 - Canonical helper: `canonicalDomainSubject`, given the bare host: it keeps a
-  `www.` prefix and a path given without a scheme, and a host in another script
-  as written, so write such a host in its `xn--` form.
+  `www.` prefix, and writes a host in another script in its `xn--` form.
 - Helper: `contributeIdentifierAssertion` and
   `aggregateIdentifierContributions`.
 - Metric: `rank` in coarse steps: 100 would recommend working there, 50 would
@@ -1309,8 +1310,7 @@ See [employers](./use-case-pages/employer-staff-review.md).
 - Use: kind 30385 identifier assertion, with `k = 40005`.
 - Subject: the domain the business trades under, such as
   `domain:lettings.example`.
-- Canonical helper: `canonicalDomainSubject`, given the bare host, in its
-  `xn--` form where it is in another script.
+- Canonical helper: `canonicalDomainSubject`, given the bare host.
 - Helper: `contributeIdentifierAssertion` and
   `aggregateIdentifierContributions`.
 - Metric: `rank` in coarse steps: 100 kept to what the tenancy or the job

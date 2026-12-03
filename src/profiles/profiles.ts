@@ -2834,8 +2834,8 @@ export const EMPLOYER_STAFF_REVIEW_PROFILE = profile({
         control: 'Name no manager or other person in the subject, the scale, or the assertion, and treat a score of an employer run by one person as a score of that person.',
       },
       {
-        risk: 'A domain can change hands, an employer can trade under several, and canonicalDomainSubject keeps a www. prefix and a path given without a scheme, and keeps a host in another script as written but gives its xn-- form when given a URL.',
-        control: 'Pass canonicalDomainSubject the bare host the employer uses for its website and staff email, in its xn-- form where it is in another script, check over HTTPS that the domain is still the employer\'s before acting, and score each domain it trades under as a subject of its own.',
+        risk: 'A domain can change hands, an employer can trade under several, and canonicalDomainSubject keeps a www. prefix.',
+        control: 'Pass canonicalDomainSubject the bare host the employer uses for its website and staff email, check over HTTPS that the domain is still the employer\'s before acting, and score each domain it trades under as a subject of its own.',
       },
       roleMetricControl,
       roleFreshnessControl,
@@ -2905,8 +2905,8 @@ export const LETTING_AGENT_CONTRACTOR_REVIEW_PROFILE = profile({
         control: 'Have a curator the tenants trust, such as a tenants\' union, admit keys to the ring, and keep the business\'s owners and staff out of it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
       },
       {
-        risk: 'A domain can change hands, a business can trade under several, and canonicalDomainSubject keeps a www. prefix and a path given without a scheme, and keeps a host in another script as written but gives its xn-- form when given a URL.',
-        control: 'Pass canonicalDomainSubject the bare host the business uses for its website and email, in its xn-- form where it is in another script, check over HTTPS that the domain is still the business\'s before acting, and score each domain it trades under as a subject of its own.',
+        risk: 'A domain can change hands, a business can trade under several, and canonicalDomainSubject keeps a www. prefix.',
+        control: 'Pass canonicalDomainSubject the bare host the business uses for its website and email, check over HTTPS that the domain is still the business\'s before acting, and score each domain it trades under as a subject of its own.',
       },
       roleMetricControl,
       roleFreshnessControl,
