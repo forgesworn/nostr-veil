@@ -235,8 +235,10 @@ weights, data sets, and firmware images through their NIP-94 file metadata
 event (kind 1063), statements whose message is how many members signed them:
 petitions and open letters, co-signed advisories and statements, leaked
 statements, multi-source confirmation of a claim, and field confirmations of an
-incident report, and implementers' stances on a protocol proposal sent as a
-NIP-34 patch or pull request. Use `aggregateAddressableContributions` for
+incident report, implementers' stances on a protocol proposal sent as a
+NIP-34 patch or pull request, evaluator panels' scores for a model output by the
+id of the event that carries it, such as a NIP-90 job result, and an agent
+fleet's flags on an event. Use `aggregateAddressableContributions` for
 long-form review, research, proposals, lists, labeler profiles, client apps by
 NIP-89 handler record, NIP-99 classified listings, NIP-72 moderated
 communities, and NIP-54 wiki entries and their competing forks; an addressable
@@ -248,24 +250,33 @@ ends, MCP servers, agent tools, and skills, counts of reproducible-build
 confirmations on a package digest, counts of release or merge sign-offs on a
 git commit, scam payee flags on Lightning addresses, hazard and near-miss
 reports, counterfeit and product-safety reports on GS1 batch URIs, censorship
-and outage sightings of relays, and other external identifiers. The
-confirmation, sign-off, concern, flag, and statement count profiles pin `sum`
-and bound each contribution to exactly 1
-(`{ min: 1, max: 1, integer: true, required: true }`), so the published count equals the number of distinct signers, while
-hazard reports publish the median of coarse severities. A count shows how many
-members raised it, not that it is right, and it hides who did only while the
-ring is well above the count (a count equal to the size of the ring shows that
-every member did) and the collector cannot see who sent each contribution. The
-kind 30385 `k` tag is the NIP-73 identifier type (`web`, `isbn`,
-`podcast:guid` and so on), and the built-in profiles use decimal `k`
-namespaces for subjects NIP-73 has no type for (`0` for application-private
-identifiers, `10002` for relays and services, `38172` for Cashu mints, `13194`
-for Lightning providers, `9734` for scam payees, `1984` for hazard reports,
-`30166` for relay sightings, `40000` for agent tools, `40001` for rebuild
-confirmations, and `40002` for sign-offs); the counterfeit and product-safety
-profile uses `web`, because its subject is a plain URL. Proof v2 binds `k`, so
-new built-in identifier profiles get a namespace of their own wherever their
-subjects overlap another profile's.
+and outage sightings of relays, relay reachability readings from probe
+committees, road hazard reports from vehicles and sensors, threat-intelligence
+sightings of a file by SHA-256, and other external identifiers. The
+confirmation, sign-off, concern, flag, report, sighting, and statement count
+profiles pin `sum` and bound each contribution to exactly 1
+(`{ min: 1, max: 1, integer: true, required: true }`), so the published count
+equals the number of distinct signers, while hazard reports publish the median
+of coarse severities. A count shows how many members raised it, not that it is
+right, and it hides who did only while the ring is well above the count (a
+count equal to the size of the ring shows that every member did) and the
+collector cannot see who sent each contribution. The kind 30385 `k` tag is the
+NIP-73 identifier type (`web`, `isbn`, `podcast:guid` and so on), and the
+built-in profiles use decimal `k` namespaces for subjects NIP-73 has no type
+for (`0` for application-private identifiers, `10002` for relays and services,
+`38172` for Cashu mints, `13194` for Lightning providers, `9734` for scam
+payees, `1984` for hazard reports, `30166` for relay sightings, `10166` for
+relay probe committees, `1063` for threat-intelligence sightings, `40000` for
+agent tools, `40001` for rebuild confirmations, `40002` for sign-offs, and
+`40003` for road hazard reports); the counterfeit and product-safety profile
+uses `web`, because its subject is a plain URL. Proof v2 binds `k`, so new
+built-in identifier profiles get a namespace of their own wherever their
+subjects overlap another profile's. The machine profiles (probe committees,
+evaluator panels, agent fleet flags, road hazard reports, and
+threat-intelligence sightings) take machines as members: a machine key costs
+nothing to mint, so what a count or a median shows rests on the curator's rule
+for admitting keys, and distinct keys are not distinct machines, models,
+operators, or sensors.
 Verifier and issuer legitimacy profiles answer "who verifies the verifier?" by
 scoring a method-scoped subject such as
 `verifier:proof-of-person:in-person:<pubkey>` before a community accepts

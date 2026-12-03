@@ -304,17 +304,18 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The forty-two atlas pages sit in seven of the patterns:
+The forty-seven atlas pages sit in eight of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
 | P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images, classifieds and single listings, clients who post jobs and bounties, moderated communities, wiki entries and competing forks, protocol proposals |
 | P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission |
-| P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings |
+| P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings, threat-intelligence sightings |
 | P4 | Anonymous group decisions |
 | P6 | Leak authentication, multi-source confirmation |
 | P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums, petitions and open letters, co-signed advisories and statements, field confirmations of an incident |
 | P10 | Federated moderation |
+| P13 | Relay reachability probe committees, evaluator panels for model outputs, agent fleet flags, road hazard reports from vehicles and sensors |
 
 ### P1. Consensus score on a subject
 
@@ -403,7 +404,7 @@ though not who sent them. Removing that trust is Research.
 | Redemption or withdrawal failures at a mint or custodian | Users | The mint or custodian identifier | It shows where you hold funds | Ready | curation. A false alarm can start a run |
 | Censorship and outage sightings from hostile networks | Vetted volunteers | An identifier with the target and date | Personal safety | Atlas, for relays: `unreachable:<date>:<network>:<relay>` under `k` 30166 | transport is the whole risk; roster |
 | Scam payee flags | Member firms or traders | A `web` URL, or a blockchain address identifier | Admitting you were targeted | Atlas, for Lightning addresses: `lnurlp:` subjects under `k` 9734. Not for on-chain addresses | legal; needs an appeal route |
-| Threat-intelligence sightings | Member organisations, one key each | An indicator hash as an identifier | Admitting a compromise | Ready | curation |
+| Threat-intelligence sightings | Member organisations, one key each | An indicator hash as an identifier | Admitting a compromise | Atlas, for files: `sighting:<UTC date>:sha256:<digest>` under `k` 1063, each sighting exactly 1 under `sum`. Domains, addresses and URLs are left out, as one can belong to a victim, and so is a file that names or singles out one organisation | curation; a published sighting tells the attacker its file was found |
 | Concerns about a maintainer or a key | Maintainers | The key's pubkey, on kind 30382. A forge account (`maintainer:` subject) is still scored by the release and package page | Confronting a colleague | Atlas, for Nostr keys | legal |
 | Emergency pause calls | A security council | An identifier for the system | Responders become targets | Ready | curation |
 | Counterfeit and product-safety reports | Professionals such as pharmacists or inspectors | A product identifier | Supplier retaliation | Atlas: the batch's GS1 Digital Link URI under `k` `web` | curation |
@@ -598,10 +599,10 @@ circle proves nothing.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Fleet anonymity: an instance acts and nobody learns which | An operator's fleet | Any | It stops instances being fingerprinted or targeted | Ready, per the AI agent atlas page | curation |
-| Oracle and probe committees: a median price, outcome or reachability | Independent nodes | An identifier with the period | A known node can be bribed or attacked | Ready as 0 to 100. Loose for raw prices | metric |
-| Evaluator panels: independent judge models score an output | Evaluators run by different operators | The output event | The evaluated party cannot tune to one judge | Ready | curation |
-| Vehicle and sensor reports: K distinct reporters confirm a road hazard | Vetted reporters | An agreed identifier built on a geohash, with the type and a time bucket | A report shows where you were | Ready | roster; transport |
+| Fleet anonymity: an instance acts and nobody learns which | An operator's fleet | Any | It stops instances being fingerprinted or targeted | Atlas, as agent fleet flags: an operator's instances flag an event id on kind 30383, each flag exactly 1 under `sum`. To outsiders the count is the operator's own statement: where each key's attestation names a distinct device, attested keys show how many devices hold the ring's keys, not that the operator did not direct them, and where outsiders rely on attestation it is published with the circle manifest | curation |
+| Oracle and probe committees: a median price, outcome or reachability | Independent nodes | An identifier with the period | A known node can be bribed or attacked | Atlas, for relay reachability: `probe:<UTC hour>:<relay>` under `k` 10166, the median of coarse shares of checks answered. Outcomes are Ready but need a pinned question format. Loose for raw prices | metric; a relay that can tell probes apart can match a low reading to its probe |
+| Evaluator panels: independent judge models score an output | Evaluators run by different operators | The output event | The evaluated party cannot tune to one judge | Atlas: the output event's id on kind 30383, such as a NIP-90 job result, the median of coarse rubric steps, with the rubric named in the circle manifest's purpose | curation; a producer that can run the panel's models can estimate each judge's score |
+| Vehicle and sensor reports: K distinct reporters confirm a road hazard | Vetted reporters | An agreed identifier built on a geohash, with the type and a time bucket | A report shows where you were | Atlas: `road:<geohash at precision 7>:<category>:<UTC hour>` under `k` 40003, each report exactly 1 under `sum` | roster; transport |
 
 ## What would unlock more
 

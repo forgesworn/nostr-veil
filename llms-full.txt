@@ -95,11 +95,13 @@ The shipped primitives cover these concrete shapes:
   signed them (petitions and open letters, co-signed advisories and statements,
   leaked statements, multi-source confirmation of a claim, and field
   confirmations of an incident report), and implementers' stances on a protocol
-  proposal sent as a NIP-34 patch (kind 1617), pull request (kind 1618), or pull
-  request update (kind 1619). Each statement signer contributes exactly 1 under
-  `sum`, so the published `rank` equals `distinctSigners`. A count equal to the
-  ring size shows that every member signed, and a collector who sees who sends
-  each signature knows who signed.
+  proposal sent as a NIP-34 patch (kind 1617), pull request (kind 1618), or
+  pull request update (kind 1619), evaluator panels' scores for a model output
+  by the id of the event that carries it, such as a NIP-90 job result, and an
+  agent fleet's flags on an event. Each statement signer contributes exactly 1
+  under `sum`, so the published `rank` equals `distinctSigners`. A count equal
+  to the ring size shows that every member signed, and a collector who sees who
+  sends each signature knows who signed.
 - Kind 30384 addressable assertions: long-form notes, research artefacts,
   grant applications, community lists, labeler profiles, moderation lists,
   client apps by their NIP-89 handler record (`31990:<app-pubkey>:<d-tag>`),
@@ -115,18 +117,21 @@ The shipped primitives cover these concrete shapes:
   reproducible-build confirmations on a package digest, counts of release or
   merge sign-offs on a git commit, scam payee flags on Lightning addresses,
   hazard and near-miss reports, counterfeit and product-safety reports on GS1
-  batch URIs, censorship and outage sightings of relays, and other external
-  identifiers. The `k` tag is the NIP-73 identifier type (`web`, `isbn`,
-  `podcast:guid` and so on); the built-in profiles use decimal `k` namespaces
-  for subjects NIP-73 has no type for: `0` for application-private
+  batch URIs, censorship and outage sightings of relays, relay reachability
+  readings from probe committees, road hazard reports from vehicles and
+  sensors, threat-intelligence sightings of a file by SHA-256, and other
+  external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
+  `isbn`, `podcast:guid` and so on); the built-in profiles use decimal `k`
+  namespaces for subjects NIP-73 has no type for: `0` for application-private
   identifiers, `10002` for relays and services, `38172` for Cashu mints,
   `13194` for Lightning providers, `9734` for scam payees, `1984` for hazard
-  reports, `30166` for relay sightings, `40000` for agent tools, `40001` for
-  rebuild confirmations, and `40002` for sign-offs. The counterfeit and
-  product-safety profile uses `web`, because its subject is a plain URL. Proof
-  v2 binds `k`, so a score cannot be moved to another namespace, and new
-  built-in identifier profiles get a namespace of their own wherever their
-  subjects overlap another profile's.
+  reports, `30166` for relay sightings, `10166` for relay probe committees,
+  `1063` for threat-intelligence sightings, `40000` for agent tools, `40001`
+  for rebuild confirmations, `40002` for sign-offs, and `40003` for road hazard
+  reports. The counterfeit and product-safety profile uses `web`, because its
+  subject is a plain URL. Proof v2 binds `k`, so a score cannot be moved to
+  another namespace, and new built-in identifier profiles get a namespace of
+  their own wherever their subjects overlap another profile's.
 - Flags and warnings: the misconduct, scam payee, counterfeit, and censorship
   profiles publish a count only once enough distinct members have raised a
   flag. Each flag is exactly 1 under `{ aggregate: 'sum' }`, with
@@ -143,6 +148,16 @@ The shipped primitives cover these concrete shapes:
   so the collector sets each publication's NIP-40 `expiration` shortly after
   the next is due; that bounds a count's life only while the collector is
   named in `acceptedPublishers`.
+- Machines as members: a probe committee's median reading of whether a relay
+  answered in an hour, an evaluator panel's median score for a model output,
+  and counts of an agent fleet's flags on an event, of road hazard reports from
+  enrolled vehicles and sensors in a geohash cell for an hour, and of
+  threat-intelligence sightings of a file on a day, each count bounded to
+  exactly 1 per contribution under `sum`. A machine key costs nothing to mint,
+  so what a count or a median shows rests on the curator's rule for admitting
+  keys, and distinct keys are not distinct machines, models, operators, or
+  sensors. The proof does not say which rubric or check a panel or committee
+  used, so name it in the circle manifest's `purpose`.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles.
 

@@ -596,7 +596,7 @@
               <span>NIP-85 subject routes</span>
             </span>
             <span class="hero-metric">
-              <strong>42</strong>
+              <strong>47</strong>
               <span>worked use cases</span>
             </span>
             <span class="hero-metric">
@@ -633,7 +633,7 @@
           <article class="route-card">
             <span class="kind">30383</span>
             <h3>Event assertion</h3>
-            <p>Claims, reports, announcements, grant proposals, credentials, open letters, statements, protocol proposals sent as NIP-34 patches or pull requests, and other single-event artefacts.</p>
+            <p>Claims, reports, announcements, grant proposals, credentials, open letters, statements, protocol proposals sent as NIP-34 patches or pull requests, model outputs scored by evaluator panels, events flagged by an agent fleet, and other single-event artefacts.</p>
             <p><code>aggregateEventContributions</code></p>
           </article>
           <article class="route-card">
@@ -645,7 +645,7 @@
           <article class="route-card">
             <span class="kind">30385</span>
             <h3>NIP-73/external identifier assertion</h3>
-            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, and flagged payees, product batches, hazards, and relay sightings.</p>
+            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, flagged payees, product batches, hazards, relay sightings, relay probe readings, road hazard reports, and file sightings.</p>
             <p><code>aggregateIdentifierContributions</code></p>
           </article>
         </div>
@@ -745,6 +745,7 @@
             <a href="#flags">Flags</a>
             <a href="#governance">Governance</a>
             <a href="#statements">Statements</a>
+            <a href="#machines">Machines</a>
             <a href="#future">Future profiles</a>
           </nav>
 
@@ -1476,6 +1477,99 @@
                   <div class="requirement">Requires per-circle keys, a roster well above the threshold, collection that hides location and sender, single-incident reports, and delayed publication.</div>
                   <div class="case-links">
                     <a href="./field-incident-confirmations/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="machines" class="case-group">
+              <div class="group-head">
+                <h3>Machines as members</h3>
+                <p>Probe nodes, judge models, agent instances, vehicles, sensors, and detection systems can sign too. A machine key costs nothing to mint, and distinct keys are not distinct machines, so what a count or a median of machine keys shows rests on the curator's rule for admitting them.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Probes</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Relay reachability probe committees</h4>
+                  <p>A committee of probe nodes publishes the median share of checks a relay answered in an hour, so a client reads several probes rather than trusting one monitor.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / relay and hour, k 10166</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a published check, one key per probe operator, probes that look like ordinary clients, no relay operator measuring their own relay, and a ring well above the threshold.</div>
+                  <div class="case-links">
+                    <a href="./relay-probe-committees/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Evaluators</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Evaluator panels for model outputs</h4>
+                  <p>Judge models run by different operators score one output, such as a NIP-90 job result, and the proof does not show which judge gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / output event id</span>
+                    <span>Helper: aggregateEventContributions</span>
+                  </div>
+                  <div class="requirement">Requires a published rubric named in the circle manifest, one key per operator, producers kept out of the panel, coarse scores, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./evaluator-panels/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Fleets</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Agent fleet flags</h4>
+                  <p>An operator's agent instances flag an event against published rules, and the flag surfaces only once several keys of the fleet have raised it, without showing which.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / flagged event id</span>
+                    <span>Helper: aggregateEventContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a key per instance that the collector does not hold, the count presented as the operator's own statement, a new ring when the rules change, flags on events rather than authors, and an appeal a person decides.</div>
+                  <div class="case-links">
+                    <a href="./agent-fleet-flags/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Roads</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Road hazard reports from vehicles and sensors</h4>
+                  <p>Enrolled vehicles or roadside sensors report a hazard in a geohash cell for an hour, and the count surfaces once several distinct keys have reported it.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / cell, category, and hour, k 40003</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires one enrolled key per vehicle or sensor, a published precision and category list, collection that shows neither network nor sender, and a ring well above the threshold.</div>
+                  <div class="case-links">
+                    <a href="./vehicle-sensor-hazard-reports/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Threat intel</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Threat-intelligence sightings</h4>
+                  <p>Member organisations of a sharing group report that a file, named by its SHA-256, turned up in their systems on a day, without showing which members were hit.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / file digest and day, k 1063</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires one key per member held in its sharing gateway, files by hash only and none that names or singles out one member, counts kept on the group's own relay, and a ring well above the threshold.</div>
+                  <div class="case-links">
+                    <a href="./threat-intel-sightings/">Worked example</a>
                   </div>
                 </article>
               </div>

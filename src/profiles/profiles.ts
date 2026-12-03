@@ -2270,6 +2270,387 @@ export const PROTOCOL_PROPOSAL_REVIEW_PROFILE = profile({
   }),
 })
 
+/**
+ * Machines as members: probe nodes, judge models, agent instances, vehicles,
+ * sensors, and the detection systems of member organisations. A machine key
+ * costs nothing to mint, and one holder can run many keys, so what a count or
+ * a median of machine keys means rests on the rule that admits each key.
+ */
+const machineLimitations = [
+  'It does not show the circle resists Sybils: a machine key costs nothing to mint, so that rests on the curator\'s rule for admitting keys.',
+  'It does not show the keys belong to distinct machines, models, operators, or sensors, or that they reached their values independently.',
+]
+
+const machineKeysControl = {
+  risk: 'A machine key costs nothing to mint, so a circle of machines is only as Sybil-resistant as the rule that admits its keys.',
+  control: 'Admit keys under a published enrolment rule, such as one key per operator or member organisation, per enrolled vehicle or sensor, or per instance whose hardware attests that it holds its key, and name the curator who applies it.',
+}
+
+const distinctKeysControl = {
+  risk: 'Distinct keys are not distinct machines, models, operators, or sensors, and whoever holds several keys of the ring can meet the threshold alone.',
+  control: 'Publish what one key stands for, such as one probe operator, one instance, one vehicle, or one member organisation, admit one key for each, and do not read the threshold as agreement between independent sources.',
+}
+
+const scoreWindowControl = {
+  risk: 'Under the profile\'s 300-second window a score goes stale five minutes after the created_at its publisher set, and anyone who republishes the event can leave out its NIP-40 expiration tag.',
+  control: 'Raise maxAgeSeconds in the deployment policy where a score should persist, and pin the publisher in acceptedPublishers so that an expiration tag holds.',
+}
+
+/**
+ * Independent probe nodes check whether a relay answers, and the median of
+ * their readings for one hour is published. NIP-66 asks clients not to trust
+ * a single monitor: the assertion carries several probes' readings, the
+ * number of distinct probes, and a median that one extreme reading does not
+ * decide.
+ */
+export const RELAY_PROBE_COMMITTEES_PROFILE = profile({
+  id: 'relay-probe-committees',
+  title: 'Relay reachability probe committees',
+  group: 'Machines',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-66's kind for a relay monitor announcement, in which a monitor states
+  // the checks it runs on relays and how often it publishes what it finds.
+  // Here it is a nostr-veil profile namespace, not a NIP-73 type.
+  subjectTagValue: '10166',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Share of a probe\'s checks in the hour that the relay answered, under the check and timeout the committee publishes, in coarse steps because every reading is public: 100 every check, 75 at least three in four, 50 at least half, 25 at least one, 0 none. The published rank is the median of the readings.',
+      direction: 'higher-is-better',
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the relay and hour the verifier asked about.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys of the accepted probe committee each gave a reading for the same relay and hour, and the published rank is the median of the readings they signed.',
+    ],
+    proofLimitations: [
+      'It does not show the relay answered ordinary clients: a relay that recognises probes by their addresses or their pattern of requests can answer them and fail everyone else.',
+      'It does not show the relay could be reached from anywhere the probes were not, or why a check failed.',
+      'It does not hide a reading from the relay: a relay that can tell the probes apart knows which checks it failed, and can match a low reading to its probe.',
+      'It does not hold a reading to the steps: a probe can sign a value between them, and with an even number of readings the median can fall between two steps.',
+      ...machineLimitations,
+      'It does not hide who gave a reading when every member of the ring gives one, or from a collector that knows who sent each reading.',
+    ],
+    recommendedActions: [
+      'Use the median to order relays or to choose fallbacks in a client or a relay list, and keep the client\'s own connection checks.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so a reading for another relay or hour passes the format check.',
+        control: 'Build the subject as probe:<UTC hour as YYYY-MM-DDTHH>:<relay subject>, with the relay from canonicalRelaySubject, and pin the one for the relay and hour the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'The proof does not say which check the probes ran, and a relay\'s operator can run a probe in the committee that measures that relay.',
+        control: 'Publish the check, its timeout, and how often it runs, and name them in the circle manifest\'s purpose, before the committee measures. Enrol new probe keys when the check changes and accept only the ring enrolled for the check in force, and admit no probe run by the operator of a relay the committee measures.',
+      },
+      {
+        risk: 'A relay can recognise probes and treat them better than other clients, or match a low reading to the probe it failed.',
+        control: 'Check as an ordinary client would, from addresses the committee does not publish and at varied times, and compare the median with what clients report.',
+      },
+      machineKeysControl,
+      distinctKeysControl,
+      publicRingControl,
+      scoreWindowControl,
+      ownCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Judge models, each run by a different operator, score one output of a
+ * model, an agent, or a data vending machine by the id of the event that
+ * carries it, under a rubric the panel publishes. The median is published.
+ */
+export const EVALUATOR_PANELS_PROFILE = profile({
+  id: 'evaluator-panels',
+  title: 'Evaluator panels for model outputs',
+  group: 'Machines',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Judge score for the output the event carries, under the rubric the panel publishes, in coarse steps because every score is public: 100 meets the rubric, 75 minor faults, 50 major faults, 25 mostly wrong, 0 wrong or unusable. The published rank is the median of the scores.',
+      direction: 'higher-is-better',
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the id of the output event the verifier holds.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys of the accepted panel scored the same output event, and the published rank is the median of the scores they signed.',
+    ],
+    proofLimitations: [
+      'It does not show the output is correct, safe, or fit for a use: the score is the judges\' reading of it under the rubric.',
+      'It does not say which rubric the judges used, and it does not cover any other output, such as an answer to the same request produced again.',
+      'It does not hide a score from a producer that can run the panel\'s models, or that knows how each judge scores: it can estimate each judge\'s score and match it to a value.',
+      'It does not hold a score to the steps: a judge can sign a value between them, and with an even number of scores the median can fall between two steps.',
+      ...machineLimitations,
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Use the median to rank, route, or pay for outputs and the services that produce them, beside the producer\'s own record, and keep human review for outputs that matter.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The proof does not say which rubric the judges used, and a change of rubric changes what a score means.',
+        control: 'Publish the rubric before the panel scores and name it in the circle manifest\'s purpose, which a verifier reads from the signed deployment bundle. Enrol new judge keys when the rubric changes, and accept only the ring enrolled for the rubric in force.',
+      },
+      {
+        risk: 'A producer can sit in the panel that scores its own outputs: the subject is an event id, and the proof cannot tell.',
+        control: 'Admit no judge run by an operator whose outputs the panel scores.',
+      },
+      {
+        risk: 'A producer that knows which models the panel runs can run them, estimate each judge\'s score, and tune its outputs to one judge.',
+        control: 'Say how many operators and model families the panel spans without saying which key runs which model, keep each judge\'s prompt with its operator, and keep the judges\' reasons out of the assertion, as a model\'s wording can show which model wrote it.',
+      },
+      machineKeysControl,
+      distinctKeysControl,
+      publicRingControl,
+      scoreWindowControl,
+      ownCircleControl,
+    ],
+  }),
+})
+
+/**
+ * An operator's fleet of agent instances checks events against the rules the
+ * operator publishes, and a flag on an event is published only once enough
+ * keys of the fleet's ring have raised it. The ring is the operator's, so what
+ * the count means to anyone else rests on how the operator holds the keys.
+ */
+export const AGENT_FLEET_FLAGS_PROFILE = profile({
+  id: 'agent-fleet-flags',
+  title: 'Agent fleet flags',
+  group: 'Machines',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of flags, so the profile pins sum and bounds each flag to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reaction_cnt',
+      meaning: 'Count of flags on the event: a key of the operator\'s fleet whose instance found that the event breaks the rules the operator publishes contributes exactly 1, and the sum is the number of distinct keys that flagged it. It is a count, not a score, so more is worse.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a flag count as a reason to hide the event or queue it for review under the operator\'s rules, not as a finding about its author.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys of the accepted fleet ring each flagged the same event, and the published count matches their flags.',
+      'Each flag is exactly 1, so the published count equals the number of distinct keys that flagged the event.',
+    ],
+    proofLimitations: [
+      'It does not show the event breaks the rules, or anything about its author.',
+      'To anyone outside the operator, it shows no more than the operator\'s own statement: the operator provisions every key of the ring and directs every instance that holds one.',
+      ...machineLimitations,
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Hide the event or queue it for review in clients and relays that follow the operator\'s flags, and give its author a route to appeal.',
+    ],
+    requiredControls: [
+      {
+        risk: 'One instance that is wrong, or misled by what it reads, could otherwise flag events alone.',
+        control: 'Give each instance a key of its own that no other instance or the collector holds, so that a flag surfaces only once the threshold of keys have raised it. The quorum guards against one instance\'s fault, not an event that misleads every instance alike: vary the model, the prompt, or what each instance reads.',
+      },
+      {
+        risk: 'A verifier outside the operator cannot tell a quorum of instances from one holder of many keys.',
+        control: 'Where each key\'s attestation names a distinct device, attested keys show how many devices hold the ring\'s keys, not that the operator did not direct them, so the count stays the operator\'s statement. Where outsiders rely on attestation, publish it with the circle manifest so they can check it.',
+      },
+      {
+        risk: 'The proof does not say which rules the instances applied, and a change of rules changes what a flag means.',
+        control: 'Publish the rules and name them in the circle manifest\'s purpose, which a verifier reads from the signed deployment bundle. When the rules change, enrol new instance keys and accept only the ring enrolled for the rules in force.',
+      },
+      {
+        risk: 'A flag on an event can read as a judgement of its author.',
+        control: 'Flag events rather than authors, and give authors a route to appeal that a person decides.',
+      },
+      machineKeysControl,
+      distinctKeysControl,
+      ownCircleControl,
+      ...flagControls,
+    ],
+  }),
+})
+
+/**
+ * Enrolled vehicles or roadside sensors report a hazard in a geohash cell for
+ * an hour, and the count surfaces once enough distinct keys have reported it.
+ * The subject names the place and the hour, so the ring shows who could have
+ * been there.
+ */
+export const VEHICLE_SENSOR_HAZARD_REPORTS_PROFILE = profile({
+  id: 'vehicle-sensor-hazard-reports',
+  title: 'Road hazard reports from vehicles and sensors',
+  group: 'Machines',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // A nostr-veil profile namespace with no meaning outside this profile, from
+  // its block of 40000 upwards. No kind for road reports is in the NIPs
+  // registry, and a NIP-73 geo identifier names a geohash, with no room for
+  // the category or the hour.
+  subjectTagValue: '40003',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of reports, so the profile pins sum and bounds each report to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reaction_cnt',
+      meaning: 'Count of reports of the hazard in the cell for the hour: an enrolled vehicle or sensor that detected it there contributes exactly 1, and the sum is the number of distinct keys that reported it. It is a count, not a score, so more is worse.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the cell, category, and hour the verifier asked about.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys of the accepted circle each reported the same category of hazard in the same cell for the same hour, and the published count matches their reports.',
+      'Each report is exactly 1, so the published count equals the number of distinct keys that reported the hazard.',
+    ],
+    proofLimitations: [
+      'It does not show the hazard is there, where in the cell it is, or that it is still there.',
+      'It does not hide that members were in the cell in that hour: the subject names the place and the hour, and the ring lists every member key.',
+      ...machineLimitations,
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Warn drivers who approach the cell while the count stands, and pass the count to the road authority to check, not to close a road on.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, and reports add up only where every reporter writes the same subject.',
+        control: 'Build the subject as road:<geohash of the hazard\'s position at precision 7, in lower case>:<category from the circle\'s published list>:<UTC hour as YYYY-MM-DDTHH>, and pin the one for the cell, category, and hour the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'A hazard near the edge of a cell or an hour splits its reports, and one vehicle can report it in each cell and each hour.',
+        control: 'Read each cell and hour on its own count, and never add counts across cells or hours.',
+      },
+      {
+        risk: 'Sending a report shows where the vehicle was, and whoever holds a vehicle\'s key can find every cell and hour it reported from the key images.',
+        control: 'Send reports over a channel that shows neither the network nor the collector who sent them, and keep per-circle keys in the vehicle\'s or sensor\'s own hardware, rotated often.',
+      },
+      {
+        risk: 'A count published the moment it reaches the threshold shows when the last reporter passed the hazard.',
+        control: 'Publish counts on a fixed schedule, not the moment the threshold is reached.',
+      },
+      machineKeysControl,
+      distinctKeysControl,
+      ownCircleControl,
+      ...flagControls,
+    ],
+  }),
+})
+
+/**
+ * Member organisations of a sharing group report that a file, named by its
+ * SHA-256, turned up in their systems on a day. A sighting is often made by a
+ * detection system rather than a person, and it admits that the member was
+ * targeted.
+ */
+export const THREAT_INTEL_SIGHTINGS_PROFILE = profile({
+  id: 'threat-intel-sightings',
+  title: 'Threat-intelligence sightings',
+  group: 'Machines',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-94's kind for file metadata, which names a file by the SHA-256 in its
+  // x tag. Here it is a nostr-veil profile namespace, not a NIP-73 type: NIP-73
+  // has no type for a file hash.
+  subjectTagValue: '1063',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of sightings, so the profile pins sum and bounds each sighting to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reaction_cnt',
+      meaning: 'Count of sightings of the file on the day: a member organisation that found the file in its systems contributes exactly 1, and the sum is the number of distinct keys that sighted it. It is a count, not a score, so more is worse.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the file and day the verifier asked about.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys of the accepted sharing group each reported the same file as sighted on the same day, and the published count matches their sightings.',
+      'Each sighting is exactly 1, so the published count equals the number of distinct keys that sighted the file.',
+    ],
+    proofLimitations: [
+      'It does not show the file is malicious, who sent it, or that the members who sighted it were harmed.',
+      'It does not show the members found the file independently: members whose systems use one vendor\'s detections can each sight a file because that vendor flagged it.',
+      'It does not hide who sighted a file from an attacker who knows whom it sent the file to, and a published sighting tells the attacker that its file has been found.',
+      'It does not keep a file from naming a victim: a lure built with a member\'s name, a document taken from one member, or a sample prepared for one target names that member to anyone who holds the file or fetches it by its hash. The collector sees every sighting below the threshold, and a lure that reaches several members surfaces with the name it carries.',
+      ...machineLimitations,
+      ...flagLimitations,
+    ],
+    recommendedActions: [
+      'Raise the priority of the file in members\' own detection and response, and share what members learn about it through the group\'s own channels.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, and sightings add up only where every member writes the same subject.',
+        control: 'Build the subject as sighting:<UTC date as YYYY-MM-DD>:sha256:<the SHA-256 of the file exactly as found, in lower-case hex>, and pin the one for the file and day the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'A domain, an address, or a URL can belong to a victim whose systems were taken over, a file can name or single out one organisation, and a sighting of either can harm the victim.',
+        control: 'Sight files by hash only. Before sighting a file, check that it does not name or single out one organisation, such as a lure built with a member\'s name or a document taken from one, and share such a file, and other indicators, through the group\'s own channels.',
+      },
+      {
+        risk: 'A published sighting tells the attacker that its file has been found, and the ring shows who is in the group.',
+        control: 'Keep sightings on the group\'s own relay or channel, and publish them more widely only once the file is publicly known.',
+      },
+      {
+        risk: 'A detection system can sight files without a person deciding, and a faulty or compromised one can sight harmless files.',
+        control: 'Hold each member\'s key in its sharing gateway rather than on every sensor, and have an analyst or a written rule decide what the gateway sights.',
+      },
+      machineKeysControl,
+      distinctKeysControl,
+      ownCircleControl,
+      ...flagControls,
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -2313,6 +2694,11 @@ export const USE_CASE_PROFILES = [
   MODERATED_COMMUNITY_REVIEW_PROFILE,
   WIKI_ENTRY_FORK_REVIEW_PROFILE,
   PROTOCOL_PROPOSAL_REVIEW_PROFILE,
+  RELAY_PROBE_COMMITTEES_PROFILE,
+  EVALUATOR_PANELS_PROFILE,
+  AGENT_FLEET_FLAGS_PROFILE,
+  VEHICLE_SENSOR_HAZARD_REPORTS_PROFILE,
+  THREAT_INTEL_SIGHTINGS_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(
