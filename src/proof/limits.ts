@@ -1,4 +1,28 @@
 import type { VerifyLimits } from './verify.js'
+import { optionalField } from '../field.js'
+
+/**
+ * The limits verifyProof applies where none are given. Held here rather than
+ * in verify.ts, which exports them, so that the aggregators can resolve limits
+ * over them without importing the verifier, which imports the aggregators.
+ */
+export const DEFAULT_VERIFY_LIMITS: VerifyLimits = {
+  maxRingSize: 1000,
+  maxSigPayloadBytes: 128_000,
+  maxSignedMessageBytes: 16_384,
+  maxMetricCount: 128,
+  maxMetricNameLength: 64,
+  maxSubjectLength: 512,
+}
+
+/**
+ * The `limits` option, as verifyProof reads it and the aggregators read it
+ * with it: none from a bare aggregate function, and `undefined` for one left
+ * out, even where Object.prototype holds a field under its name.
+ */
+export function givenLimits(options: unknown): Partial<VerifyLimits> | undefined {
+  return typeof options === 'function' ? undefined : optionalField(options, 'limits') as Partial<VerifyLimits> | undefined
+}
 
 /** The longest fixed proof tag name, `veil-threshold`, so no fixed tag is ever over the name limit */
 const LONGEST_FIXED_TAG_NAME = 'veil-threshold'.length
