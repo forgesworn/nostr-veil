@@ -87,7 +87,12 @@ event that another client, relay, or community can use as an input to policy.
   communities.
 - Publish a revocation or updated assertion when a sponsor withdraws support or
   the candidate later violates policy.
-- Fall back to manual review when independent circles disagree.
+- Fall back to manual review when independent circles disagree. That check is
+  your own. Under a federation profile, `verifyAdmissionRequest` decides a
+  request that passes from the lowest rank among the events it is given, and
+  an event that gives no rank caps the decision at `manual-review`. To go no
+  higher than manual review whenever circles' bands differ, compare the ranks
+  in the result's `deployment.deployment.metrics` yourself.
 
 ## Operational requirements
 

@@ -1230,7 +1230,16 @@ challenge id, or a value that is not a list, fails the presentation.
 
 Verify the admission presentation together with an existing signed kind 30382
 vouch and signed deployment bundle. It returns a decision such as `admit`,
-`rate-limit`, `manual-review`, `deny`, or `revoke`. It does not grant relay
+`rate-limit`, `manual-review`, `deny`, or `revoke`. A request that passes
+every check is decided from `rank`, the lowest rank among the events it is
+given, so in a federation the circle that scores lowest sets the band. The
+bands are checked from `admit` down: `admit` where the rank is at or above
+`admitRank` (90 by default), otherwise `rate-limit` at or above
+`rateLimitRank` (75), otherwise `manual-review` at or above
+`manualReviewRank` (0), and otherwise `deny`. Where any event gives no rank
+once as a number, the decision goes no higher than `manual-review`. Where no
+event gives one, or the policy's `metricPolicies` do not name `rank`, `rank`
+is `null`, and such a request is decided as `manual-review`. It does not grant relay
 access by itself; relay policy, sessions, revocation, logging, and transport
 privacy remain application controls. Each `revokedApplicantPubkeys` entry is
 read trimmed and in lower case, so a key written in any case revokes. An entry
