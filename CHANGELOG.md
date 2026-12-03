@@ -1,3 +1,11 @@
+## 0.52.0 (2026-12-03)
+
+### Features
+
+- let the aggregators refuse an event over verifyProof's limits (#106)
+
+
+
 ## 0.51.0 (2026-12-02)
 
 ### Features
