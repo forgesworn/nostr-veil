@@ -240,6 +240,13 @@ manifest fails as `circle.accepted_invalid`. That includes a list given as
 `Set`: a one-shot iterator, such as a generator, is spent by the first call
 that reads it, and reads as an empty list after that.
 
+`verifyAdmissionRequest` decides a request that passes from `rank`, the lowest
+rank among the events it is given, so in a federation the circle that scores
+lowest sets the band. Where any event gives no rank once as a number, the
+decision goes no higher than `manual-review`. Where no event gives one, or the
+policy's `metricPolicies` do not name `rank`, `rank` is `null`, and such a
+request is decided as `manual-review`.
+
 The built-in profiles include safety metadata for production UX and agentic
 integrations: `proofClaims`, `proofLimitations`, `requiredControls`, and
 `recommendedActions`. Use those fields to show what the proof actually supports

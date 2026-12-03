@@ -91,9 +91,16 @@ export interface AdmissionRequestVerification {
   errors: string[]
   presentation: AdmissionPresentationVerification
   /**
-   * The first rank in the deployment's `metrics`, or `null` where they hold
-   * none, as for a vouch given alone that gives its rank more than once or as
-   * no number.
+   * For a request that passes, the lowest rank among the events
+   * `verifyAdmissionRequest` is given, read from the deployment's `metrics`,
+   * so in a federation the circle that scores lowest sets the band, or `null`
+   * where none of them gives a rank or the policy's `metricPolicies` do not
+   * name `rank`. Such a request is decided by this rank's band, the bands
+   * checked from `admit` down, and no higher than `manual-review` where any
+   * event gives no rank, so the decision can sit below the rank's own band.
+   * One with no rank is decided as `manual-review`. For a request that does
+   * not pass, the decision is `deny` or `revoke`, and `rank` may be `null` or
+   * leave out an event that failed its own checks.
    */
   rank: number | null
   valid: boolean
@@ -215,9 +222,32 @@ function presentationDigest(payload: AdmissionPresentationPayload): Uint8Array {
 }
 
 
-function firstRank(result: ProductionDeploymentVerification): number | null {
-  const value = (field(result.deployment.metrics, 'rank') as unknown[] | undefined)?.[0]
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
+/**
+ * The ranks the deployment's events give: the lowest of them, or `null` where
+ * none gives one, and whether any event gives none. The deployment's `metrics`
+ * hold a rank for each event that gives one once as a number, and its profile
+ * check holds an entry for each event it was given, so fewer ranks than
+ * entries leaves an event without one.
+ */
+function ranksGiven(result: ProductionDeploymentVerification): { lowest: number | null; missing: boolean } {
+  const listed = field(result.deployment.metrics, 'rank') as unknown[] | undefined
+  let lowest: number | null = null
+  let given = 0
+  // Read one at a time: a list can be too long to spread into one call
+  for (const rank of listed ?? []) {
+    if (typeof rank !== 'number' || !Number.isFinite(rank)) continue
+    given += 1
+    lowest = lowest === null ? rank : Math.min(lowest, rank)
+  }
+  return { lowest, missing: given < result.deployment.profileVerification.events.length }
+}
+
+/**
+ * The decision no higher than `manual-review` where an event gives no rank:
+ * the ranks the others give can lower it, and cannot raise it above that
+ */
+function cappedDecision(decision: AdmissionDecision, rankMissing: boolean): AdmissionDecision {
+  return rankMissing && (decision === 'admit' || decision === 'rate-limit') ? 'manual-review' : decision
 }
 
 function decisionForRank(rank: number | null, options: VerifyAdmissionRequestOptions): AdmissionDecision {
@@ -469,13 +499,14 @@ export function verifyAdmissionRequest(
   if (revoked) errors.push('admission applicant is revoked')
   if (revocations.problem !== undefined) errors.push(revocations.problem)
 
-  const rank = firstRank(deployment)
+  const ranks = ranksGiven(deployment)
+  const rank = ranks.lowest
   const valid = presentationVerification.valid && deployment.valid && !revoked
     && revocations.problem === undefined && authentic && vouchedFor === applicant
   const decision = revoked
     ? 'revoke'
     : valid
-      ? decisionForRank(rank, options)
+      ? cappedDecision(decisionForRank(rank, options), ranks.missing)
       : 'deny'
 
   return {
