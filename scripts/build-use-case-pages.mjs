@@ -25,6 +25,36 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'community-moderator-review',
+    file: 'community-moderator-review.md',
+    group: 'People in roles',
+    status: 'Supported today',
+  },
+  {
+    slug: 'employer-staff-review',
+    file: 'employer-staff-review.md',
+    group: 'People in roles',
+    status: 'Supported today',
+  },
+  {
+    slug: 'letting-agent-contractor-review',
+    file: 'letting-agent-contractor-review.md',
+    group: 'People in roles',
+    status: 'Supported today',
+  },
+  {
+    slug: 'course-run-review',
+    file: 'course-run-review.md',
+    group: 'People in roles',
+    status: 'Supported today',
+  },
+  {
+    slug: 'event-talk-review',
+    file: 'event-talk-review.md',
+    group: 'People in roles',
+    status: 'Supported today',
+  },
+  {
     slug: 'ai-agent-trust',
     file: 'ai-agent-trust.md',
     group: 'Agents',

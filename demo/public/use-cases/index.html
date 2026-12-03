@@ -639,13 +639,13 @@
           <article class="route-card">
             <span class="kind">30384</span>
             <h3>Addressable event assertion</h3>
-            <p>Long-form notes, research artefacts, lists, labeler profiles, moderation feeds, NIP-89 handler records, classified listings, NIP-72 community definitions, NIP-54 wiki entries, and other NIP-33 records.</p>
+            <p>Long-form notes, research artefacts, lists, labeler profiles, moderation feeds, NIP-89 handler records, classified listings, NIP-72 community definitions, NIP-54 wiki entries, NIP-52 calendars for a course run, NIP-52 calendar events for an event or a talk, and other NIP-33 records.</p>
             <p><code>aggregateAddressableContributions</code></p>
           </article>
           <article class="route-card">
             <span class="kind">30385</span>
             <h3>NIP-73/external identifier assertion</h3>
-            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, flagged payees, product batches, hazards, relay sightings, relay probe readings, road hazard reports, and file sightings.</p>
+            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, employers and letting businesses by their domains, flagged payees, product batches, hazards, relay sightings, relay probe readings, road hazard reports, and file sightings.</p>
             <p><code>aggregateIdentifierContributions</code></p>
           </article>
         </div>
@@ -737,6 +737,7 @@
         <div class="atlas">
           <nav class="atlas-nav" aria-label="Use-case categories">
             <a href="#people">People</a>
+            <a href="#roles">Roles</a>
             <a href="#agents">Agents</a>
             <a href="#content">Content</a>
             <a href="#infrastructure">Infrastructure</a>
@@ -787,6 +788,99 @@
                   <div class="requirement">Requires admission policy, expiry, revocation, threshold rules, and post-admission moderation.</div>
                   <div class="case-links">
                     <a href="./privacy-preserving-onboarding/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="roles" class="case-group">
+              <div class="group-head">
+                <h3>People in roles</h3>
+                <p>Members score how a moderator, an employer, a letting business, a course, or an event treated them. The party scored usually knows who dealt with it and how it treated each of them, so a score is the circle's opinion, published only once well more members have dealt with the party than the threshold, and every value stays visible to the party scored.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Moderators</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Community moderators and admins</h4>
+                  <p>Members of a community score how one moderator or admin applied its rules, by the moderator's key, and the proof does not show which member gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30382 / moderator pubkey</span>
+                    <span>Helper: aggregateContributions</span>
+                  </div>
+                  <div class="requirement">Requires moderators kept out of the circle, the community's own circle, well more members with a case handled than the threshold, coarse scores, collection that does not show the sender, and a governed review with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./community-moderator-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Employers</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Employers</h4>
+                  <p>Staff say whether they would recommend working for an employer, an organisation named by its domain, from a ring formed for that employer's staff. No manager or other person is scored.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / employer domain, k 40004</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a curator the staff trust, owners and managers kept out of the ring, a ring well above the threshold, coarse scores, collection that does not show the sender, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./employer-staff-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Tenancies</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Letting agents, landlord businesses, and contractors</h4>
+                  <p>Tenants score a business that lets or repairs their homes, by the domain it trades under, from a ring formed for its tenants. Private landlords and property addresses are never subjects.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / business domain, k 40005</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a curator the tenants trust, owners and staff kept out of the ring, a ring well above the threshold, coarse scores, collection that does not show the sender, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./letting-agent-contractor-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Courses</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Courses and teachers</h4>
+                  <p>The cohort of one run of a course scores how it was taught and marked, by the NIP-52 calendar published for the run. Supervisors of one or a few students are not covered.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30384 / kind 31924 calendar address</span>
+                    <span>Helper: aggregateAddressableContributions</span>
+                  </div>
+                  <div class="requirement">Requires scores collected after final marks, the reviewed revision pinned, teachers and markers kept out of the ring, a ring well above the threshold, coarse scores, and a governed review with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./course-run-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Events</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Events and talks</h4>
+                  <p>Ticket holders score how an event was run, by its organiser's NIP-52 calendar event, or how a talk was given, by a calendar event its speaker publishes.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30384 / kind 31922 or 31923 address</span>
+                    <span>Helper: aggregateAddressableContributions</span>
+                  </div>
+                  <div class="requirement">Requires a curator other than the organiser, the reviewed revision pinned, organisers and speakers kept out of the rings that score them, a ring well above the threshold, coarse scores, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./event-talk-review/">Worked example</a>
                   </div>
                 </article>
               </div>

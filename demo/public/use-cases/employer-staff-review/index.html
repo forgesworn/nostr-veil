@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employers | nostr-veil use cases</title>
+  <meta name="description" content="Use this when the staff of an employer want to say whether they would recommend working there, without the proof showing which of them gave which score. The employer knows its staff and how it treated each of them, so most of this page is about what the proof cannot hide." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Employers" />
+  <meta property="og:description" content="Use this when the staff of an employer want to say whether they would recommend working there, without the proof showing which of them gave which score. The employer knows its staff and how it treated each of them, so most of this page is about what the proof cannot hide." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #111820;
+      --ink-2: #2b3844;
+      --muted: #627180;
+      --paper: #f7f8f5;
+      --paper-2: #eef2ed;
+      --white: #ffffff;
+      --line: #d9e0db;
+      --line-strong: #b7c4bc;
+      --dark: #07100f;
+      --dark-line: #213238;
+      --mint: #40c7aa;
+      --mint-dark: #0e7462;
+      --blue: #3d6fd9;
+      --shadow: 0 24px 70px rgba(17, 24, 32, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: 36px 36px, 36px 36px, auto;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .eyebrow {
+      color: var(--mint-dark);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 248, 245, 0.9);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .nav-shell {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--dark);
+    }
+    .brand-mark::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 18px rgba(64, 199, 170, 0.7);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--ink-2);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    .nav .install {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0 13px;
+      color: var(--white);
+      background: var(--ink);
+    }
+    .hero {
+      color: var(--white);
+      background: linear-gradient(135deg, var(--dark), #0b1319 58%, #12161c);
+      border-bottom: 1px solid var(--dark-line);
+    }
+    .hero-inner {
+      min-height: 430px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 0.34fr);
+      gap: 54px;
+      align-items: end;
+      padding: 64px 0 58px;
+    }
+    .hero h1 {
+      max-width: 12ch;
+      margin-top: 16px;
+      font-size: clamp(42px, 6.4vw, 82px);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+    .hero p {
+      max-width: 66ch;
+      margin-top: 22px;
+      color: #c7d2d9;
+      font-size: clamp(17px, 1.8vw, 20px);
+    }
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dark-line);
+      border-radius: 999px;
+      padding: 0 15px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); text-decoration: none; }
+    .button.primary { background: var(--mint); border-color: var(--mint); color: #031412; }
+    .button.primary:hover { color: #031412; background: #6be0c9; }
+    .status-panel {
+      border: 1px solid var(--dark-line);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      padding: 20px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .status-pill.today { background: rgba(64, 199, 170, 0.18); color: #a7f1e0; }
+    .status-pill.future { background: rgba(243, 178, 75, 0.18); color: #ffd58b; }
+    .status-panel dl {
+      display: grid;
+      gap: 14px;
+      margin-top: 20px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .status-panel dt { color: #879ca6; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-panel dd { margin-top: 3px; color: #e6eef2; }
+    .layout {
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 42px;
+      align-items: start;
+      padding: 74px 0;
+    }
+    .hero-inner > *,
+    .layout > *,
+    .next-grid > * {
+      min-width: 0;
+    }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 6px;
+      border-left: 3px solid var(--ink);
+      padding-left: 14px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .side-nav a {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+    }
+    .side-nav a[aria-current="page"] { color: var(--ink); }
+    .side-nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    article {
+      max-width: 880px;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 46px);
+    }
+    article h2 {
+      scroll-margin-top: 88px;
+      margin-top: 42px;
+      padding-top: 34px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    article h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    article h3 {
+      margin-top: 26px;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+    article p,
+    article li {
+      color: var(--ink-2);
+      font-size: 16px;
+    }
+    article p { margin-top: 16px; }
+    article ul,
+    article ol {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0 1.25rem;
+    }
+    article code {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper-2);
+      padding: 0.08rem 0.28rem;
+      color: var(--mint-dark);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+      padding: 20px;
+      color: #e8f4f1;
+      font-size: 13px;
+      line-height: 1.62;
+    }
+    pre code {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .code-sample {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+    }
+    .code-sample pre {
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .code-sample-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--dark-line);
+      background: #0b1716;
+      padding: 10px 12px;
+      color: #b7c5cc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-sample-path {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .code-sample-actions {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+      gap: 8px;
+    }
+    .code-sample-actions a,
+    .code-copy {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #31464b;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      color: #e6eef2;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .code-sample-actions a:hover,
+    .code-copy:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      text-decoration: none;
+    }
+    .code-copy {
+      cursor: pointer;
+    }
+    .code-copy[hidden] { display: none; }
+    .tok-comment { color: #7f9993; font-style: italic; }
+    .tok-keyword { color: #7dd3fc; font-weight: 700; }
+    .tok-string { color: #a7f3d0; }
+    .tok-number,
+    .tok-literal { color: #f9d36d; }
+    .tok-type { color: #d8b4fe; }
+    .tok-fn { color: #f7c873; }
+    .table-wrap {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .relay-evidence {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .relay-evidence.pass { border-color: rgba(14, 116, 98, 0.34); }
+    .relay-evidence.fail { border-color: rgba(190, 18, 60, 0.34); }
+    .relay-evidence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .relay-evidence-head span {
+      color: var(--mint-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence-head strong {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .relay-evidence dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+    .relay-evidence dl div {
+      min-width: 0;
+      background: var(--paper);
+      padding: 14px 16px;
+    }
+    .relay-evidence dt {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence dd {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .relay-checks {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+    .relay-checks li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .relay-checks li span {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      margin-top: 8px;
+      border-radius: 50%;
+      background: #be123c;
+    }
+    .relay-checks li.pass span { background: var(--mint-dark); }
+    .relay-event-ids {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .relay-event-ids code,
+    .relay-command code {
+      overflow-wrap: anywhere;
+    }
+    .relay-command {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .safety-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .safety-item span {
+      display: block;
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .safety-item p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .kind-reference {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .kind-reference-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .kind-reference-item span {
+      color: var(--accent);
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    .kind-reference-item strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .kind-reference-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: var(--paper-2);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--ink-2); }
+    .next-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .next-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+    .next-card span {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .next-card strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+    footer {
+      color: var(--white);
+      background: var(--dark);
+      border-top: 1px solid var(--dark-line);
+      padding: 42px 0;
+    }
+    footer p { color: #b7c5cc; }
+    @media (max-width: 980px) {
+      .hero-inner,
+      .layout { grid-template-columns: 1fr; }
+      .side-nav {
+        position: static;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-left: 0;
+        border-top: 3px solid var(--ink);
+        padding: 14px 0 0;
+      }
+    }
+    @media (max-width: 680px) {
+      html, body { overflow-x: hidden; }
+      .wrap { width: calc(100vw - 28px); }
+      h1, h2, h3, p, li, a, span, code { overflow-wrap: anywhere; }
+      .nav a:not(.install) { display: none; }
+      .hero-inner { min-height: auto; gap: 24px; padding: 34px 0 30px; }
+      .button { width: 100%; }
+      .layout { padding: 52px 0; gap: 28px; }
+      article { order: 1; padding: 22px; }
+      .side-nav { order: 2; }
+      .side-nav,
+      .next-grid,
+      .relay-evidence dl,
+      .safety-grid,
+      .kind-reference { grid-template-columns: 1fr; }
+      .code-sample-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .code-sample-actions {
+        width: 100%;
+      }
+      .code-sample-actions a,
+      .code-copy {
+        flex: 1 1 140px;
+      }
+      table { min-width: 560px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav-shell">
+      <a class="brand" href="../../" aria-label="nostr-veil demo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>nostr-veil</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../">Use cases</a>
+        <a href="https://github.com/forgesworn/nostr-veil">GitHub</a>
+        <a class="install" href="https://www.npmjs.com/package/nostr-veil">npm</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <span class="eyebrow">People in roles</span>
+          <h1>Employers</h1>
+          <p>Use this when the staff of an employer want to say whether they would recommend working there, without the proof showing which of them gave which score. The employer knows its staff and how it treated each of them, so most of this page is about what the proof cannot hide.</p>
+          <div class="button-row">
+            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button" href="../">Back to atlas</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Use-case status">
+          <span class="status-pill today">Supported today</span>
+          <dl>
+            <div>
+              <dt>Includes</dt>
+              <dd>Fit, recipe, proof checks, and controls</dd>
+            </div>
+            <div>
+              <dt>Profile</dt>
+              <dd>People in roles</dd>
+            </div>
+            <div>
+              <dt>Pages</dt>
+              <dd>52 worked examples</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <nav class="side-nav" aria-label="All use cases">
+        <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
+<a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../community-moderator-review/">Community moderators and admins</a>
+<a href="../employer-staff-review/" aria-current="page">Employers</a>
+<a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
+<a href="../course-run-review/">Courses and teachers</a>
+<a href="../event-talk-review/">Events and talks</a>
+<a href="../ai-agent-trust/">AI agent trust and vouching</a>
+<a href="../mcp-agent-tool-skill-review/">MCP servers, agent tools, and skills</a>
+<a href="../source-corroboration/">Source corroboration</a>
+<a href="../event-claim-verification/">Event and claim verification</a>
+<a href="../article-research-review/">Article, research, and long-form review</a>
+<a href="../wiki-entry-fork-review/">Wiki entries and competing forks</a>
+<a href="../relay-service-reputation/">Relay and service reputation</a>
+<a href="../nip05-domain-service-provider-trust/">NIP-05, domain, and service-provider trust</a>
+<a href="../verifier-issuer-legitimacy/">Verifier and issuer legitimacy</a>
+<a href="../list-labeler-moderation-list-reputation/">Community list, labeler, and moderation-list reputation</a>
+<a href="../release-package-maintainer-reputation/">Release, package, and maintainer reputation</a>
+<a href="../client-app-nip89-handler-review/">Client apps and NIP-89 handlers</a>
+<a href="../reproducible-build-confirmations/">Reproducible-build confirmations</a>
+<a href="../vulnerability-confirmation-before-disclosure/">Vulnerability confirmation before disclosure</a>
+<a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
+<a href="../model-dataset-firmware-review/">Model weights, data sets, and firmware images</a>
+<a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../misconduct-reports-threshold/">Misconduct reports that surface at a threshold</a>
+<a href="../scam-payee-flags/">Scam payee flags</a>
+<a href="../hazard-near-miss-reports/">Hazard and near-miss reports</a>
+<a href="../counterfeit-product-safety-reports/">Counterfeit and product-safety reports</a>
+<a href="../censorship-outage-sightings/">Censorship and outage sightings</a>
+<a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
+<a href="../ecash-mint-reliability/">Ecash mint reliability</a>
+<a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
+<a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
+<a href="../classified-listing-review/">Classifieds and single listings</a>
+<a href="../job-bounty-client-reputation/">Clients who post jobs and bounties</a>
+<a href="../federated-moderation/">Federated moderation</a>
+<a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../petitions-open-letters/">Petitions and open letters</a>
+<a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
+<a href="../leak-authentication/">Leak authentication</a>
+<a href="../multi-source-confirmation/">Multi-source confirmation</a>
+<a href="../field-incident-confirmations/">Field confirmations of an incident</a>
+<a href="../moderated-community-review/">Moderated communities</a>
+<a href="../protocol-proposal-review/">Protocol proposals</a>
+<a href="../relay-probe-committees/">Relay reachability probe committees</a>
+<a href="../evaluator-panels/">Evaluator panels for model outputs</a>
+<a href="../agent-fleet-flags/">Agent fleet flags</a>
+<a href="../vehicle-sensor-hazard-reports/">Road hazard reports from vehicles and sensors</a>
+<a href="../threat-intel-sightings/">Threat-intelligence sightings</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
+<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
+      </nav>
+      <article>
+        <p>Use this when the staff of an employer want to say whether they would recommend working there, without the proof showing which of them gave which score. The employer knows its staff and how it treated each of them, so most of this page is about what the proof cannot hide.</p>
+<h2>Fit</h2>
+<ul><li>Status: supported today, for an organisation that trades under a domain of its own.</li><li>NIP-85 kind: 30385 identifier assertion, with <code>k = 40004</code>.</li><li>Subject: the employer's domain, as <code>domain:&lt;host&gt;</code>.</li><li>Canonical helper: <code>canonicalDomainSubject</code>.</li><li>Helpers: <code>contributeIdentifierAssertion</code>, <code>aggregateIdentifierContributions</code>.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> in coarse steps, aggregated by median: 100 would recommend working there, 50 would with reservations, 0 would not.</li><li>Threshold: three distinct signers.</li></ul>
+<p>This page scores the employer as an organisation. It does not score a manager or any other person. A manager rarely acts under a key they publish for the role, a ring of one manager's team is a ring of the few people the manager knows best, and a score of one names a person to their own employer.</p>
+<p>The <code>40004</code> namespace keeps these scores apart from NIP-05 and domain trust scores of the same <code>domain:</code> subject, which use <code>0</code>.</p>
+<h2>Subject design</h2>
+<ul><li>Build the subject with <code>canonicalDomainSubject</code>, giving it the bare host the employer uses for its website and staff email, such as <code>employer.example</code>. The helper lower-cases the host and drops a trailing dot, but it keeps a <code>www.</code> prefix, and it keeps a path given without a scheme, so <code>www.employer.example</code> and <code>employer.example/jobs</code> are other subjects. It keeps a host in another script as written, but gives its <code>xn--</code> form when handed a URL, and both spellings verify, so write such a host in its <code>xn--</code> form: <code>bücher.example</code> is <code>xn--bcher-kva.example</code>. Agree the host before anyone scores.</li><li>An employer that trades under several domains is several subjects. Score each as its own, and say which the circle covers.</li><li>A domain can change hands. Before acting on a score, check over HTTPS that the domain is still the employer's.</li><li>A small employer's domain can stand for one person, such as a sole trader. Treat a score of an employer run by one person as a score of that person, under the personal data rules below.</li><li>The ring is formed for this employer's staff. A curator the staff trust, such as their union or staff association, and not the employer, checks each member's employment and admits a fresh random key used in this ring only. Accept only the circle formed for this employer, in a deployment policy for this domain.</li><li>The subject is a domain, so the verifier cannot tell when a ring key belongs to the employer's owners, or to staff who decide pay, hiring, or discipline, and it sets no signature aside. Keep them out of the ring. Where the curator cannot be sure, raise <code>minDistinctSigners</code> by one for each ring key that may be theirs. With one such key and the threshold raised to four, a ring of six leaves one member besides that key who has not scored: keep it well above that.</li><li>A proof does not say which profile it was made for, so the circle gives it its meaning. Name the publisher in the deployment policy's <code>acceptedPublishers</code>.</li></ul>
+<h2>What the employer can tell</h2>
+<p>The employer knows who works for it, and how it treated each of them: whose pay it held back, whom it disciplined, whom it promoted. It follows that:</p>
+<ul><li>A ring formed for its staff is a list of its staff who enrolled. With keys used in this ring only, it shows how many enrolled, not who, but the employer knows who could have.</li><li>A score from a few of its staff points at those few, and a ring of few staff is a ring of people the employer knows well.</li><li>Coarse steps hide a value only from those who do not know the facts behind it. The employer can match a 0 to a member of staff it treated badly.</li><li>A score from every member of the ring shows that each took part, and a collector that sees who sends each score knows who gave it.</li><li>A ring key is a receipt: it shows whether its holder scored and what they gave, so an employer that can press members to show their keys can find who scored. Nobody can check that a key was destroyed, and a key derived from one the member keeps can be derived again.</li></ul>
+<p>So publish nothing until the ring is well above the threshold, collect scores over a channel that does not show the sender, and treat every value as visible to the employer. An employer with too few staff for that is not one to score. Have each member score with a fresh random key for the round, not one derived from a key they keep, and destroy it once the scores are collected. That protects those who scored only while those who did not score destroy theirs too: a member who keeps a key can clear themselves, which narrows down the rest.</p>
+<h2>What to publish</h2>
+<ul><li>A kind 30385 assertion created with <code>aggregateIdentifierContributions</code>, with the employer's domain in <code>d</code> and <code>40004</code> in <code>k</code>.</li><li>A <code>rank</code> in the coarse steps above, stated before anyone scores. Collectors refuse any rank but 0, 50, or 100, and a contribution that carries any other metric. Every value is public and the profile's bound checks only the range, so a rank between the steps, such as 37, or a second metric can single out its author, and shows a subject that told a member which value to give whether they gave it. With an even number of scores the median can fall between two steps: 100, 100, 50, and 0 publish 75.</li><li>The score is the circle's opinion, not a finding about how the employer treats anyone. Hand it to the union's or staff association's own process, and publish it on public relays only where that process decides to.</li><li>Publish under a key used for this profile only. <code>k</code> is not part of an event's relay address, which is its kind, its publisher, and its <code>d</code> tag, so one publisher's employer score and domain trust score of the same domain would replace one another.</li><li>The profile allows 300 seconds after <code>created_at</code>, so a score goes stale five minutes after it is published. Set <code>maxAgeSeconds</code> in the deployment policy to how long a score should stand. A NIP-40 <code>expiration</code> bounds a score's life only while the publisher is named in <code>acceptedPublishers</code>, as the circle does not sign the tag.</li><li>No names, no roles, no teams, and no account of what happened, in the subject, the content, or the tags.</li></ul>
+<h2>Implementation recipe</h2>
+<ol><li>The staff's union or association forms a ring for the employer: it checks each member's employment and admits a fresh random key used in this ring only, leaving out owners and staff who decide pay, hiring, or discipline.</li><li>A member contributes one coarse score with <code>contributeIdentifierAssertion</code>, under the profile's <code>k</code>, over a channel that does not show the sender. The collector refuses any rank but 0, 50, or 100.</li><li>Once the ring is well above the threshold, the publisher aggregates with proof v2 and <code>contributionBounds: { rank: EMPLOYER_STAFF_REVIEW_PROFILE.metrics[0].contribution }</code>, which refuses a contribution without a rank rather than let it void the proof, and hands the assertion to the union's process.</li><li>That process decides whether to publish, and gives the employer a route to answer.</li><li>A job seeker's app verifies the assertion under a deployment policy for that domain, and shows the score beside the employer's answer.</li></ol>
+<h2 id="worked-example">Worked example</h2>
+<p>The employer in this example is a made-up domain, which is why the example can go to a public relay. A real score stays with the union's or staff association's process until it decides to publish.</p>
+<div class="code-sample" data-example-slug="employer-staff-review">
+  <div class="code-sample-toolbar">
+    <span class="code-sample-path">examples/use-cases/employer-staff-review.ts</span>
+    <div class="code-sample-actions">
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/employer-staff-review.ts" target="_blank" rel="noreferrer">Runnable source</a>
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/_shared.ts" target="_blank" rel="noreferrer">Shared harness</a>
+      <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
+    </div>
+  </div>
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  EMPLOYER_STAFF_REVIEW_PROFILE,
+  NIP85_KINDS,
+  aggregateIdentifierContributions,
+  canonicalDomainSubject,
+  contributeIdentifierAssertion,
+  createTrustCircle,
+} <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> {
+  defaultMembers,
+  memberIndex,
+  nonSignerPubkeys,
+  proofVersion,
+  verifyUseCaseAssertion,
+  withCreatedAt,
+} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+
+<span class="tok-keyword">const</span> slug = <span class="tok-string">'employer-staff-review'</span>
+
+<span class="tok-comment">// The subject is the employer, an organisation, by the domain it trades under.</span>
+<span class="tok-comment">// canonicalDomainSubject lower-cases the host and drops a trailing dot, but it</span>
+<span class="tok-comment">// keeps a www. prefix, keeps a path given without a scheme, and keeps a host in</span>
+<span class="tok-comment">// another script as written, so pass it the bare host the employer uses for its</span>
+<span class="tok-comment">// website and staff email, in its xn-- form where it is in another script. The</span>
+<span class="tok-comment">// domain is made up. The k value and the bound on each rank are this profile's,</span>
+<span class="tok-comment">// read from the profile. The ring is formed for this employer's staff: a</span>
+<span class="tok-comment">// curator the staff trust, not the employer, checks each member's employment</span>
+<span class="tok-comment">// and admits a fresh random key used in this ring only. The member keys here</span>
+<span class="tok-comment">// are fixed stand-ins. Each member scores in coarse steps, because every value</span>
+<span class="tok-comment">// is public: 100 would recommend working there, 50 would with reservations, 0</span>
+<span class="tok-comment">// would not. The bound checks only the range, so the collector refuses any</span>
+<span class="tok-comment">// other value. The aggregator takes the same bound, and refuses a contribution</span>
+<span class="tok-comment">// without a rank, which would void the proof. The employer knows its staff and</span>
+<span class="tok-comment">// how it treated each of them, so a deployment publishes only once the ring is</span>
+<span class="tok-comment">// well above the threshold. Three of the ring's eight members score here: a</span>
+<span class="tok-comment">// score from every one of them would show that each took part, and a collector</span>
+<span class="tok-comment">// that saw who sent each score would know who gave it.</span>
+<span class="tok-keyword">const</span> employer = <span class="tok-fn">canonicalDomainSubject</span>(<span class="tok-string">'employer.example'</span>)
+<span class="tok-keyword">const</span> namespace = EMPLOYER_STAFF_REVIEW_PROFILE.subjectTagValue
+<span class="tok-keyword">if</span> (namespace === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the employer profile names its k namespace'</span>)
+<span class="tok-keyword">const</span> scoreBound = EMPLOYER_STAFF_REVIEW_PROFILE.metrics[<span class="tok-number">0</span>].contribution
+<span class="tok-keyword">if</span> (scoreBound === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the employer profile bounds each rank'</span>)
+<span class="tok-keyword">const</span> scoreBounds = { rank: scoreBound }
+<span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>([...defaultMembers.<span class="tok-fn">map</span>(member =&gt; member.pub), ...nonSignerPubkeys])
+
+<span class="tok-keyword">const</span> scores = [<span class="tok-number">100</span>, <span class="tok-number">50</span>, <span class="tok-number">50</span>]
+<span class="tok-keyword">const</span> contributions = defaultMembers.<span class="tok-fn">map</span>((member, index) =&gt;
+  <span class="tok-fn">contributeIdentifierAssertion</span>(
+    circle,
+    employer,
+    namespace,
+    { rank: scores[index] },
+    member.priv,
+    <span class="tok-fn">memberIndex</span>(circle, member.pub),
+    { proofVersion },
+  ),
+)
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">withCreatedAt</span>(<span class="tok-fn">aggregateIdentifierContributions</span>(
+  circle,
+  employer,
+  namespace,
+  contributions,
+  { proofVersion, contributionBounds: scoreBounds },
+))
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
+  kind: NIP85_KINDS.IDENTIFIER,
+  subject: employer,
+  subjectTag: <span class="tok-string">'k'</span>,
+  subjectTagValue: namespace,
+  circleId: circle.circleId,
+  minDistinctSigners: <span class="tok-number">3</span>,
+  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+  contributionBounds: scoreBounds,
+})</code></pre>
+</div>
+<h2>Deployment policy</h2>
+<p>A verifier names the employer's circle, the publisher, the domain, how long a score stands, and the one metric it accepts. A deployment that wants more of the staff behind a score raises the threshold, as here, and keeps the ring well above it:</p>
+<pre><code class="language-ts"><span class="tok-keyword">const</span> policy = <span class="tok-fn">createDeploymentPolicy</span>(EMPLOYER_STAFF_REVIEW_PROFILE, {
+  acceptedCircleIds: [employerCircleId],
+  acceptedPublishers: [publisherPubkey],
+  expectedSubject: <span class="tok-fn">canonicalDomainSubject</span>(<span class="tok-string">'employer.example'</span>),
+  maxAgeSeconds: <span class="tok-number">90</span> * <span class="tok-number">24</span> * <span class="tok-number">60</span> * <span class="tok-number">60</span>,
+  metricPolicies: { rank: { required: <span class="tok-literal">true</span>, min: <span class="tok-number">0</span>, max: <span class="tok-number">100</span>, integer: <span class="tok-literal">true</span> } },
+  minDistinctSigners: <span class="tok-number">5</span>,
+  rejectUnknownMetrics: <span class="tok-literal">true</span>,
+})
+<span class="tok-keyword">const</span> decision = <span class="tok-fn">verifyDeploymentPolicy</span>(signedAssertion, policy, { now })</code></pre>
+<p><code>rejectUnknownMetrics: true</code> refuses every metric that <code>metricPolicies</code> does not name, so <code>rank</code> must be named there: set alone, it refuses the profile's own metric too. The policy reads <code>k</code> from the profile. The worked example has three signers, so it would fail this policy's threshold of five. Each round uses fresh ring keys, so the next round's ring is a new circle: name it in <code>acceptedCircleIds</code> when its scores are published.</p>
+<h2>What to verify</h2>
+<ul><li>Strict syntax and a valid proof v2.</li><li>Kind 30385, with <code>d</code> equal to the employer's domain subject and <code>k</code> equal to <code>40004</code>.</li><li>The circle is the one formed for this employer, and the assertion came from the publisher named in <code>acceptedPublishers</code>.</li><li>The signers meet the deployment's threshold. The verifier sets nothing aside for a domain subject.</li><li>The aggregate is the median the profile pins, <code>rank</code> is the only metric, and the assertion is fresh under the deployment policy's window.</li><li>Every signature carries a <code>rank</code>, a whole number from 0 to 100. The profile bounds each contribution and requires it, so it turns away the whole proof when any signature lacks a rank. Aggregate with the same bound, which refuses such a contribution, naming its index, before anything is published. The bound checks only the range, not the steps. A bare <code>verifyProof</code> checks it only when passed the same <code>contributionBounds</code>.</li></ul>
+<h2>What this proves</h2>
+<ul><li>Distinct members of the ring formed for the employer's staff scored the same employer domain.</li><li>The published <code>rank</code> matches the median of the signed contributions.</li><li>Proof v2 binds each contribution to kind 30385, the domain, and the <code>40004</code> namespace.</li></ul>
+<h2>What not to claim</h2>
+<ul><li>Do not claim the employer treats its staff well or badly. The score is whether the members who scored would recommend working there.</li><li>Do not claim anything about a manager or any other person.</li><li>Do not claim the members who scored work for the employer. That rests on the curator who admitted their keys.</li><li>Do not claim the employer cannot tell who scored. It knows its staff and how it treated each of them, so a score from a few points at those few, and it can match a low value to whoever it treated badly.</li><li>Do not claim the proof hides who took part when every member of the ring scores, or from a collector that sees who sends each score.</li></ul>
+<h2>Personal data and appeal</h2>
+<p>A score names an organisation and can read as an accusation. Where the employer is one person, or a few, a score about it is personal data. Keep the evidence behind a score, and any appeal, in the union's or staff association's own process, give the employer a route to answer a score there, and publish on public relays only where that process decides to. Nobody can open a signature to find who gave a score, so an appeal is about the employer's conduct, not about who scored.</p>
+<h2>Failure handling</h2>
+<ul><li>Reject assertions about another domain, under another <code>k</code>, from another employer's circle or an unknown one, below the threshold, from an unnamed publisher, or stale.</li><li>Treat a low score as a reason to ask the employer about it, not as a finding.</li><li>An employer can trade under a new domain. Treat an unscored domain as unscored, not as a good employer.</li></ul>
+<h2>Operational requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>A score names an organisation, can read as an accusation, and can be personal data where the employer is one person.</td><td>Present it as the circle's opinion, keep evidence and appeal in a governed process, publish on public relays only where that process decides to, and give the employer a route to respond.</td></tr><tr><td>The employer knows its staff, and how it treated each of them.</td><td>Publish only once the ring is well above the threshold, and treat every value as visible to the employer.</td></tr><tr><td>A ring key is a receipt: it shows whether its holder scored and what they gave. Nobody can check that a key was destroyed, and a key derived from one the member keeps can be derived again.</td><td>Have each member score with a fresh random key for each round and destroy it once the scores are collected, which protects those who scored only while those who did not destroy theirs too. Form a new ring for the next round, name its circle in the deployment policy, and treat a demand to show a key as retaliation.</td></tr><tr><td>A ring formed for one employer lists the staff who enrolled.</td><td>Accept only the circle formed for this employer, with keys used in that ring only.</td></tr><tr><td>The subject is a domain, so the verifier sets no signature aside for an owner or a manager in the ring.</td><td>Have a curator the staff trust admit keys, keep owners and those who decide pay, hiring, or discipline out, and raise <code>minDistinctSigners</code> by one for each ring key that may be theirs.</td></tr><tr><td>A score of an employer can be read as a score of its managers.</td><td>Name no person in the subject, the scale, or the assertion.</td></tr><tr><td>A domain can change hands, and the helper keeps <code>www.</code>, a path given without a scheme, and a host in another script as written.</td><td>Pass the bare host, in its <code>xn--</code> form where it is in another script, check over HTTPS that it is still the employer's, and score each domain as a subject of its own.</td></tr><tr><td>Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author.</td><td>Refuse any metric but <code>rank</code> and any rank but 0, 50, or 100, and set <code>rejectUnknownMetrics: true</code> with <code>rank</code> named in <code>metricPolicies</code>.</td></tr><tr><td>A score goes stale five minutes after its <code>created_at</code>, and an expiration holds only while the publisher is pinned.</td><td>Raise <code>maxAgeSeconds</code>, and name the publisher in <code>acceptedPublishers</code>.</td></tr><tr><td>A score from every member shows who took part, and a collector can see who sent each score.</td><td>Keep the ring well above the threshold, and collect scores over a channel that does not show the sender.</td></tr><tr><td>A proof does not say which profile it was made for.</td><td>Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in <code>acceptedPublishers</code>.</td></tr></tbody></table></div>
+<h2>Policy choices</h2>
+<ul><li>Who curates the ring, and how does it check employment without telling the employer who enrolled?</li><li>Do former staff score, and for how long after they leave?</li><li>How large must the ring be before anything is published?</li><li>How long does a score stand, and who decides whether it is published?</li></ul>
+        <h2>NIP-85 kind reference</h2>
+<p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
+<div class="kind-reference">
+  <div class="kind-reference-item">
+    <span>30382</span>
+    <strong>User assertion</strong>
+    <p>Nostr pubkey subjects. Subject hint: <code>p</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30383</span>
+    <strong>Event assertion</strong>
+    <p>Nostr event id subjects. Subject hint: <code>e</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30384</span>
+    <strong>Addressable event assertion</strong>
+    <p>NIP-33 address subjects. Subject hint: <code>a</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30385</span>
+    <strong>NIP-73/external identifier assertion</strong>
+    <p>packages, relays, domains, vendors, and other identifiers. Subject hint: <code>k</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>10040</span>
+    <strong>Trusted service provider declaration</strong>
+    <p>provider metadata, not a score assertion. Subject hint: <code>provider tags</code>.</p>
+  </div>
+</div>
+<p>Spec: <a href="https://nips.nostr.com/85">NIP-85 trusted assertions</a>.</p>
+        <h2>Live relay test</h2>
+<p>The opt-in relay test signs this canonical example as real Nostr event data, publishes it to <code>wss://relay.primal.net</code>, fetches it back by id, and re-runs the application, syntax, Nostr signature, canonical tag, and proof checks.</p>
+<div class="relay-evidence pass">
+  <div class="relay-evidence-head">
+    <span>Passed</span>
+    <strong>2026-12-03T11:26:27.000Z</strong>
+  </div>
+  <dl>
+    <div>
+      <dt>Events</dt>
+      <dd>1/1 fetched from relay</dd>
+    </div>
+    <div>
+      <dt>Proof</dt>
+      <dd>3/3 threshold from a 8-member ring</dd>
+    </div>
+    <div>
+      <dt>Run</dt>
+      <dd><code>tpgvs3-c1242e664f</code></dd>
+    </div>
+  </dl>
+  <ul class="relay-checks">
+    <li class="pass"><span aria-hidden="true"></span>Canonical example passes locally</li>
+    <li class="pass"><span aria-hidden="true"></span>Relay stored and returned every signed event</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched Nostr event signatures are valid</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched tags match the canonical example</li>
+    <li class="pass"><span aria-hidden="true"></span>NIP-85 syntax validation passes</li>
+    <li class="pass"><span aria-hidden="true"></span>nostr-veil proof verification passes</li>
+    <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
+  </ul>
+  <div class="relay-event-ids">
+    <code title="7bd39b5fd761ff3a5c06dd311e6d2b10ccd54a6a63bd1101795be5bf455fcc40">7bd39b5fd761...455fcc40</code>
+  </div>
+  <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
+</div>
+        <h2>Safety checks</h2>
+<p>Each canonical use-case example is also exercised by an adversarial test harness. These are the failure modes a production verifier should reject before acting on the score.</p>
+<div class="safety-grid">
+  <div class="safety-item">
+    <span>Tampered metric</span>
+    <p>Published scores must still match the signed contribution aggregate.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong subject</span>
+    <p>The d tag and subject hint must stay bound to the signed v2 proof.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong kind</span>
+    <p>The assertion kind must match the profile and the signed v2 context.</p>
+  </div>
+  <div class="safety-item">
+    <span>Proof downgrade</span>
+    <p>New deployment profiles require proof v2.</p>
+  </div>
+  <div class="safety-item">
+    <span>Duplicate signer</span>
+    <p>Repeated key images must not increase the signer count.</p>
+  </div>
+  <div class="safety-item">
+    <span>Aggregate swap</span>
+    <p>The same signatures republished under another aggregate function, such as max, must fail the profile.</p>
+  </div>
+  <div class="safety-item">
+    <span>Insufficient threshold</span>
+    <p>Removing a signature must fail the profile threshold.</p>
+  </div>
+  <div class="safety-item">
+    <span>Stale assertion</span>
+    <p>created_at must remain inside the freshness window.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unknown circle</span>
+    <p>The circle ID must be accepted by deployment policy.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unsigned policy</span>
+    <p>verifyProductionDeployment() should require a signed deployment bundle from a trusted publisher.</p>
+  </div>
+  <div class="safety-item">
+    <span>Relay mutation</span>
+    <p>Fetched event content and tags must match the Nostr signature.</p>
+  </div>
+</div>
+<p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
+        <h2>Next examples</h2>
+        <div class="next-grid">
+          <a class="next-card" href="../community-moderator-review/">
+            <span>Previous</span>
+            <strong>Community moderators and admins</strong>
+          </a>
+          <a class="next-card" href="../letting-agent-contractor-review/">
+            <span>Next</span>
+            <strong>Letting agents, landlord businesses, and contractors</strong>
+          </a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>nostr-veil: verifiable threshold-backed trust scores without naming the contributors.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('[data-copy-code]').forEach((button) => {
+      const sample = button.closest('.code-sample')
+      const code = sample ? sample.querySelector('code') : null
+
+      if (!code || !navigator.clipboard) {
+        button.hidden = true
+        return
+      }
+
+      const originalLabel = button.textContent || 'Copy'
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || '')
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Unavailable'
+        }
+        window.setTimeout(() => {
+          button.textContent = originalLabel
+        }, 1400)
+      })
+    })
+  </script>
+</body>
+</html>

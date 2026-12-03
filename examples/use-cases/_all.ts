@@ -7,17 +7,22 @@ import { result as censorshipOutageSightings } from './censorship-outage-sightin
 import { result as classifiedListingReview } from './classified-listing-review.js'
 import { result as clientAppNip89HandlerReview } from './client-app-nip89-handler-review.js'
 import { result as coSignedAdvisoriesStatements } from './co-signed-advisories-statements.js'
+import { result as communityModeratorReview } from './community-moderator-review.js'
 import { result as counterfeitProductSafetyReports } from './counterfeit-product-safety-reports.js'
+import { result as courseRunReview } from './course-run-review.js'
 import { result as dvmPaidApiReputation } from './dvm-paid-api-reputation.js'
 import { result as ecashMintReliability } from './ecash-mint-reliability.js'
+import { result as employerStaffReview } from './employer-staff-review.js'
 import { result as evaluatorPanels } from './evaluator-panels.js'
 import { result as eventClaimVerification } from './event-claim-verification.js'
+import { result as eventTalkReview } from './event-talk-review.js'
 import { result as federatedModeration } from './federated-moderation.js'
 import { result as fieldIncidentConfirmations } from './field-incident-confirmations.js'
 import { result as grantFundingProposalReview } from './grant-funding-proposal-review.js'
 import { result as hazardNearMissReports } from './hazard-near-miss-reports.js'
 import { result as jobBountyClientReputation } from './job-bounty-client-reputation.js'
 import { result as leakAuthentication } from './leak-authentication.js'
+import { result as lettingAgentContractorReview } from './letting-agent-contractor-review.js'
 import { result as lightningServiceProvidersWalletBackends } from './lightning-service-providers-wallet-backends.js'
 import { result as listLabelerModerationListReputation } from './list-labeler-moderation-list-reputation.js'
 import { result as maintainerKeyConcerns } from './maintainer-key-concerns.js'
@@ -94,4 +99,9 @@ export const useCaseResults = [
   agentFleetFlags,
   vehicleSensorHazardReports,
   threatIntelSightings,
+  communityModeratorReview,
+  employerStaffReview,
+  lettingAgentContractorReview,
+  courseRunReview,
+  eventTalkReview,
 ]

@@ -227,8 +227,9 @@ Use `aggregateContributions` for user reputation, abuse reporting, source
 corroboration, onboarding vouches, AI agent vouches from a human-curated
 circle, pubkey-backed trade reputation, customer scores for a DVM or paid API
 with a Nostr service key, counts of concerns about a maintainer's or a
-release-signing key, misconduct reports about a person, and freelancers'
-scores of a client who posts jobs and bounties. Use
+release-signing key, misconduct reports about a person, freelancers' scores
+of a client who posts jobs and bounties, and members' scores of a community
+moderator or admin. Use
 `aggregateEventContributions` for event and claim verification, vulnerability
 confirmation on a private advisory event id before disclosure, review of model
 weights, data sets, and firmware images through their NIP-94 file metadata
@@ -241,9 +242,10 @@ id of the event that carries it, such as a NIP-90 job result, and an agent
 fleet's flags on an event. Use `aggregateAddressableContributions` for
 long-form review, research, proposals, lists, labeler profiles, client apps by
 NIP-89 handler record, NIP-99 classified listings, NIP-72 moderated
-communities, and NIP-54 wiki entries and their competing forks; an addressable
-record can change after it is scored, so pin the revision reviewed by its event
-id. Use `aggregateIdentifierContributions` for relays,
+communities, NIP-54 wiki entries and their competing forks, NIP-52 calendars
+for one run of a course, and NIP-52 calendar events for an event or a talk; an
+addressable record can change after it is scored, so pin the revision reviewed
+by its event id. Use `aggregateIdentifierContributions` for relays,
 services, packages, releases, maintainers, NIP-05 identifiers, domains, vendors,
 credential verifiers, Cashu mints, Lightning service providers and wallet back
 ends, MCP servers, agent tools, and skills, counts of reproducible-build
@@ -252,7 +254,9 @@ git commit, scam payee flags on Lightning addresses, hazard and near-miss
 reports, counterfeit and product-safety reports on GS1 batch URIs, censorship
 and outage sightings of relays, relay reachability readings from probe
 committees, road hazard reports from vehicles and sensors, threat-intelligence
-sightings of a file by SHA-256, and other external identifiers. The
+sightings of a file by SHA-256, employers and letting agents, landlord businesses,
+and contractors by the domains they trade under, and other external
+identifiers. The
 confirmation, sign-off, concern, flag, report, sighting, and statement count
 profiles pin `sum` and bound each contribution to exactly 1
 (`{ min: 1, max: 1, integer: true, required: true }`), so the published count
@@ -267,8 +271,9 @@ for (`0` for application-private identifiers, `10002` for relays and services,
 `38172` for Cashu mints, `13194` for Lightning providers, `9734` for scam
 payees, `1984` for hazard reports, `30166` for relay sightings, `10166` for
 relay probe committees, `1063` for threat-intelligence sightings, `40000` for
-agent tools, `40001` for rebuild confirmations, `40002` for sign-offs, and
-`40003` for road hazard reports); the counterfeit and product-safety profile
+agent tools, `40001` for rebuild confirmations, `40002` for sign-offs,
+`40003` for road hazard reports, `40004` for employers, and `40005` for
+letting businesses); the counterfeit and product-safety profile
 uses `web`, because its subject is a plain URL. Proof v2 binds `k`, so new
 built-in identifier profiles get a namespace of their own wherever their
 subjects overlap another profile's. The machine profiles (probe committees,

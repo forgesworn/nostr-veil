@@ -304,11 +304,11 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The forty-seven atlas pages sit in eight of the patterns:
+The fifty-two atlas pages sit in eight of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
-| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images, classifieds and single listings, clients who post jobs and bounties, moderated communities, wiki entries and competing forks, protocol proposals |
+| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images, classifieds and single listings, clients who post jobs and bounties, moderated communities, wiki entries and competing forks, protocol proposals, community moderators and admins, employers, letting agents, landlord businesses and contractors, courses and teachers, events and talks |
 | P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission |
 | P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings, threat-intelligence sightings |
 | P4 | Anonymous group decisions |
@@ -354,13 +354,13 @@ People in roles:
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Moderators and admins, rated by their community | Community members | The moderator pubkey | The moderator can ban you | Ready | roster |
+| Moderators and admins, rated by their community | Community members | The moderator pubkey | The moderator can ban you | Atlas: the moderator's key on kind 30382, with moderators kept out of the circle. Where the ring holds members' own keys and the moderator's is among them, the profile sets one signature aside, so the ring needs at least three members more than the threshold | roster; the moderator knows whose cases it handled |
 | Peer review inside a team | The team | A teammate's pubkey | You work with them tomorrow | Ready | The subject is in the ring, so read `independentSigners` or use a ring without the subject (run). Very small rings |
-| Employers and managers | Verified staff | A `web` identifier, or a pubkey | Retaliation | Ready | roster, values, legal |
-| Landlords, agents and contractors | A tenants' association | An agreed identifier | Retaliation, eviction | Ready | legal |
-| Courses, teachers and supervisors | The enrolled cohort | The course record by address | Marks and references are in their hands | Ready | roster |
+| Employers and managers | Verified staff | A `web` identifier, or a pubkey | Retaliation | Atlas, for employers only: a `domain:` subject under `k` 40004, from a ring formed for the employer's staff. `web` was not free: the counterfeit profile holds it for every format. Managers are not covered: few publish a key for the role, and a ring of one manager's team is a ring of the few the manager knows best | roster, values, legal |
+| Landlords, agents and contractors | A tenants' association | An agreed identifier | Retaliation, eviction | Atlas, for businesses only: a `domain:` subject under `k` 40005, from a ring formed for the business's tenants. A private landlord is a person whose only identifiers are a name and addresses, so is not covered | legal |
+| Courses, teachers and supervisors | The enrolled cohort | The course record by address | Marks and references are in their hands | Atlas, for course runs: a NIP-52 calendar (kind 31924) published for one run, by address, scored once marks are final. The NIPs as checked (a local checkout whose last commit is dated 2026-04-12) have no kind for a course. Supervisors of one or a few students are not covered | roster |
 | Investors, funders and grant programmes | Past applicants | A `web` identifier | Fear of being blacklisted | Ready | curation |
-| Event organisers and speakers | Ticket holders | The event record by address | Small scenes, long memories | Ready | legal |
+| Event organisers and speakers | Ticket holders | The event record by address | Small scenes, long memories | Atlas: a NIP-52 calendar event (kind 31922 or 31923) by address, the organiser's for an event and the speaker's own for a talk, never the organiser's record of a session | legal |
 | Ride-hailing and delivery counterparties | People who completed a trip or order with them | The counterparty pubkey | A rating proves you took that trip | Companion | Someone must issue the ring from completed jobs and keep it rolling (P10) |
 | Verified-purchase reviews in general | Buyers added after settlement | The vendor or listing | It shows what you bought | Companion | As above |
 | Clinician peer rating | Credentialled peers | | | Research | See the roadmap. Due process may require opening (limit 7) |

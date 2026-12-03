@@ -184,8 +184,9 @@ service providers and wallet back ends, `k = 9734` for scam payee flags,
 outage sightings, `k = 10166` for relay reachability probe committees,
 `k = 1063` for threat-intelligence sightings, `k = 40000` for MCP servers,
 agent tools, and skills, `k = 40001` for reproducible-build confirmations,
-`k = 40002` for release and merge sign-offs, and `k = 40003` for road hazard
-reports from vehicles and sensors). That is a nostr-veil profile convention
+`k = 40002` for release and merge sign-offs, `k = 40003` for road hazard
+reports from vehicles and sensors, `k = 40004` for employers, and `k = 40005`
+for letting agents, landlord businesses, and contractors). That is a nostr-veil profile convention
 for subjects NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide
 registry. Proof
 v2 binds `k`, so new built-in identifier profiles get a namespace of their own
@@ -255,6 +256,11 @@ security boundary, and policy choices for one use case:
 | Agent fleet flags | Supported today | [agent fleet flags](./use-case-pages/agent-fleet-flags.md) |
 | Road hazard reports from vehicles and sensors | Supported today | [road hazard reports](./use-case-pages/vehicle-sensor-hazard-reports.md) |
 | Threat-intelligence sightings | Supported today | [threat-intelligence sightings](./use-case-pages/threat-intel-sightings.md) |
+| Community moderators and admins | Supported today | [community moderators and admins](./use-case-pages/community-moderator-review.md) |
+| Employers | Supported today | [employers](./use-case-pages/employer-staff-review.md) |
+| Letting agents, landlord businesses, and contractors | Supported today | [letting agents, landlord businesses, and contractors](./use-case-pages/letting-agent-contractor-review.md) |
+| Courses and teachers | Supported today | [courses and teachers](./use-case-pages/course-run-review.md) |
+| Events and talks | Supported today | [events and talks](./use-case-pages/event-talk-review.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -1202,6 +1208,164 @@ relay until the file is publicly known. A file can name the member it was made
 for, so check that it names or singles out no organisation before sighting it.
 Members that share one vendor's detections are not independent. See
 [threat-intelligence sightings](./use-case-pages/threat-intel-sightings.md).
+
+### People in roles
+
+The next five profiles let members score a person or an organisation that dealt
+with them in a role: a moderator, an employer, a letting business, a course, or
+an event. Each publishes the median of coarse steps in `rank`. Each bounds
+every contribution to a `rank` from 0 to 100 and requires it, so the verifier
+turns away the whole proof when any signature lacks a rank: aggregate with the
+same bound, which refuses such a contribution, naming its index, before
+anything is published. The bound checks only the range, not the steps, so the
+collector refuses any rank but 0, 50, or 100: every value is public, and a
+value between the steps can single out its author, or show a subject that told
+a member which value to give whether they gave it.
+
+The party scored usually knows who dealt with it and how it treated each of
+them, so the proof hides less from it than from anyone else. A ring of the few
+who dealt with it exposes them, and coarse steps hide a value only from those
+who do not know the facts behind it: a party that knows how it treated each
+member can match a low value to its author. Publish a score only once well more
+members have dealt with the subject than the threshold. The ring is public, so
+a score from every member shows that each took part, every contributed value is
+public, and a collector that sees who sends each score knows who gave it. A
+ring key is a receipt: it shows whether its holder scored and what they gave,
+so a subject with power over the members can press each of them to show theirs.
+Have each member score with a fresh random key for each round, not one derived
+from a key they keep, and destroy it once the scores are collected. Nobody can
+check that a key was destroyed, so this protects those who scored only while
+those who did not score destroy theirs too.
+
+A score is the circle's opinion, not a finding. A score about an identifiable
+person is personal data and can read as an accusation, so keep the evidence
+behind it and any appeal in a governed process, publish on public relays only
+where that process decides to, and give the subject a route to respond. Name a
+person only by their Nostr pubkey or by a record they publish themselves, and
+an organisation by its domain: never by a real name, a home address, or a
+property address. Four of the five form a ring for one subject, such as one
+employer's staff, so accept only the circle formed for the subject in hand,
+with member keys used in that ring only.
+
+The profile verifier sets one signature aside only where the subject is a
+pubkey in the ring, as on the moderator profile. Where the subject is a domain,
+it cannot tell when a ring key belongs to the subject. Where it is an address,
+it does not look for the address's publisher among the ring keys, though the
+builders let that publisher score their own record. Either way, keep the
+subject out of the ring, and raise `minDistinctSigners` by one for each ring
+key that may be the subject's. Refuse a contribution that carries any metric
+but `rank`, and set `rejectUnknownMetrics: true` in the deployment policy with
+`rank` named in `metricPolicies`. The profiles keep the five-minute freshness
+window, so raise `maxAgeSeconds` where a score should stand, and name the
+publisher in `acceptedPublishers`, without which a NIP-40 `expiration` does not
+hold.
+
+### Community moderators and admins
+
+- Use: kind 30382 user assertion.
+- Subject: the moderator's pubkey in `d` and `p`, as a NIP-72 community
+  definition or a NIP-29 group's admin list carries it.
+- Canonical helper: `canonicalPubkeySubject`.
+- Helper: `contributeAssertion` and `aggregateContributions`.
+- Metric: `rank` in coarse steps: 100 applied the community's rules fairly and
+  consistently, 50 inconsistently or only after an appeal, 0 outside the rules.
+- Proof: proof v2.
+
+Members of a community score how one moderator applied its rules. Keep the
+moderators out of the circle: with the fresh random keys the page asks for, the
+verifier cannot see the moderator's, and only the curator can keep it out.
+A ring of members' own keys cannot follow the key control, as an own key cannot
+be destroyed; where a curator admits own keys anyway and the moderator's is
+among them, the profile sets one signature aside, so a score needs four signers and the
+ring at least six members.
+
+Boundary: the moderator knows whose cases it handled and how it ruled on each.
+Accept only the circle formed for the community the moderator serves. See
+[community moderators and admins](./use-case-pages/community-moderator-review.md).
+
+### Employers
+
+- Use: kind 30385 identifier assertion, with `k = 40004`.
+- Subject: the employer's domain, such as `domain:employer.example`.
+- Canonical helper: `canonicalDomainSubject`, given the bare host: it keeps a
+  `www.` prefix and a path given without a scheme, and a host in another script
+  as written, so write such a host in its `xn--` form.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` in coarse steps: 100 would recommend working there, 50 would
+  with reservations, 0 would not.
+- Proof: proof v2.
+
+Staff say whether they would recommend working for an employer, from a ring
+formed for that employer's staff by a curator they trust. The page scores the
+organisation only, not a manager or any other person.
+
+Boundary: the employer knows its staff and how it treated each of them, and
+the verifier sets no signature aside for an owner or a manager in the ring.
+See [employers](./use-case-pages/employer-staff-review.md).
+
+### Letting agents, landlord businesses, and contractors
+
+- Use: kind 30385 identifier assertion, with `k = 40005`.
+- Subject: the domain the business trades under, such as
+  `domain:lettings.example`.
+- Canonical helper: `canonicalDomainSubject`, given the bare host, in its
+  `xn--` form where it is in another script.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` in coarse steps: 100 kept to what the tenancy or the job
+  required, 50 kept to it late or only after a complaint, 0 did not keep to it.
+- Proof: proof v2.
+
+Tenants score a business that lets or repairs their homes, from a ring formed
+for its tenants by a tenants' union. A private landlord is a person and is
+never a subject, and no name or property address goes in a subject or an
+assertion.
+
+Boundary: the business knows its tenants and how it treated each of them. See
+[letting agents, landlord businesses, and contractors](./use-case-pages/letting-agent-contractor-review.md).
+
+### Courses and teachers
+
+- Use: kind 30384 addressable assertion.
+- Subject: the address of the NIP-52 calendar (kind 31924) published for one
+  run of a course, `31924:<publisher-pubkey>:<d-tag>`. No NIP defines a course
+  record.
+- Canonical helper: `canonicalAddressSubject`.
+- Helper: `contributeAddressableAssertion` and
+  `aggregateAddressableContributions`.
+- Metric: `rank` in coarse steps: 100 taught as described and marked
+  consistently, 50 fell short in its teaching or its marking, 0 not taught as
+  described or not marked consistently.
+- Proof: proof v2.
+
+The cohort of one run scores how it was taught and marked, once its marks are
+final. The calendar is replaceable, so record the event id of the revision
+scored: it pins the calendar's list of sessions, not the session events it
+lists. Supervisors of one or a few students are not covered.
+
+Boundary: the teacher knows the cohort, holds its marks, and writes its
+references. See [courses and teachers](./use-case-pages/course-run-review.md).
+
+### Events and talks
+
+- Use: kind 30384 addressable assertion.
+- Subject: the address of a NIP-52 calendar event (kind 31922 or 31923): the
+  organiser's, for an event, or the speaker's own, for a talk.
+- Canonical helper: `canonicalAddressSubject`.
+- Helper: `contributeAddressableAssertion` and
+  `aggregateAddressableContributions`.
+- Metric: `rank` in coarse steps: 100 run as described, 50 fell short in
+  places, 0 not as described.
+- Proof: proof v2.
+
+Ticket holders score how an event was run, or how a talk was given, from a
+ring formed for that event or talk by a curator other than the organiser. A
+talk is scored only by a calendar event its speaker publishes, never by the
+organiser's record of the session.
+
+Boundary: the organiser knows who bought tickets, and a speaker can know a
+small audience. See [events and talks](./use-case-pages/event-talk-review.md).
 
 ## Future profiles
 
