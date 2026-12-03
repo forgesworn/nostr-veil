@@ -7,6 +7,8 @@
 
 **Trust scores you can verify without seeing who contributed them.**
 
+**Needs:** Node.js 20+ or a browser. Nostr relays to publish and query assertions, and Nostr keys to sign them. No money, no server.
+
 A privacy layer for Nostr reputation systems. A group of people can collectively score someone's trustworthiness, and anyone can verify the result -- but nobody can tell which group members actually contributed. Built for abuse reporting, whistleblowing, journalism, and anonymous peer review.
 
 **New here?** The [**use-case overview**](https://veil.forgesworn.dev/use-cases/) covers what nostr-veil is, the problem it solves, and practical things you can build on it today.
