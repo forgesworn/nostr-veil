@@ -1,3 +1,11 @@
+## 0.54.3 (2026-12-03)
+
+### Bug Fixes
+
+- read subject hosts by one canonical rule (#111)
+
+
+
 ## 0.54.2 (2026-12-03)
 
 ### Bug Fixes
