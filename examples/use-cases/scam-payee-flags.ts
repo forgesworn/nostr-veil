@@ -17,9 +17,10 @@ import {
 const slug = 'scam-payee-flags'
 
 // The subject is a Lightning address, made up here, that members saw used to
-// take money in a scam. canonicalLnurlpSubject lower-cases the domain but keeps
-// the name before the @ as given, so the members agree to write the name in
-// lower case, and every member who flags the address signs the same string.
+// take money in a scam. canonicalLnurlpSubject writes the domain in lower case
+// without a trailing dot, in its xn-- form where it is in another script, but
+// keeps the name before the @ as given, so the members agree to write the name
+// in lower case, and every member who flags the address signs the same string.
 // The k value 9734 is this profile's namespace: a provider trust score of the
 // same address uses 0, and proof v2 binds k, so neither verifies as the other.
 // The ring holds eight members and three of them flag the address: a count

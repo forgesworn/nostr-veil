@@ -122,8 +122,8 @@ const SPECIFIC_CONTROLS: Array<{ id: string, total: number, controls: Array<{ ri
         control: 'Name no manager or other person in the subject, the scale, or the assertion, and treat a score of an employer run by one person as a score of that person.',
       },
       {
-        risk: 'A domain can change hands, an employer can trade under several, and canonicalDomainSubject keeps a www. prefix and a path given without a scheme, and keeps a host in another script as written but gives its xn-- form when given a URL.',
-        control: 'Pass canonicalDomainSubject the bare host the employer uses for its website and staff email, in its xn-- form where it is in another script, check over HTTPS that the domain is still the employer\'s before acting, and score each domain it trades under as a subject of its own.',
+        risk: 'A domain can change hands, an employer can trade under several, and canonicalDomainSubject keeps a www. prefix.',
+        control: 'Pass canonicalDomainSubject the bare host the employer uses for its website and staff email, check over HTTPS that the domain is still the employer\'s before acting, and score each domain it trades under as a subject of its own.',
       },
     ],
   },
@@ -140,8 +140,8 @@ const SPECIFIC_CONTROLS: Array<{ id: string, total: number, controls: Array<{ ri
         control: 'Have a curator the tenants trust, such as a tenants\' union, admit keys to the ring, and keep the business\'s owners and staff out of it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
       },
       {
-        risk: 'A domain can change hands, a business can trade under several, and canonicalDomainSubject keeps a www. prefix and a path given without a scheme, and keeps a host in another script as written but gives its xn-- form when given a URL.',
-        control: 'Pass canonicalDomainSubject the bare host the business uses for its website and email, in its xn-- form where it is in another script, check over HTTPS that the domain is still the business\'s before acting, and score each domain it trades under as a subject of its own.',
+        risk: 'A domain can change hands, a business can trade under several, and canonicalDomainSubject keeps a www. prefix.',
+        control: 'Pass canonicalDomainSubject the bare host the business uses for its website and email, check over HTTPS that the domain is still the business\'s before acting, and score each domain it trades under as a subject of its own.',
       },
     ],
   },
@@ -426,13 +426,13 @@ describe('domain subject spellings the pages describe', () => {
     expect(canonicalDomainSubject('https://employer.example/jobs')).toBe('domain:employer.example')
   })
 
-  it('canonicalDomainSubject keeps a www. prefix and a path given without a scheme', () => {
+  it('canonicalDomainSubject keeps a www. prefix and refuses a path given without a scheme', () => {
     expect(canonicalDomainSubject('www.employer.example')).toBe('domain:www.employer.example')
-    expect(canonicalDomainSubject('employer.example/jobs')).toBe('domain:employer.example/jobs')
+    expect(() => canonicalDomainSubject('employer.example/jobs')).toThrow('domain must be a hostname or URL')
   })
 
-  it('canonicalDomainSubject keeps a host in another script as written, and gives its xn-- form from a URL', () => {
-    expect(canonicalDomainSubject('Bücher.example')).toBe('domain:bücher.example')
+  it('canonicalDomainSubject writes a host in another script in its xn-- form', () => {
+    expect(canonicalDomainSubject('Bücher.example')).toBe('domain:xn--bcher-kva.example')
     expect(canonicalDomainSubject('https://Bücher.example')).toBe('domain:xn--bcher-kva.example')
     expect(canonicalDomainSubject('xn--bcher-kva.example')).toBe('domain:xn--bcher-kva.example')
   })

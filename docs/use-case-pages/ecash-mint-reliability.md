@@ -37,8 +37,8 @@ URL, so it needs a subject convention and a profile of its own.
 - Use kind 30385: a Cashu mint is reached at a URL, not through a Nostr key.
 - Canonicalise the mint URL with `canonicalServiceSubject('cashu-mint', url)`
   before anyone signs. It lower-cases the scheme and host, drops the query, the
-  fragment, and a trailing slash, keeps any path, and refuses a URL that
-  carries a username or password. Give the URL with its scheme, as
+  fragment, and the slashes the path ends in, keeps any path, and refuses a
+  URL that carries a username or password. Give the URL with its scheme, as
   `https://mint.example.com`: the bare host is another subject.
 - Use one subject per mint URL. A mint reachable at two URLs is two subjects
   unless the circle agrees which one is canonical.

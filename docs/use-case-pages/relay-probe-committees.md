@@ -69,10 +69,10 @@ relay's general standing, see
   `canonicalRelaySubject`. Use the helper rather than writing the relay part by
   hand. It trims spaces, strips a leading `relay:`, lower-cases the scheme and
   the host, drops a host's trailing dot, a default port, and a fragment, writes
-  a non-ASCII host in its `xn--` form, and drops a trailing slash where no
-  query follows. The rest goes through the URL parser, which resolves `..` and
-  percent-encodes spaces but keeps the path's case, its other escapes, any
-  user name and password, and an empty `?`, so copy the path and the query
+  a non-ASCII host in its `xn--` form, and drops the slashes a path ends in
+  where no query follows. The rest goes through the URL parser, which resolves
+  `..` and percent-encodes spaces but keeps the path's case, its other escapes,
+  any user name and password, and an empty `?`, so copy the path and the query
   from the relay's URL as clients use it.
 - The hour is in the subject, so it is signed with each reading, and each
   hour's readings have key images of their own: a probe counts once per relay

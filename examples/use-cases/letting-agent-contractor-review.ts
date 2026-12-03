@@ -20,10 +20,9 @@ const slug = 'letting-agent-contractor-review'
 // The subject is a business that lets or repairs tenants' homes, here a letting
 // agent, by the domain it trades under. A private landlord is a person, and is
 // never a subject, and no name or property address goes in the subject or the
-// assertion. canonicalDomainSubject lower-cases the host and drops a trailing
-// dot, but it keeps a www. prefix, keeps a path given without a scheme, and
-// keeps a host in another script as written, so pass it the bare host, in its
-// xn-- form where it is in another script. The domain is made up. The k value
+// assertion. canonicalDomainSubject lower-cases the host, drops a trailing dot,
+// and writes a host in another script in its xn-- form, but it keeps a www.
+// prefix, so pass it the bare host. The domain is made up. The k value
 // and the bound on each rank are this profile's, read from the profile. The
 // ring is formed for this agent's tenants: a tenants' union checks each
 // member's tenancy and admits a fresh random key used in this ring only. The

@@ -31,12 +31,12 @@ scores of the same `domain:` subject, which use `0`.
 
 - Build the subject with `canonicalDomainSubject`, giving it the bare host the
   employer uses for its website and staff email, such as `employer.example`.
-  The helper lower-cases the host and drops a trailing dot, but it keeps a
-  `www.` prefix, and it keeps a path given without a scheme, so
-  `www.employer.example` and `employer.example/jobs` are other subjects. It
-  keeps a host in another script as written, but gives its `xn--` form when
-  handed a URL, and both spellings verify, so write such a host in its `xn--`
-  form: `bücher.example` is `xn--bcher-kva.example`. Agree the host before
+  The helper lower-cases the host, drops a trailing dot, and writes a host in
+  another script in its `xn--` form, so `bücher.example` gives
+  `domain:xn--bcher-kva.example`. It keeps a `www.` prefix, so
+  `www.employer.example` is another subject. Given a URL written with `://`,
+  it keeps only the host; given a bare host, it drops one trailing slash and
+  refuses one that holds anything else, such as a path. Agree the host before
   anyone scores.
 - An employer that trades under several domains is several subjects. Score
   each as its own, and say which the circle covers.
@@ -236,7 +236,7 @@ about who scored.
 | A ring formed for one employer lists the staff who enrolled. | Accept only the circle formed for this employer, with keys used in that ring only. |
 | The subject is a domain, so the verifier sets no signature aside for an owner or a manager in the ring. | Have a curator the staff trust admit keys, keep owners and those who decide pay, hiring, or discipline out, and raise `minDistinctSigners` by one for each ring key that may be theirs. |
 | A score of an employer can be read as a score of its managers. | Name no person in the subject, the scale, or the assertion. |
-| A domain can change hands, and the helper keeps `www.`, a path given without a scheme, and a host in another script as written. | Pass the bare host, in its `xn--` form where it is in another script, check over HTTPS that it is still the employer's, and score each domain as a subject of its own. |
+| A domain can change hands, and the helper keeps `www.`. | Pass the bare host, check over HTTPS that it is still the employer's, and score each domain as a subject of its own. |
 | Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author. | Refuse any metric but `rank` and any rank but 0, 50, or 100, and set `rejectUnknownMetrics: true` with `rank` named in `metricPolicies`. |
 | A score goes stale five minutes after its `created_at`, and an expiration holds only while the publisher is pinned. | Raise `maxAgeSeconds`, and name the publisher in `acceptedPublishers`. |
 | A score from every member shows who took part, and a collector can see who sent each score. | Keep the ring well above the threshold, and collect scores over a channel that does not show the sender. |

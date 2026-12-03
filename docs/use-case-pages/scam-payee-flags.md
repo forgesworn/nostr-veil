@@ -41,10 +41,12 @@ the next payment. For a seller's standing in one marketplace, use
 ## Subject design
 
 - Canonicalise the address with `canonicalLnurlpSubject` before anyone signs.
-  It trims the address, drops an `lnurlp:` prefix, and lower-cases the domain,
-  but keeps the name before the `@` as given. Agree to write the name in lower
-  case: `Refunds@` and `refunds@` are two subjects, and flags on one never
-  count towards the other.
+  It trims the address, drops an `lnurlp:` prefix, and writes the domain in
+  lower case without a trailing dot, with a name in another script in its
+  `xn--` form, so `refunds@Bücher.example` gives
+  `lnurlp:refunds@xn--bcher-kva.example`, but keeps the name before the `@` as
+  given. Agree to write the name in lower case: `Refunds@` and `refunds@` are
+  two subjects, and flags on one never count towards the other.
 - One subject per address. The same holder at another address is another
   subject.
 - Keep the details of the scam out of the assertion. They belong in the review
