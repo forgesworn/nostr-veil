@@ -1,3 +1,11 @@
+## 0.54.1 (2026-12-03)
+
+### Bug Fixes
+
+- decide federated admission from the lowest rank given (#109)
+
+
+
 ## 0.54.0 (2026-12-03)
 
 ### Features
