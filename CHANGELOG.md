@@ -1,3 +1,11 @@
+## 0.54.0 (2026-12-03)
+
+### Features
+
+- add five people-in-roles use cases (#108)
+
+
+
 ## 0.53.0 (2026-12-03)
 
 ### Features
