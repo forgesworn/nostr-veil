@@ -1,3 +1,11 @@
+## 0.53.0 (2026-12-03)
+
+### Features
+
+- add five machines-as-members use cases (#107)
+
+
+
 ## 0.52.0 (2026-12-03)
 
 ### Features
