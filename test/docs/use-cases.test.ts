@@ -27,6 +27,8 @@ const slugs = readdirSync(docsDir)
   .sort()
 
 const detailPagePaths = slugs.map(slug => join(publicUseCasesDir, slug, 'index.html'))
+/** The tests that run every worked example take longer as the atlas grows. */
+const EVERY_EXAMPLE_TIMEOUT = Math.max(60_000, slugs.length * 3_000)
 const publicPagePaths = [join(publicUseCasesDir, 'index.html'), ...detailPagePaths]
 const requiredImplementationSections = [
   'Subject design',
@@ -327,7 +329,7 @@ describe('use-case source pages', () => {
 })
 
 describe('executable use-case examples', () => {
-  it('runs the canonical use-case examples', { timeout: 30_000 }, () => {
+  it('runs the canonical use-case examples', { timeout: EVERY_EXAMPLE_TIMEOUT }, () => {
     const output = execFileSync('npx', ['tsx', join(root, 'examples/use-cases.ts')], {
       cwd: root,
       encoding: 'utf8',
@@ -338,7 +340,7 @@ describe('executable use-case examples', () => {
     }
   })
 
-  it('dry-runs the live relay harness without publishing', { timeout: 60_000 }, () => {
+  it('dry-runs the live relay harness without publishing', { timeout: EVERY_EXAMPLE_TIMEOUT }, () => {
     const output = execFileSync('npx', ['tsx', join(root, 'examples/use-cases-relay.ts'), '--dry-run'], {
       cwd: root,
       encoding: 'utf8',

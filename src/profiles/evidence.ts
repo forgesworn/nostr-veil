@@ -7,6 +7,7 @@ import {
   canonicalPackageDigestSubject,
 } from './canonical.js'
 import { withoutTrailingSlashes } from './trim.js'
+import { hostReadsBack, withQueryParameter } from './url.js'
 import { field, optionalField } from '../field.js'
 import type { EventTemplate } from '../nip85/types.js'
 import type { SignedEvent } from '../signing.js'
@@ -1083,8 +1084,9 @@ function parseNip05Subject(subject: string): Nip05SubjectParts {
 function nip05DocumentUrl(subject: Nip05SubjectParts): string {
   if (field(subject, 'name') === undefined) throw new Error('NIP-05 document fetch requires a nip05:name@domain subject')
   const url = new URL(`https://${subject.domain}/.well-known/nostr.json`)
-  url.searchParams.set('name', field(subject, 'name') as string)
-  return url.toString()
+  // Written from the parsed URL's parts, which are only read
+  if (!hostReadsBack(url.protocol, url.hostname)) throw new Error('nip05 subject must have a valid hostname')
+  return withQueryParameter(url, 'name', field(subject, 'name') as string)
 }
 
 function httpsProbeUrl(subject: Nip05SubjectParts): string {

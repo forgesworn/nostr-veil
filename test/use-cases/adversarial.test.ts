@@ -20,6 +20,9 @@ import {
 import type { EventTemplate, SignedEvent } from '../../src/index.js'
 import type { UseCaseProfile, VerifyUseCaseProfileOptions } from '../../src/profiles/index.js'
 
+/** The tests that loop over every use case take longer as the atlas grows. */
+const EVERY_USE_CASE_TIMEOUT = Math.max(60_000, useCaseResults.length * 3_000)
+
 const META_TAGS = new Set(['d', 'p', 'e', 'a', 'k'])
 const BUNDLE_PUBLISHER_KEY = '44'.repeat(32)
 const RELAY_PUBLISHER_KEY = '55'.repeat(32)
@@ -292,7 +295,7 @@ function cloneSignedEvent(event: SignedEvent): SignedEvent {
 }
 
 describe('adversarial use-case deployment checks', () => {
-  it('accepts each canonical use-case under its deployment policy', { timeout: 30_000 }, () => {
+  it('accepts each canonical use-case under its deployment policy', { timeout: EVERY_USE_CASE_TIMEOUT }, () => {
     for (const result of useCaseResults) {
       const deployment = verifyDeployment(result, cloneEvents(result))
 
@@ -300,7 +303,7 @@ describe('adversarial use-case deployment checks', () => {
     }
   })
 
-  it('rejects cryptographic and subject-binding tampering for every use case', { timeout: 60_000 }, () => {
+  it('rejects cryptographic and subject-binding tampering for every use case', { timeout: EVERY_USE_CASE_TIMEOUT }, () => {
     const attacks = [
       ['tampered metric', tamperPublishedMetric],
       ['wrong d-tag subject', useWrongSubject],
@@ -320,7 +323,7 @@ describe('adversarial use-case deployment checks', () => {
     }
   })
 
-  it('rejects a sound proof republished under another aggregate function for every use case', { timeout: 30_000 }, () => {
+  it('rejects a sound proof republished under another aggregate function for every use case', { timeout: EVERY_USE_CASE_TIMEOUT }, () => {
     for (const result of useCaseResults) {
       const swapped = swapAggregate(eventsFor(result))
 
@@ -364,7 +367,7 @@ describe('adversarial use-case deployment checks', () => {
     }
   })
 
-  it('verifies every use case through a signed deployment bundle and signed relay event', { timeout: 30_000 }, () => {
+  it('verifies every use case through a signed deployment bundle and signed relay event', { timeout: EVERY_USE_CASE_TIMEOUT }, () => {
     for (const result of useCaseResults) {
       const bundle = signedDeploymentBundleFor(result)
       const signedEvents = eventsFor(result).map(event => signEvent(event, RELAY_PUBLISHER_KEY))
