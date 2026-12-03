@@ -2651,6 +2651,409 @@ export const THREAT_INTEL_SIGHTINGS_PROFILE = profile({
   }),
 })
 
+/**
+ * Each signer of a people-in-roles score gives a rank, a whole number from 0
+ * to 100. Without `required` a member who left rank out would still count
+ * towards the threshold. With it, the verifier turns away a proof that holds
+ * such a signature, so publishers aggregate with the same bound, which
+ * refuses the contribution before anything is published. The bound checks the
+ * range, not the coarse steps: the collector refuses any rank but 0, 50, or 100.
+ */
+const roleScore: ContributionBound = { min: 0, max: 100, integer: true, required: true }
+
+/**
+ * The person or organisation a people-in-roles profile scores usually knows
+ * who dealt with it, and how it treated each of them.
+ */
+const roleRetaliationControl = {
+  risk: 'The subject usually knows who dealt with it and how it treated each of them, so a score from a few of them points at those few, and it can match a low value to whoever it treated badly.',
+  control: 'Publish a score only once well more members have dealt with the subject than the threshold, and treat every value as visible to the subject: coarse steps hide a value only from those who do not know the facts behind it.',
+}
+
+/** The own-circle control for the people profiles, without a derived-key example: their ring keys must be fresh and random. */
+const rolesOwnCircleControl = {
+  risk: 'A proof does not say which profile it was made for, so the circle gives it its meaning.',
+  control: 'Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in acceptedPublishers.',
+}
+
+/**
+ * A ring key is a receipt, which a party with power over the members can
+ * demand to see. Nobody can check that a key was destroyed, and a key derived
+ * from one the member keeps can be derived again.
+ */
+const roleKeyDemandControl = {
+  risk: 'A ring key is a receipt: it shows whether its holder scored and what they gave, so a subject with power over the members can press each of them to show theirs. Nobody can check that a key was destroyed, and one derived from a key the member keeps can be derived again.',
+  control: 'Have each member score with a fresh random key for each round, not one derived from a key they keep, and destroy it once the scores are collected. Destroying keys protects those who scored only while those who did not destroy theirs too, as a member who keeps one can clear themselves and narrow down the rest. Form a new ring for the next round, name its circle in the deployment policy, and treat a demand to show a ring key as retaliation.',
+}
+
+/** A score names its subject, and about a person it is personal data. */
+const roleOpinionControl = {
+  risk: 'A score names a person or an organisation and can read as an accusation, and a score about an identifiable person is personal data.',
+  control: 'Present the score as the circle\'s opinion, not a finding. Keep the evidence behind it and any appeal in a governed process, publish on public relays only where that process decides to, and give the subject a route to respond.',
+}
+
+/** Every contributed value is public, and the profile's bound checks only the range. */
+const roleMetricControl = {
+  risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or a rank between the steps such as 37, can single out its author, and shows a subject that told a member which value to give whether they gave it.',
+  control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 50, or 100, and set rejectUnknownMetrics: true in the deployment policy with rank named in metricPolicies.',
+}
+
+/** The circle signs neither the time nor an expiration. */
+const roleFreshnessControl = {
+  risk: 'Under the profile\'s 300-second window a score goes stale five minutes after its created_at, and a NIP-40 expiration bounds its life only while the publisher is pinned, as the circle does not sign the tag.',
+  control: 'Raise maxAgeSeconds in the deployment policy to how long a score should stand, and name the publisher in acceptedPublishers so that an expiration it sets holds.',
+}
+
+/** A ring formed for one subject: its staff, its tenants, a course's cohort, or an audience. */
+const subjectRingControl = {
+  risk: 'A ring formed for one subject is the list of members who dealt with it, so it shows how many there are, and a key it shares with another ring links the two.',
+  control: 'Accept only the circle formed for the subject in hand, in a deployment policy for that subject, and have members enrol keys used in that ring only.',
+}
+
+/**
+ * Members of a community score how one of its moderators or admins applied
+ * the community's rules, by the moderator's pubkey: a key that a NIP-72
+ * community definition lists with the role moderator, or that a NIP-29 group's
+ * admin list (kind 39001) names. The moderator can act against members, and
+ * knows whose posts, reports, and appeals it handled.
+ */
+export const COMMUNITY_MODERATOR_REVIEW_PROFILE = profile({
+  id: 'community-moderator-review',
+  title: 'Community moderators and admins',
+  group: 'People in roles',
+  status: 'supported',
+  kind: NIP85_KINDS.USER,
+  subjectTag: 'p',
+  subjectFormats: ['pubkey'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the moderator applied the community\'s published rules to what it handled for the member, such as a post, a report, or an appeal, in coarse steps because every contributed value is public: 100 fairly and consistently, 50 inconsistently or only after an appeal, 0 outside the rules.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a low score as a reason for the community to review the moderator\'s actions and hear the moderator, not as a finding that the moderator abused the role.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted community circle scored the same moderator key, with one signature set aside from the count where that key is a ring member, as it may be the moderator\'s own.',
+    ],
+    proofLimitations: [
+      'It does not show the moderator acted fairly or unfairly, or that any action it took was right: the score is the circle\'s opinion.',
+      'It does not show the members who scored had anything handled by the moderator: that is the circle\'s collection rule.',
+      'It does not hide who scored from the moderator where few members have had something handled by it, or a low score from it at all: it knows whose posts, reports, and appeals it handled and how it ruled on each.',
+      'It does not set a signature aside for a moderator who scores with a fresh random key: the verifier looks for the moderator\'s own key in the ring, and cannot tell which fresh key is whose.',
+      'It does not hide who scored when every member of the ring scores, less the moderator where the moderator is a member, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Use the score in the community\'s own review of its moderators, beside its record of moderation, and hear the moderator before acting on it.',
+    ],
+    requiredControls: [
+      roleOpinionControl,
+      roleRetaliationControl,
+      roleKeyDemandControl,
+      {
+        risk: 'A moderator is usually a member of the community too, and could score their own key. Where members score with fresh random keys, as the key control asks, the verifier cannot tell which ring key is the moderator\'s.',
+        control: 'Keep the moderators and admins out of the circle that scores them: with fresh random keys only the curator can. A ring of members\' own keys cannot follow the key control, as an own key cannot be destroyed and stays a receipt; where a curator admits own keys anyway and the moderator\'s is among them, verify through the profile, which sets one signature aside, so a score needs one signer more than the threshold and the ring at least three members more than the threshold.',
+      },
+      {
+        risk: 'A moderator can serve several communities, and a score from one community\'s circle says nothing about the others.',
+        control: 'Accept only the circle formed for the community the moderator serves, in a deployment policy that names the moderator\'s key as the expected subject.',
+      },
+      roleMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Staff score an employer, an organisation named by the domain it trades
+ * under, from a ring formed for that employer's staff. The employer knows its
+ * staff, and how it treated each of them. A manager is a person, and is not a
+ * subject of this profile.
+ */
+export const EMPLOYER_STAFF_REVIEW_PROFILE = profile({
+  id: 'employer-staff-review',
+  title: 'Employers',
+  group: 'People in roles',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // A domain subject, as for NIP-05 and domain trust, so employers get a
+  // namespace of their own
+  subjectTagValue: '40004',
+  subjectFormats: ['domain'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Whether the member, from their own time on the employer\'s staff, would recommend working for it, in coarse steps because every contributed value is public: 100 would recommend it, 50 would with reservations, 0 would not.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as whether the staff in the circle would recommend the employer, not as a finding about how it treats anyone, or about any manager.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the ring formed for the employer\'s staff scored the same employer domain, under the profile\'s k namespace.',
+    ],
+    proofLimitations: [
+      'It does not show how the employer treats its staff, or anything about a manager: the score is the circle\'s opinion of the employer.',
+      'It does not show the members who scored work or worked for the employer: that rests on the curator who admitted their keys.',
+      'It does not hide who scored from the employer where few of its staff are in the ring, or a low score from it at all: it knows its staff and how it treated each of them.',
+      'It does not set a signature aside for the employer\'s owners or managers: the subject is a domain, so the verifier cannot tell when one of them holds a ring key.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people decide whether to apply to the employer, beside the employer\'s answer to it, and not as a rating of any person.',
+    ],
+    requiredControls: [
+      roleOpinionControl,
+      roleRetaliationControl,
+      roleKeyDemandControl,
+      subjectRingControl,
+      {
+        risk: 'The subject is a domain, so the verifier cannot tell when a ring key belongs to the employer\'s owners or to staff who decide pay, hiring, or discipline, and sets no signature aside.',
+        control: 'Have a curator the staff trust, not the employer, admit keys to the ring, and keep owners and staff who decide pay, hiring, or discipline out of it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'A small employer\'s domain can stand for one person, and a score of any employer can be read as a score of its managers.',
+        control: 'Name no manager or other person in the subject, the scale, or the assertion, and treat a score of an employer run by one person as a score of that person.',
+      },
+      {
+        risk: 'A domain can change hands, an employer can trade under several, and canonicalDomainSubject keeps a www. prefix and a path given without a scheme, and keeps a host in another script as written but gives its xn-- form when given a URL.',
+        control: 'Pass canonicalDomainSubject the bare host the employer uses for its website and staff email, in its xn-- form where it is in another script, check over HTTPS that the domain is still the employer\'s before acting, and score each domain it trades under as a subject of its own.',
+      },
+      roleMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Tenants score a business that lets or repairs their homes, by the domain it
+ * trades under: a letting agent, a landlord that lets as a business, or a
+ * contractor that does repairs for them. A private landlord is a person, and
+ * is not a subject of this profile, and nothing here names a property.
+ */
+export const LETTING_AGENT_CONTRACTOR_REVIEW_PROFILE = profile({
+  id: 'letting-agent-contractor-review',
+  title: 'Letting agents, landlord businesses, and contractors',
+  group: 'People in roles',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // A domain subject, as for NIP-05 and domain trust and for employers, so
+  // these businesses get a namespace of their own
+  subjectTagValue: '40005',
+  subjectFormats: ['domain'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the business kept to what the tenancy or the job required of it, such as repairs, deposits, notice, and access, in coarse steps because every contributed value is public: 100 kept to it, 50 kept to it late or only after a complaint, 0 did not keep to it.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a low score as a reason to check a tenancy or a quote more closely, not as a finding that the business broke the law or an agreement.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the ring formed for the business\'s tenants scored the same business domain, under the profile\'s k namespace.',
+    ],
+    proofLimitations: [
+      'It does not show the business broke a tenancy, a contract, or the law: the score is the circle\'s opinion.',
+      'It does not show the members who scored rent from the business or had work done by it: that rests on the curator who admitted their keys.',
+      'It does not hide who scored from the business where few of its tenants are in the ring, or a low score from it at all: it knows its tenants and how it treated each of them.',
+      'It does not set a signature aside for the business\'s owners or staff: the subject is a domain, so the verifier cannot tell when one of them holds a ring key.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people decide whether to rent through an agent or hire a contractor, beside the business\'s answer to it, and keep deposit protection and the tenancy\'s complaint routes in place.',
+    ],
+    requiredControls: [
+      roleOpinionControl,
+      roleRetaliationControl,
+      roleKeyDemandControl,
+      subjectRingControl,
+      {
+        risk: 'A private landlord is a person, and a name or a property address in a subject or an assertion would locate them and their tenants.',
+        control: 'Score only a business, by the domain it trades under, and put no name or property address in the subject, the content, or the tags.',
+      },
+      {
+        risk: 'The subject is a domain, so the verifier cannot tell when a ring key belongs to the business\'s owners or staff, and sets no signature aside.',
+        control: 'Have a curator the tenants trust, such as a tenants\' union, admit keys to the ring, and keep the business\'s owners and staff out of it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'A domain can change hands, a business can trade under several, and canonicalDomainSubject keeps a www. prefix and a path given without a scheme, and keeps a host in another script as written but gives its xn-- form when given a URL.',
+        control: 'Pass canonicalDomainSubject the bare host the business uses for its website and email, in its xn-- form where it is in another script, check over HTTPS that the domain is still the business\'s before acting, and score each domain it trades under as a subject of its own.',
+      },
+      roleMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * The cohort of one run of a course scores how it was taught and marked, by
+ * the address of the NIP-52 calendar (kind 31924) that the teacher or school
+ * publishes for that run. No NIP defines a course record. The teacher marks
+ * the cohort and writes its references, and knows how it treated each member.
+ */
+export const COURSE_RUN_REVIEW_PROFILE = profile({
+  id: 'course-run-review',
+  title: 'Courses and teachers',
+  group: 'People in roles',
+  status: 'supported',
+  kind: NIP85_KINDS.ADDRESSABLE,
+  subjectTag: 'a',
+  subjectFormats: ['address'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How one run of the course was taught and marked, against what its calendar describes, in coarse steps because every contributed value is public: 100 taught as described and marked consistently, 50 fell short in its teaching or its marking, 0 not taught as described or not marked consistently.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as the cohort\'s opinion of one run, not of a later run, of another course, or of the teacher as a person.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the ring formed for the run\'s cohort scored the same course calendar address.',
+    ],
+    proofLimitations: [
+      'It does not show how well the course was taught or marked: the score is the cohort\'s opinion.',
+      'It does not pin a revision: the calendar is addressable, so its publisher can change it without changing the address, and a revision pins the calendar\'s list of sessions, not the session events it lists.',
+      'It does not show the members who scored were enrolled on the run: that rests on the curator who admitted their keys.',
+      'It does not hide who scored from the teacher where the cohort is small, or a low score from the teacher at all: the teacher knows the cohort and how it taught and marked each member.',
+      'It does not set a signature aside for the teacher or a marker: the verifier does not look for the calendar\'s publisher among the ring keys, and cannot tell when a ring key belongs to a marker.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people choose a course, beside the teacher\'s or the school\'s answer to it, and link to the calendar revision the cohort scored.',
+    ],
+    requiredControls: [
+      roleOpinionControl,
+      roleRetaliationControl,
+      roleKeyDemandControl,
+      subjectRingControl,
+      {
+        risk: 'The teacher marks the cohort and writes its references, and can act against a member it believes scored it low.',
+        control: 'Collect scores only once the run\'s marks are final, and leave out one-to-one supervision and any cohort too small for its ring to stay well above the threshold.',
+      },
+      {
+        risk: 'The verifier sets no signature aside for an address subject. It does not look for the calendar\'s publisher among the ring keys, though the builders let that publisher score their own calendar, and it cannot tell when a ring key belongs to a marker or a teaching assistant.',
+        control: 'Have a curator the cohort trusts, such as its elected representatives, admit keys to the ring, and keep everyone who teaches or marks the run out of it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'The calendar is addressable, so its publisher can change it after the run is scored, a revision pins its list of sessions but not the session events it lists, and the address format accepts an address of any kind.',
+        control: 'Pin the run\'s exact 31924 address as the expected subject, record the event id of the calendar revision the cohort scored, keep a copy of that revision, ask more than one relay for the current one, and treat a later revision as unscored.',
+      },
+      roleMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Ticket holders score how an event was run, by the address of the NIP-52
+ * calendar event (kind 31922 or 31923) its organiser publishes, or how a talk
+ * was given, by a calendar event its speaker publishes. The organiser knows
+ * who bought tickets, and a speaker can know a small audience.
+ */
+export const EVENT_TALK_REVIEW_PROFILE = profile({
+  id: 'event-talk-review',
+  title: 'Events and talks',
+  group: 'People in roles',
+  status: 'supported',
+  kind: NIP85_KINDS.ADDRESSABLE,
+  subjectTag: 'a',
+  subjectFormats: ['address'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the event was run, or the talk given, against what its calendar event describes, in coarse steps because every contributed value is public: 100 as described, 50 fell short in places, 0 not as described.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as the attendees\' opinion of one event or talk, not of the organiser\'s or the speaker\'s other events, or of either as a person.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the ring formed for the event\'s or the talk\'s ticket holders scored the same calendar event address.',
+    ],
+    proofLimitations: [
+      'It does not show how the event was run or the talk given: the score is the attendees\' opinion.',
+      'It does not pin a revision: the calendar event is addressable, so its publisher can change the time, the place, or the programme without changing the address.',
+      'It does not show the members who scored attended: that rests on the curator who admitted their keys.',
+      'It does not hide who scored from the organiser or the speaker where few attended, or a low score from them at all: an organiser knows who bought tickets and whom it dealt with, and a speaker can know a small audience.',
+      'It does not set a signature aside for the organiser or the speaker: the verifier does not look for the calendar event\'s publisher among the ring keys, and cannot tell when a ring key belongs to anyone else who ran the event.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people decide whether to go to the organiser\'s or the speaker\'s next event, beside their answer to it, and link to the revision the attendees scored.',
+    ],
+    requiredControls: [
+      roleOpinionControl,
+      roleRetaliationControl,
+      roleKeyDemandControl,
+      subjectRingControl,
+      {
+        risk: 'A talk\'s score names its speaker, and a session record the organiser publishes is not an identifier the speaker published.',
+        control: 'Score a talk only by a calendar event its speaker publishes, never by the organiser\'s record of the session.',
+      },
+      {
+        risk: 'The verifier sets no signature aside for an address subject. It does not look for the calendar event\'s publisher, the organiser of an event or the speaker of a talk, among the ring keys, though the builders let that publisher score their own calendar event, and it cannot tell when a ring key belongs to anyone else who ran the event, such as the organiser\'s crew.',
+        control: 'Have a curator other than the organiser check tickets and admit keys to the ring, and keep the organiser, its crew, and a talk\'s speaker out of the ring that scores it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'The calendar event is addressable, so its publisher can change it after it is scored, and the address format accepts an address of any kind.',
+        control: 'Pin the exact 31922 or 31923 address as the expected subject, record the event id of the revision the attendees scored, keep a copy of that revision, ask more than one relay for the current one, and treat a later revision as unscored.',
+      },
+      roleMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -2699,6 +3102,11 @@ export const USE_CASE_PROFILES = [
   AGENT_FLEET_FLAGS_PROFILE,
   VEHICLE_SENSOR_HAZARD_REPORTS_PROFILE,
   THREAT_INTEL_SIGHTINGS_PROFILE,
+  COMMUNITY_MODERATOR_REVIEW_PROFILE,
+  EMPLOYER_STAFF_REVIEW_PROFILE,
+  LETTING_AGENT_CONTRACTOR_REVIEW_PROFILE,
+  COURSE_RUN_REVIEW_PROFILE,
+  EVENT_TALK_REVIEW_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

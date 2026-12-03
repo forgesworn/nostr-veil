@@ -86,8 +86,9 @@ The shipped primitives cover these concrete shapes:
   vouches from a human-curated circle, pubkey-backed trade reputation, paying
   customers' scores for a DVM or a paid API that has a Nostr service key,
   counts of concerns about a maintainer's or a release-signing key,
-  misconduct reports about a person that surface at a threshold, and
-  freelancers' scores of a client who posts jobs and bounties.
+  misconduct reports about a person that surface at a threshold,
+  freelancers' scores of a client who posts jobs and bounties, and members'
+  scores of a community moderator or admin.
 - Kind 30383 event assertions: event, claim, announcement, and proposal review,
   vulnerability confirmation on a private advisory event id before disclosure,
   review of model weights, data sets, and firmware images through their NIP-94
@@ -107,9 +108,13 @@ The shipped primitives cover these concrete shapes:
   client apps by their NIP-89 handler record (`31990:<app-pubkey>:<d-tag>`),
   NIP-99 classified listings (`30402:<seller-pubkey>:<d-tag>`), NIP-72
   moderated communities (`34550:<owner-pubkey>:<d-tag>`), and NIP-54 wiki
-  entries and their competing forks (`30818:<author-pubkey>:<d-tag>`). An
-  addressable record can change after it is scored, so pin the revision
-  reviewed by its event id.
+  entries and their competing forks (`30818:<author-pubkey>:<d-tag>`), NIP-52
+  calendars for one run of a course (`31924:<publisher-pubkey>:<d-tag>`), and
+  NIP-52 calendar events for an event or a talk
+  (`31922:<publisher-pubkey>:<d-tag>` for a date-based one, or
+  `31923:<publisher-pubkey>:<d-tag>` for a time-based one). An addressable
+  record can change after it is scored, so pin the revision reviewed by its
+  event id.
 - Kind 30385 identifier assertions: relays, services, vendors, marketplaces,
   packages, releases, maintainers, NIP-05 identifiers, domains, method-scoped
   credential verifiers, Cashu ecash mints, Lightning service providers and
@@ -119,16 +124,17 @@ The shipped primitives cover these concrete shapes:
   hazard and near-miss reports, counterfeit and product-safety reports on GS1
   batch URIs, censorship and outage sightings of relays, relay reachability
   readings from probe committees, road hazard reports from vehicles and
-  sensors, threat-intelligence sightings of a file by SHA-256, and other
-  external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
+  sensors, threat-intelligence sightings of a file by SHA-256, employers and letting
+  agents, landlord businesses, and contractors by the domains they trade under,
+  and other external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
   `isbn`, `podcast:guid` and so on); the built-in profiles use decimal `k`
   namespaces for subjects NIP-73 has no type for: `0` for application-private
   identifiers, `10002` for relays and services, `38172` for Cashu mints,
   `13194` for Lightning providers, `9734` for scam payees, `1984` for hazard
   reports, `30166` for relay sightings, `10166` for relay probe committees,
   `1063` for threat-intelligence sightings, `40000` for agent tools, `40001`
-  for rebuild confirmations, `40002` for sign-offs, and `40003` for road hazard
-  reports. The counterfeit and product-safety profile uses `web`, because its
+  for rebuild confirmations, `40002` for sign-offs, `40003` for road hazard
+  reports, `40004` for employers, and `40005` for letting businesses. The counterfeit and product-safety profile uses `web`, because its
   subject is a plain URL. Proof v2 binds `k`, so a score cannot be moved to
   another namespace, and new built-in identifier profiles get a namespace of
   their own wherever their subjects overlap another profile's.
@@ -158,6 +164,29 @@ The shipped primitives cover these concrete shapes:
   keys, and distinct keys are not distinct machines, models, operators, or
   sensors. The proof does not say which rubric or check a panel or committee
   used, so name it in the circle manifest's `purpose`.
+- People in roles: members' scores of a community moderator (kind 30382), an
+  employer and a letting agent, landlord business, or contractor by domain
+  (kind 30385, `k` `40004` and `40005`), and one run of a course and an event
+  or a talk by their NIP-52 calendar records (kind 30384), each the median of
+  coarse steps. The party scored usually knows who dealt with it and how it
+  treated each of them, so a score from a few points at those few and a low
+  value can be matched to its author: publish only once well more members have
+  dealt with the party than the threshold. Each profile bounds every
+  contribution to a `rank` from 0 to 100 and requires it, so aggregate with the
+  same bound: the verifier turns away a whole proof that holds a signature
+  without a rank. The bound checks only the range, so the collector refuses any
+  rank but 0, 50, or 100, as a value between the steps can single out its
+  author. A ring key is a receipt that shows whether its holder scored and what
+  they gave, so members score with a fresh random key each round, not one
+  derived from a key they keep, and destroy it once the scores are collected;
+  nobody can check that a key was destroyed, so that protects those who scored
+  only while those who did not destroy theirs too. A score is the circle's
+  opinion, not a finding; about a person it is personal data, so keep evidence
+  and appeal in a governed process and publish on public relays only where it
+  decides to. The profile verifier sets a signature aside only for a pubkey
+  subject in the ring; for a domain or an address, keep the subject out of the
+  ring or raise `minDistinctSigners` by one for each ring key that may be the
+  subject's.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles.
 
