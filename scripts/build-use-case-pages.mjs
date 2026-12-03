@@ -247,6 +247,36 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'relay-probe-committees',
+    file: 'relay-probe-committees.md',
+    group: 'Machines',
+    status: 'Supported today',
+  },
+  {
+    slug: 'evaluator-panels',
+    file: 'evaluator-panels.md',
+    group: 'Machines',
+    status: 'Supported today',
+  },
+  {
+    slug: 'agent-fleet-flags',
+    file: 'agent-fleet-flags.md',
+    group: 'Machines',
+    status: 'Supported today',
+  },
+  {
+    slug: 'vehicle-sensor-hazard-reports',
+    file: 'vehicle-sensor-hazard-reports.md',
+    group: 'Machines',
+    status: 'Supported today',
+  },
+  {
+    slug: 'threat-intel-sightings',
+    file: 'threat-intel-sightings.md',
+    group: 'Machines',
+    status: 'Supported today',
+  },
+  {
     slug: 'anonymous-credential-attestation-cosigning',
     file: 'anonymous-credential-attestation-cosigning.md',
     group: 'Future profiles',

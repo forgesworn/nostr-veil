@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relay reachability probe committees | nostr-veil use cases</title>
+  <meta name="description" content="Use this when independent probe nodes check whether a relay answers, and a client or a relay list should read one median from several probes rather than trust a single monitor. The proof shows how many distinct probe keys of the committee gave a reading for the relay in that hour. It does not show which probe gave which reading, except to a party that knows the facts behind a reading, as the relay itself may." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Relay reachability probe committees" />
+  <meta property="og:description" content="Use this when independent probe nodes check whether a relay answers, and a client or a relay list should read one median from several probes rather than trust a single monitor. The proof shows how many distinct probe keys of the committee gave a reading for the relay in that hour. It does not show which probe gave which reading, except to a party that knows the facts behind a reading, as the relay itself may." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #111820;
+      --ink-2: #2b3844;
+      --muted: #627180;
+      --paper: #f7f8f5;
+      --paper-2: #eef2ed;
+      --white: #ffffff;
+      --line: #d9e0db;
+      --line-strong: #b7c4bc;
+      --dark: #07100f;
+      --dark-line: #213238;
+      --mint: #40c7aa;
+      --mint-dark: #0e7462;
+      --blue: #3d6fd9;
+      --shadow: 0 24px 70px rgba(17, 24, 32, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: 36px 36px, 36px 36px, auto;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .eyebrow {
+      color: var(--mint-dark);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 248, 245, 0.9);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .nav-shell {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--dark);
+    }
+    .brand-mark::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 18px rgba(64, 199, 170, 0.7);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--ink-2);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    .nav .install {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0 13px;
+      color: var(--white);
+      background: var(--ink);
+    }
+    .hero {
+      color: var(--white);
+      background: linear-gradient(135deg, var(--dark), #0b1319 58%, #12161c);
+      border-bottom: 1px solid var(--dark-line);
+    }
+    .hero-inner {
+      min-height: 430px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 0.34fr);
+      gap: 54px;
+      align-items: end;
+      padding: 64px 0 58px;
+    }
+    .hero h1 {
+      max-width: 12ch;
+      margin-top: 16px;
+      font-size: clamp(42px, 6.4vw, 82px);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+    .hero p {
+      max-width: 66ch;
+      margin-top: 22px;
+      color: #c7d2d9;
+      font-size: clamp(17px, 1.8vw, 20px);
+    }
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dark-line);
+      border-radius: 999px;
+      padding: 0 15px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); text-decoration: none; }
+    .button.primary { background: var(--mint); border-color: var(--mint); color: #031412; }
+    .button.primary:hover { color: #031412; background: #6be0c9; }
+    .status-panel {
+      border: 1px solid var(--dark-line);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      padding: 20px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .status-pill.today { background: rgba(64, 199, 170, 0.18); color: #a7f1e0; }
+    .status-pill.future { background: rgba(243, 178, 75, 0.18); color: #ffd58b; }
+    .status-panel dl {
+      display: grid;
+      gap: 14px;
+      margin-top: 20px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .status-panel dt { color: #879ca6; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-panel dd { margin-top: 3px; color: #e6eef2; }
+    .layout {
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 42px;
+      align-items: start;
+      padding: 74px 0;
+    }
+    .hero-inner > *,
+    .layout > *,
+    .next-grid > * {
+      min-width: 0;
+    }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 6px;
+      border-left: 3px solid var(--ink);
+      padding-left: 14px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .side-nav a {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+    }
+    .side-nav a[aria-current="page"] { color: var(--ink); }
+    .side-nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    article {
+      max-width: 880px;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 46px);
+    }
+    article h2 {
+      scroll-margin-top: 88px;
+      margin-top: 42px;
+      padding-top: 34px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    article h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    article h3 {
+      margin-top: 26px;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+    article p,
+    article li {
+      color: var(--ink-2);
+      font-size: 16px;
+    }
+    article p { margin-top: 16px; }
+    article ul,
+    article ol {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0 1.25rem;
+    }
+    article code {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper-2);
+      padding: 0.08rem 0.28rem;
+      color: var(--mint-dark);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+      padding: 20px;
+      color: #e8f4f1;
+      font-size: 13px;
+      line-height: 1.62;
+    }
+    pre code {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .code-sample {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+    }
+    .code-sample pre {
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .code-sample-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--dark-line);
+      background: #0b1716;
+      padding: 10px 12px;
+      color: #b7c5cc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-sample-path {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .code-sample-actions {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+      gap: 8px;
+    }
+    .code-sample-actions a,
+    .code-copy {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #31464b;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      color: #e6eef2;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .code-sample-actions a:hover,
+    .code-copy:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      text-decoration: none;
+    }
+    .code-copy {
+      cursor: pointer;
+    }
+    .code-copy[hidden] { display: none; }
+    .tok-comment { color: #7f9993; font-style: italic; }
+    .tok-keyword { color: #7dd3fc; font-weight: 700; }
+    .tok-string { color: #a7f3d0; }
+    .tok-number,
+    .tok-literal { color: #f9d36d; }
+    .tok-type { color: #d8b4fe; }
+    .tok-fn { color: #f7c873; }
+    .table-wrap {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .relay-evidence {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .relay-evidence.pass { border-color: rgba(14, 116, 98, 0.34); }
+    .relay-evidence.fail { border-color: rgba(190, 18, 60, 0.34); }
+    .relay-evidence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .relay-evidence-head span {
+      color: var(--mint-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence-head strong {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .relay-evidence dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+    .relay-evidence dl div {
+      min-width: 0;
+      background: var(--paper);
+      padding: 14px 16px;
+    }
+    .relay-evidence dt {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence dd {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .relay-checks {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+    .relay-checks li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .relay-checks li span {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      margin-top: 8px;
+      border-radius: 50%;
+      background: #be123c;
+    }
+    .relay-checks li.pass span { background: var(--mint-dark); }
+    .relay-event-ids {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .relay-event-ids code,
+    .relay-command code {
+      overflow-wrap: anywhere;
+    }
+    .relay-command {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .safety-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .safety-item span {
+      display: block;
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .safety-item p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .kind-reference {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .kind-reference-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .kind-reference-item span {
+      color: var(--accent);
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    .kind-reference-item strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .kind-reference-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: var(--paper-2);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--ink-2); }
+    .next-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .next-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+    .next-card span {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .next-card strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+    footer {
+      color: var(--white);
+      background: var(--dark);
+      border-top: 1px solid var(--dark-line);
+      padding: 42px 0;
+    }
+    footer p { color: #b7c5cc; }
+    @media (max-width: 980px) {
+      .hero-inner,
+      .layout { grid-template-columns: 1fr; }
+      .side-nav {
+        position: static;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-left: 0;
+        border-top: 3px solid var(--ink);
+        padding: 14px 0 0;
+      }
+    }
+    @media (max-width: 680px) {
+      html, body { overflow-x: hidden; }
+      .wrap { width: calc(100vw - 28px); }
+      h1, h2, h3, p, li, a, span, code { overflow-wrap: anywhere; }
+      .nav a:not(.install) { display: none; }
+      .hero-inner { min-height: auto; gap: 24px; padding: 34px 0 30px; }
+      .button { width: 100%; }
+      .layout { padding: 52px 0; gap: 28px; }
+      article { order: 1; padding: 22px; }
+      .side-nav { order: 2; }
+      .side-nav,
+      .next-grid,
+      .relay-evidence dl,
+      .safety-grid,
+      .kind-reference { grid-template-columns: 1fr; }
+      .code-sample-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .code-sample-actions {
+        width: 100%;
+      }
+      .code-sample-actions a,
+      .code-copy {
+        flex: 1 1 140px;
+      }
+      table { min-width: 560px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav-shell">
+      <a class="brand" href="../../" aria-label="nostr-veil demo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>nostr-veil</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../">Use cases</a>
+        <a href="https://github.com/forgesworn/nostr-veil">GitHub</a>
+        <a class="install" href="https://www.npmjs.com/package/nostr-veil">npm</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <span class="eyebrow">Machines</span>
+          <h1>Relay reachability probe committees</h1>
+          <p>Use this when independent probe nodes check whether a relay answers, and a client or a relay list should read one median from several probes rather than trust a single monitor. The proof shows how many distinct probe keys of the committee gave a reading for the relay in that hour. It does not show which probe gave which reading, except to a party that knows the facts behind a reading, as the relay itself may.</p>
+          <div class="button-row">
+            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button" href="../">Back to atlas</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Use-case status">
+          <span class="status-pill today">Supported today</span>
+          <dl>
+            <div>
+              <dt>Includes</dt>
+              <dd>Fit, recipe, proof checks, and controls</dd>
+            </div>
+            <div>
+              <dt>Profile</dt>
+              <dd>Machines</dd>
+            </div>
+            <div>
+              <dt>Pages</dt>
+              <dd>47 worked examples</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <nav class="side-nav" aria-label="All use cases">
+        <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
+<a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../ai-agent-trust/">AI agent trust and vouching</a>
+<a href="../mcp-agent-tool-skill-review/">MCP servers, agent tools, and skills</a>
+<a href="../source-corroboration/">Source corroboration</a>
+<a href="../event-claim-verification/">Event and claim verification</a>
+<a href="../article-research-review/">Article, research, and long-form review</a>
+<a href="../wiki-entry-fork-review/">Wiki entries and competing forks</a>
+<a href="../relay-service-reputation/">Relay and service reputation</a>
+<a href="../nip05-domain-service-provider-trust/">NIP-05, domain, and service-provider trust</a>
+<a href="../verifier-issuer-legitimacy/">Verifier and issuer legitimacy</a>
+<a href="../list-labeler-moderation-list-reputation/">Community list, labeler, and moderation-list reputation</a>
+<a href="../release-package-maintainer-reputation/">Release, package, and maintainer reputation</a>
+<a href="../client-app-nip89-handler-review/">Client apps and NIP-89 handlers</a>
+<a href="../reproducible-build-confirmations/">Reproducible-build confirmations</a>
+<a href="../vulnerability-confirmation-before-disclosure/">Vulnerability confirmation before disclosure</a>
+<a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
+<a href="../model-dataset-firmware-review/">Model weights, data sets, and firmware images</a>
+<a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../misconduct-reports-threshold/">Misconduct reports that surface at a threshold</a>
+<a href="../scam-payee-flags/">Scam payee flags</a>
+<a href="../hazard-near-miss-reports/">Hazard and near-miss reports</a>
+<a href="../counterfeit-product-safety-reports/">Counterfeit and product-safety reports</a>
+<a href="../censorship-outage-sightings/">Censorship and outage sightings</a>
+<a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
+<a href="../ecash-mint-reliability/">Ecash mint reliability</a>
+<a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
+<a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
+<a href="../classified-listing-review/">Classifieds and single listings</a>
+<a href="../job-bounty-client-reputation/">Clients who post jobs and bounties</a>
+<a href="../federated-moderation/">Federated moderation</a>
+<a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../petitions-open-letters/">Petitions and open letters</a>
+<a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
+<a href="../leak-authentication/">Leak authentication</a>
+<a href="../multi-source-confirmation/">Multi-source confirmation</a>
+<a href="../field-incident-confirmations/">Field confirmations of an incident</a>
+<a href="../moderated-community-review/">Moderated communities</a>
+<a href="../protocol-proposal-review/">Protocol proposals</a>
+<a href="../relay-probe-committees/" aria-current="page">Relay reachability probe committees</a>
+<a href="../evaluator-panels/">Evaluator panels for model outputs</a>
+<a href="../agent-fleet-flags/">Agent fleet flags</a>
+<a href="../vehicle-sensor-hazard-reports/">Road hazard reports from vehicles and sensors</a>
+<a href="../threat-intel-sightings/">Threat-intelligence sightings</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
+<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
+      </nav>
+      <article>
+        <p>Use this when independent probe nodes check whether a relay answers, and a client or a relay list should read one median from several probes rather than trust a single monitor. The proof shows how many distinct probe keys of the committee gave a reading for the relay in that hour. It does not show which probe gave which reading, except to a party that knows the facts behind a reading, as the relay itself may.</p>
+<h2>Fit</h2>
+<ul><li>Status: supported today, for Nostr relays.</li><li>NIP-85 kind: 30385 identifier assertion.</li><li>Subject: <code>probe:&lt;UTC hour&gt;:&lt;relay subject&gt;</code>, for example <code>probe:2026-05-05T15:relay:wss://relay.example.com</code>.</li><li>Canonical helper: <code>canonicalRelaySubject</code>, for the relay part.</li><li>Helpers: <code>contributeIdentifierAssertion</code>, then <code>aggregateIdentifierContributions</code>, which takes the median by default.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> as the share of a probe's checks in the hour that the relay answered, in coarse steps: 100 every check, 75 at least three in four, 50 at least half, 25 at least one, 0 none. The profile does not check the steps, so the collector refuses any other value, and with an even number of readings the median can fall between two steps: 100, 100, 75 and 75 publish 88. Refuse a contribution that carries any other metric, and set <code>rejectUnknownMetrics: true</code> in the deployment policy, with the profile's metric named in <code>metricPolicies</code>.</li><li>Threshold: three distinct probe keys, read from <code>distinctSigners</code>. A deployment that wants more readings sets a higher <code>minDistinctSigners</code> in its policy.</li></ul>
+<p>NIP-66 has relay monitors publish what they find by probing a relay, and asks clients not to trust a single source. A committee gives a client several readings in one assertion: the number of distinct probes that gave one, and their median, which one extreme reading does not decide.</p>
+<p>The <code>k</code> value is <code>10166</code>, NIP-66's kind for a relay monitor announcement, in which a monitor states the checks it runs and how often it publishes what it finds. Here it is a nostr-veil profile namespace, not a NIP-73 type: NIP-73 has no type for a relay and an hour.</p>
+<p>Probe nodes are machines, so the committee is only as good as the rule that admits their keys. A probe key costs nothing to mint, and distinct keys are not distinct operators or networks: probes run by one operator, or in one data centre, see the same faults. The curator admits one key per probe operator and publishes which operators the committee covers.</p>
+<p>For a relay that volunteers cannot reach from one network on a day, see <a href="../censorship-outage-sightings/">censorship and outage sightings</a>. For a relay's general standing, see <a href="../relay-service-reputation/">relay and service reputation</a>.</p>
+<h2>Who can see what</h2>
+<ul><li>The ring is public. Anyone who sees the assertion sees every probe key in <code>veil-ring</code>.</li><li>Every reading is public. A relay that can tell the probes apart, by their addresses or the times they connect, knows which checks it failed, and can match a low reading to its probe. Coarse steps hide a reading only from those who do not know when the relay failed and for whom.</li><li>Readings from every key in the ring show that each probe took part, and a collector that can see who sent each reading knows who gave it.</li><li>The relay sees every probe's connections, so it can answer probes and fail other clients. The proof cannot show what ordinary clients saw.</li></ul>
+<h2>Subject design</h2>
+<ul><li>Build the subject from the UTC hour as <code>YYYY-MM-DDTHH</code>, then the relay from <code>canonicalRelaySubject</code>. Use the helper rather than writing the relay part by hand. It trims spaces, strips a leading <code>relay:</code>, lower-cases the scheme and the host, drops a host's trailing dot, a default port, and a fragment, writes a non-ASCII host in its <code>xn--</code> form, and drops a trailing slash where no query follows. The rest goes through the URL parser, which resolves <code>..</code> and percent-encodes spaces but keeps the path's case, its other escapes, any user name and password, and an empty <code>?</code>, so copy the path and the query from the relay's URL as clients use it.</li><li>The hour is in the subject, so it is signed with each reading, and each hour's readings have key images of their own: a probe counts once per relay and hour, and a reading cannot be republished as another hour's.</li><li>The identifier format accepts any string, so the verifier pins the expected subject for the relay and hour it asks about.</li><li>The proof does not say which check the probes ran. Publish the check, such as opening a WebSocket, sending a <code>REQ</code>, and receiving <code>EOSE</code> within a timeout, with how often each probe runs it, and name it in the circle manifest's <code>purpose</code>, which a verifier reads from the signed deployment bundle. When the check changes, enrol new probe keys and accept only the ring enrolled for the check in force.</li><li>A proof does not say which profile it was made for, so the circle gives it its meaning. Give the committee probe keys that no other circle uses, and name its publisher in the deployment policy's <code>acceptedPublishers</code>.</li></ul>
+<h2>What to publish</h2>
+<ul><li>After the hour, once the threshold of probes have given readings, a kind 30385 assertion from <code>aggregateIdentifierContributions</code>, with the subject in <code>d</code>, <code>10166</code> in <code>k</code>, <code>veil-agg</code> set to <code>median</code>, and <code>rank</code> equal to the median reading.</li><li>Publish under a key used for this profile only. A NIP-85 assertion is addressed by its kind, its publisher, and its <code>d</code> tag, not its <code>k</code>.</li><li>The profile allows 300 seconds after <code>created_at</code>, so a reading goes stale five minutes after it is published. A client that reads past hours passes a longer <code>maxAgeSeconds</code>, such as a day. A NIP-40 <code>expiration</code> bounds an assertion's life only while its publisher is named in <code>acceptedPublishers</code>: the circle does not sign the tag, so anyone else could strip it and sign the proof again.</li></ul>
+<h2>Implementation recipe</h2>
+<ol><li>The curator publishes the check, its timeout, how often each probe runs it, and the steps. It admits one key per probe operator, and no probe run by the operator of a relay the committee measures, and keeps the ring well above the threshold.</li><li>Each probe runs its checks through the hour as an ordinary client would, from addresses the committee does not publish and at varied times, then contributes <code>{ rank: &lt;step&gt; }</code> about the hour's subject, over a channel that does not show the collector who sent it.</li><li>Once the threshold of probes have reported, the collector aggregates the readings with proof v2 and publishes the median.</li><li>A client builds the subject for the relay and hour it cares about, verifies the assertion under its deployment policy, and reads the median beside its own connection checks.</li></ol>
+<h2 id="worked-example">Worked example</h2>
+<div class="code-sample" data-example-slug="relay-probe-committees">
+  <div class="code-sample-toolbar">
+    <span class="code-sample-path">examples/use-cases/relay-probe-committees.ts</span>
+    <div class="code-sample-actions">
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/relay-probe-committees.ts" target="_blank" rel="noreferrer">Runnable source</a>
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/_shared.ts" target="_blank" rel="noreferrer">Shared harness</a>
+      <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
+    </div>
+  </div>
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  NIP85_KINDS,
+  aggregateIdentifierContributions,
+  canonicalRelaySubject,
+  contributeIdentifierAssertion,
+  createTrustCircle,
+} <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> {
+  defaultMembers,
+  exampleNow,
+  memberIndex,
+  proofVersion,
+  quietMembers,
+  verifyUseCaseAssertion,
+  withCreatedAt,
+} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+
+<span class="tok-keyword">const</span> slug = <span class="tok-string">'relay-probe-committees'</span>
+
+<span class="tok-comment">// The subject is one relay for one hour: probe:&lt;UTC hour&gt;:&lt;relay&gt;, with the</span>
+<span class="tok-comment">// hour as YYYY-MM-DDTHH and the relay from canonicalRelaySubject. The relay is</span>
+<span class="tok-comment">// made up, and the hour is the one that ended before the assertion is</span>
+<span class="tok-comment">// published. The hour is signed with each reading, so the readings cannot be</span>
+<span class="tok-comment">// republished as another hour's. The k value 10166 is this profile's</span>
+<span class="tok-comment">// namespace. Each probe gives the share of its checks in the hour that the</span>
+<span class="tok-comment">// relay answered, in coarse steps: 100 every check, 75 at least three in four,</span>
+<span class="tok-comment">// 50 at least half, 25 at least one, 0 none. The committee's ring holds five</span>
+<span class="tok-comment">// probe keys and three of them give a reading here: readings from every key</span>
+<span class="tok-comment">// would show that each took part, and a collector that saw who sent each</span>
+<span class="tok-comment">// reading would know who gave it. Under the median, one extreme reading does</span>
+<span class="tok-comment">// not decide the result.</span>
+<span class="tok-keyword">const</span> hour = <span class="tok-keyword">new</span> <span class="tok-fn">Date</span>((exampleNow - <span class="tok-number">3600</span>) * <span class="tok-number">1000</span>).<span class="tok-fn">toISOString</span>().<span class="tok-fn">slice</span>(<span class="tok-number">0</span>, <span class="tok-number">13</span>)
+<span class="tok-keyword">const</span> relayHour = <span class="tok-string">`probe:${hour}:${canonicalRelaySubject('wss://relay.example.com')}`</span>
+<span class="tok-keyword">const</span> namespace = <span class="tok-string">'10166'</span>
+<span class="tok-keyword">const</span> committee = <span class="tok-fn">createTrustCircle</span>([...defaultMembers, ...quietMembers].<span class="tok-fn">map</span>(probe =&gt; probe.pub))
+<span class="tok-keyword">const</span> readings = [<span class="tok-number">100</span>, <span class="tok-number">75</span>, <span class="tok-number">100</span>]
+
+<span class="tok-keyword">const</span> contributions = defaultMembers.<span class="tok-fn">map</span>((probe, index) =&gt;
+  <span class="tok-fn">contributeIdentifierAssertion</span>(
+    committee,
+    relayHour,
+    namespace,
+    { rank: readings[index] },
+    probe.priv,
+    <span class="tok-fn">memberIndex</span>(committee, probe.pub),
+    { proofVersion },
+  ),
+)
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">withCreatedAt</span>(<span class="tok-fn">aggregateIdentifierContributions</span>(
+  committee,
+  relayHour,
+  namespace,
+  contributions,
+  { proofVersion },
+))
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
+  kind: NIP85_KINDS.IDENTIFIER,
+  subject: relayHour,
+  subjectTag: <span class="tok-string">'k'</span>,
+  subjectTagValue: namespace,
+  circleId: committee.circleId,
+  minDistinctSigners: <span class="tok-number">3</span>,
+  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+})</code></pre>
+</div>
+<h2>What to verify</h2>
+<ul><li>Strict syntax and a valid proof v2.</li><li>Kind 30385, <code>d</code> equal to the relay and hour being checked, and <code>k</code> equal to <code>10166</code>.</li><li><code>veil-agg</code> is <code>median</code>, and <code>rank</code> matches the recomputed median.</li><li>The ring is the accepted committee, enrolled for the check in force, and <code>distinctSigners</code> meets the threshold.</li><li>The assertion came from the publisher named in <code>acceptedPublishers</code>, has not expired, and is fresh under the deployment policy's window.</li></ul>
+<h2>What this proves</h2>
+<ul><li>At least the threshold of distinct probe keys of the accepted committee each gave a reading for the relay in that hour, each counted once.</li><li>The published <code>rank</code> is the median of the readings they signed.</li><li>Proof v2 binds each reading to kind 30385, the <code>10166</code> namespace, and the relay and hour.</li></ul>
+<p>It does not show what ordinary clients saw, why a check failed, or that the probes are independent. The count is a floor, not a total: a publisher can leave readings out, which can also move the median.</p>
+<h2>What not to claim</h2>
+<ul><li>Do not claim the relay answers everyone, or no one. Probes see the relay from where they sit, and a relay can treat probes better than other clients.</li><li>Do not claim the probes are independent. Distinct keys are not distinct operators or networks.</li><li>Do not claim the proof hides from the relay which probe gave a reading. A relay that can tell the probes apart knows which checks it failed.</li><li>Do not claim nobody can learn which probes took part. Readings from every key in the ring show that each did, and a collector that knows who sent each reading knows who gave it.</li><li>Do not claim a relay with no assertion for an hour was down. Fewer probes than the threshold may have reported.</li></ul>
+<h2>Failure handling</h2>
+<ul><li>Reject an assertion for another relay or hour, under another <code>k</code>, from an unknown ring or one enrolled for another check, below the threshold, with an aggregate other than <code>median</code>, or from a publisher not in <code>acceptedPublishers</code>.</li><li>Treat a low median as a reason to try other relays, not as a finding about the relay's operator.</li><li>If a probe's key leaks, rotate the committee: whoever holds the key can sign readings with it.</li></ul>
+<h2>Operational requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>A relay can recognise probes and treat them better, or match a low reading to the probe it failed.</td><td>Check as an ordinary client would, from addresses the committee does not publish and at varied times, and compare the median with what clients report.</td></tr><tr><td>The proof does not say which check the probes ran.</td><td>Publish the check and name it in the circle manifest's <code>purpose</code>. Enrol new probe keys when it changes, and accept only the ring enrolled for the check in force.</td></tr><tr><td>A reading between the steps can point to its probe, and the profile does not check the steps.</td><td>Have the collector refuse any value but 0, 25, 50, 75 or 100.</td></tr><tr><td>A probe key costs nothing to mint, and distinct keys are not distinct operators.</td><td>Admit one key per probe operator under a published rule, and publish which operators the committee covers.</td></tr><tr><td>A relay's operator can run a probe that measures their own relay.</td><td>Admit no probe run by the operator of a relay the committee measures.</td></tr><tr><td>Readings from every key show who took part, and a collector who sees each sender learns who gave each reading.</td><td>Keep the ring well above the threshold, and collect readings over a channel that does not show the sender.</td></tr><tr><td>The identifier format accepts any string.</td><td>Build the subject from the hour and <code>canonicalRelaySubject</code>, and pin the expected subject.</td></tr><tr><td>A reading goes stale five minutes after its <code>created_at</code>.</td><td>Pass a longer <code>maxAgeSeconds</code> where readings should persist, and pin the publisher in <code>acceptedPublishers</code>.</td></tr><tr><td>A proof does not say which profile it was made for.</td><td>Give the committee probe keys that no other circle uses, and publish under a key used for this profile only, named in <code>acceptedPublishers</code>.</td></tr></tbody></table></div>
+<h2>Policy choices</h2>
+<ul><li>Which check, timeout, and frequency does the committee use?</li><li>Who curates the committee, and which probe operators does it cover?</li><li>How many readings make an hour's median worth showing?</li><li>How long do past hours stay readable?</li></ul>
+        <h2>NIP-85 kind reference</h2>
+<p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
+<div class="kind-reference">
+  <div class="kind-reference-item">
+    <span>30382</span>
+    <strong>User assertion</strong>
+    <p>Nostr pubkey subjects. Subject hint: <code>p</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30383</span>
+    <strong>Event assertion</strong>
+    <p>Nostr event id subjects. Subject hint: <code>e</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30384</span>
+    <strong>Addressable event assertion</strong>
+    <p>NIP-33 address subjects. Subject hint: <code>a</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30385</span>
+    <strong>NIP-73/external identifier assertion</strong>
+    <p>packages, relays, domains, vendors, and other identifiers. Subject hint: <code>k</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>10040</span>
+    <strong>Trusted service provider declaration</strong>
+    <p>provider metadata, not a score assertion. Subject hint: <code>provider tags</code>.</p>
+  </div>
+</div>
+<p>Spec: <a href="https://nips.nostr.com/85">NIP-85 trusted assertions</a>.</p>
+        <h2>Live relay test</h2>
+<p>The opt-in relay test signs this canonical example as real Nostr event data, publishes it to <code>wss://relay.primal.net</code>, fetches it back by id, and re-runs the application, syntax, Nostr signature, canonical tag, and proof checks.</p>
+<div class="relay-evidence pass">
+  <div class="relay-evidence-head">
+    <span>Passed</span>
+    <strong>2026-12-03T10:29:58.000Z</strong>
+  </div>
+  <dl>
+    <div>
+      <dt>Events</dt>
+      <dd>1/1 fetched from relay</dd>
+    </div>
+    <div>
+      <dt>Proof</dt>
+      <dd>3/3 threshold from a 5-member ring</dd>
+    </div>
+    <div>
+      <dt>Run</dt>
+      <dd><code>tpgt5y-560072b3d6</code></dd>
+    </div>
+  </dl>
+  <ul class="relay-checks">
+    <li class="pass"><span aria-hidden="true"></span>Canonical example passes locally</li>
+    <li class="pass"><span aria-hidden="true"></span>Relay stored and returned every signed event</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched Nostr event signatures are valid</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched tags match the canonical example</li>
+    <li class="pass"><span aria-hidden="true"></span>NIP-85 syntax validation passes</li>
+    <li class="pass"><span aria-hidden="true"></span>nostr-veil proof verification passes</li>
+    <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
+  </ul>
+  <div class="relay-event-ids">
+    <code title="6a3d96f22aa568502aab07e9c7befabfc6ddec102c309137b53a61900f3c0b36">6a3d96f22aa5...0f3c0b36</code>
+  </div>
+  <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
+</div>
+        <h2>Safety checks</h2>
+<p>Each canonical use-case example is also exercised by an adversarial test harness. These are the failure modes a production verifier should reject before acting on the score.</p>
+<div class="safety-grid">
+  <div class="safety-item">
+    <span>Tampered metric</span>
+    <p>Published scores must still match the signed contribution aggregate.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong subject</span>
+    <p>The d tag and subject hint must stay bound to the signed v2 proof.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong kind</span>
+    <p>The assertion kind must match the profile and the signed v2 context.</p>
+  </div>
+  <div class="safety-item">
+    <span>Proof downgrade</span>
+    <p>New deployment profiles require proof v2.</p>
+  </div>
+  <div class="safety-item">
+    <span>Duplicate signer</span>
+    <p>Repeated key images must not increase the signer count.</p>
+  </div>
+  <div class="safety-item">
+    <span>Aggregate swap</span>
+    <p>The same signatures republished under another aggregate function, such as max, must fail the profile.</p>
+  </div>
+  <div class="safety-item">
+    <span>Insufficient threshold</span>
+    <p>Removing a signature must fail the profile threshold.</p>
+  </div>
+  <div class="safety-item">
+    <span>Stale assertion</span>
+    <p>created_at must remain inside the freshness window.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unknown circle</span>
+    <p>The circle ID must be accepted by deployment policy.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unsigned policy</span>
+    <p>verifyProductionDeployment() should require a signed deployment bundle from a trusted publisher.</p>
+  </div>
+  <div class="safety-item">
+    <span>Relay mutation</span>
+    <p>Fetched event content and tags must match the Nostr signature.</p>
+  </div>
+</div>
+<p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
+        <h2>Next examples</h2>
+        <div class="next-grid">
+          <a class="next-card" href="../protocol-proposal-review/">
+            <span>Previous</span>
+            <strong>Protocol proposals</strong>
+          </a>
+          <a class="next-card" href="../evaluator-panels/">
+            <span>Next</span>
+            <strong>Evaluator panels for model outputs</strong>
+          </a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>nostr-veil: verifiable threshold-backed trust scores without naming the contributors.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('[data-copy-code]').forEach((button) => {
+      const sample = button.closest('.code-sample')
+      const code = sample ? sample.querySelector('code') : null
+
+      if (!code || !navigator.clipboard) {
+        button.hidden = true
+        return
+      }
+
+      const originalLabel = button.textContent || 'Copy'
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || '')
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Unavailable'
+        }
+        window.setTimeout(() => {
+          button.textContent = originalLabel
+        }, 1400)
+      })
+    })
+  </script>
+</body>
+</html>

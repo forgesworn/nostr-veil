@@ -181,10 +181,13 @@ values instead (`k = 0` for application-private identifiers, `k = 10002` for
 relays and services, `k = 38172` for Cashu mints, `k = 13194` for Lightning
 service providers and wallet back ends, `k = 9734` for scam payee flags,
 `k = 1984` for hazard and near-miss reports, `k = 30166` for censorship and
-outage sightings, `k = 40000` for MCP servers, agent tools, and skills,
-`k = 40001` for reproducible-build confirmations, and `k = 40002` for release
-and merge sign-offs). That is a nostr-veil profile convention for subjects
-NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide registry. Proof
+outage sightings, `k = 10166` for relay reachability probe committees,
+`k = 1063` for threat-intelligence sightings, `k = 40000` for MCP servers,
+agent tools, and skills, `k = 40001` for reproducible-build confirmations,
+`k = 40002` for release and merge sign-offs, and `k = 40003` for road hazard
+reports from vehicles and sensors). That is a nostr-veil profile convention
+for subjects NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide
+registry. Proof
 v2 binds `k`, so new built-in identifier profiles get a namespace of their own
 wherever their subjects overlap another profile's: a Nostr kind for that class
 of subject where there is one, a NIP-73 type where one fits, and otherwise a
@@ -247,6 +250,11 @@ security boundary, and policy choices for one use case:
 | Moderated communities | Supported today | [moderated communities](./use-case-pages/moderated-community-review.md) |
 | Wiki entries and competing forks | Supported today | [wiki entries and competing forks](./use-case-pages/wiki-entry-fork-review.md) |
 | Protocol proposals | Supported today | [protocol proposals](./use-case-pages/protocol-proposal-review.md) |
+| Relay reachability probe committees | Supported today | [relay reachability probe committees](./use-case-pages/relay-probe-committees.md) |
+| Evaluator panels for model outputs | Supported today | [evaluator panels](./use-case-pages/evaluator-panels.md) |
+| Agent fleet flags | Supported today | [agent fleet flags](./use-case-pages/agent-fleet-flags.md) |
+| Road hazard reports from vehicles and sensors | Supported today | [road hazard reports](./use-case-pages/vehicle-sensor-hazard-reports.md) |
+| Threat-intelligence sightings | Supported today | [threat-intelligence sightings](./use-case-pages/threat-intel-sightings.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -1066,6 +1074,134 @@ Boundary: a stance is stated intent, and distinct keys are not distinct
 projects. Admit one key per implementation, and leave a proposal's authors out
 of the ring that scores it. See
 [protocol proposals](./use-case-pages/protocol-proposal-review.md).
+
+### Machines as members
+
+The next five profiles take machines as members: probe nodes, judge models,
+agent instances, vehicles and sensors, and the detection systems of member
+organisations. A machine key costs nothing to mint, so a circle of machines is
+only as Sybil-resistant as the rule that admits its keys, such as one key per
+operator or member organisation, per enrolled vehicle or sensor, or per
+instance whose hardware attests that it holds its key. Distinct keys are not
+distinct machines, models, operators, or sensors, so do not read a threshold
+as agreement between independent sources. Each profile still hides who gave
+which value only while the ring is well above the count and the collector
+cannot see who sent each contribution, and every value is public. Refuse a
+contribution that carries any metric but the profile's own, and set
+`rejectUnknownMetrics: true` in the deployment policy, with the profile's
+metric named in `metricPolicies`. The two score profiles do not check their
+coarse steps, so their collectors also refuse a value between the steps.
+
+### Relay reachability probe committees
+
+- Use: kind 30385 identifier assertion, with `k = 10166`.
+- Subject: `probe:<UTC hour>:<relay subject>`, with the hour as
+  `YYYY-MM-DDTHH` and the relay from `canonicalRelaySubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`, which takes the median.
+- Metric: `rank` as the share of a probe's checks in the hour that the relay
+  answered, in coarse steps: 100 every check, 75 at least three in four, 50 at
+  least half, 25 at least one, 0 none.
+- Proof: proof v2.
+
+NIP-66 asks clients not to trust a single relay monitor. A committee of probe
+nodes publishes the median of their readings for one relay and one hour, with
+the number of distinct probes that gave one.
+
+Boundary: a relay that can tell probes apart can answer them and fail everyone
+else, and can match a low reading to the probe it failed. Publish the check and
+name it in the circle manifest's `purpose`, admit one key per probe operator
+and no operator of a relay the committee measures, and probe as an ordinary
+client would. See
+[relay reachability probe committees](./use-case-pages/relay-probe-committees.md).
+
+### Evaluator panels for model outputs
+
+- Use: kind 30383 event assertion.
+- Subject: the id of the event that carries the output, such as a NIP-90 job
+  result, in `d` and `e`.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions`.
+- Metric: `rank` as a judge's score under the panel's rubric, in coarse steps:
+  100 meets the rubric, 75 minor faults, 50 major faults, 25 mostly wrong, 0
+  wrong or unusable.
+- Proof: proof v2.
+
+Judge models run by different operators score one output, and the median is
+published without showing which judge gave which score.
+
+Boundary: the proof does not say which rubric the judges used, so name it in
+the circle manifest's `purpose` and enrol new judge keys when it changes.
+Distinct keys are not distinct models, and a producer that can run the
+panel's models can estimate each judge's score. Admit no judge run by an
+operator whose outputs the panel scores. See
+[evaluator panels](./use-case-pages/evaluator-panels.md).
+
+### Agent fleet flags
+
+- Use: kind 30383 event assertion.
+- Subject: the flagged event's id in `d` and `e`.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`.
+- Metric: `reaction_cnt`, exactly 1 per flag.
+- Proof: proof v2.
+
+An operator's agent instances check events against rules the operator
+publishes, and a flag surfaces only once several keys of the fleet have raised
+it, so one instance that is wrong or misled cannot surface a flag alone.
+
+Boundary: the operator provisions every key, so to anyone outside it the count
+is the operator's own statement. Where each key's attestation names a distinct device,
+attested keys show how many devices hold the ring's keys, not that the operator did not direct them, so the count
+stays the operator's statement. Where outsiders rely on attestation, publish it
+with the circle manifest so they can check it. The quorum guards against one
+instance's fault, not an event that misleads every instance alike, and a
+change of rules needs a newly enrolled ring. Flag events rather than authors,
+and give authors an appeal that a person decides. See
+[agent fleet flags](./use-case-pages/agent-fleet-flags.md).
+
+### Road hazard reports from vehicles and sensors
+
+- Use: kind 30385 identifier assertion, with `k = 40003`.
+- Subject: `road:<cell>:<category>:<UTC hour>`, with the cell the geohash of
+  the hazard's position at precision 7 in lower case, a category from the
+  circle's published list, and the hour as `YYYY-MM-DDTHH`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `reaction_cnt`, exactly 1 per report.
+- Proof: proof v2.
+
+Enrolled vehicles or roadside sensors report a hazard, and an app warns about
+it only once several distinct keys have reported it in the same cell and hour.
+
+Boundary: the subject names a place and an hour, so the ring shows who could
+have been there, and a seized key gives away every cell it reported. Send
+reports over a channel that shows neither the network nor the collector who
+sent them, keep the ring well above the threshold, and never add counts across
+cells or hours. See
+[road hazard reports](./use-case-pages/vehicle-sensor-hazard-reports.md).
+
+### Threat-intelligence sightings
+
+- Use: kind 30385 identifier assertion, with `k = 1063`.
+- Subject: `sighting:<UTC date>:sha256:<digest>`, with the SHA-256 of the file
+  exactly as found, in lower-case hex.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `reaction_cnt`, exactly 1 per sighting.
+- Proof: proof v2.
+
+Member organisations of a sharing group report a file that turned up in their
+systems on a day, without showing which members were hit. The profile names
+files only: a domain, an address, or a URL can belong to a victim.
+
+Boundary: the attacker knows whom it sent the file to, and a published
+sighting tells it the file has been found, so keep counts on the group's own
+relay until the file is publicly known. A file can name the member it was made
+for, so check that it names or singles out no organisation before sighting it.
+Members that share one vendor's detections are not independent. See
+[threat-intelligence sightings](./use-case-pages/threat-intel-sightings.md).
 
 ## Future profiles
 

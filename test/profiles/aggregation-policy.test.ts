@@ -87,6 +87,9 @@ describe('profiles pin the aggregate function', () => {
       'leak-authentication',
       'multi-source-confirmation',
       'field-incident-confirmations',
+      'agent-fleet-flags',
+      'vehicle-sensor-hazard-reports',
+      'threat-intel-sightings',
     ])
     for (const profile of USE_CASE_PROFILES) {
       expect(profile.aggregate, profile.id).toBe(sums.has(profile.id) ? 'sum' : 'median')
