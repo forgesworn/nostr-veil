@@ -1,5 +1,6 @@
 import { withoutTrailingSlashes } from './trim.js'
 import type { SubjectFormat } from './types.js'
+import { hostReadsBack, hostnameSetTo, writtenCredentials, writtenPort, writtenQuery } from './url.js'
 
 const HEX64_RE = /^[0-9a-f]{64}$/
 const ADDRESS_RE = /^(0|[1-9]\d*):[0-9a-f]{64}:.+$/
@@ -74,12 +75,11 @@ function canonicalUrl(value: string, label: string, allowedProtocols: string[]):
   if (url.username !== '' || url.password !== '') {
     throw new Error(`${label} must not contain username or password`)
   }
-  url.protocol = protocol
-  url.hostname = normaliseHostname(url.hostname)
-  url.hash = ''
-  url.search = ''
-  if (url.pathname === '/') url.pathname = ''
-  const serialised = url.toString()
+  // Written from the parsed URL's parts, which are only read: the query and
+  // the fragment are left out
+  const hostname = hostnameSetTo(url, normaliseHostname(url.hostname))
+  if (!hostReadsBack(protocol, hostname)) throw new Error(`${label} must have a valid hostname`)
+  const serialised = `${protocol}//${hostname}${writtenPort(url)}${url.pathname}`
   return serialised.endsWith('/') ? serialised.slice(0, -1) : serialised
 }
 
@@ -129,11 +129,11 @@ export function canonicalRelaySubject(relay: string): string {
   if (url.protocol !== 'wss:' && url.protocol !== 'ws:') {
     throw new Error('relay subject must use ws:// or wss://')
   }
-  url.protocol = url.protocol.toLowerCase()
-  url.hostname = normaliseHostname(url.hostname)
-  url.hash = ''
-  if (url.pathname === '/') url.pathname = ''
-  const serialised = url.toString()
+  // Written from the parsed URL's parts, which are only read: the fragment is
+  // left out
+  const hostname = hostnameSetTo(url, normaliseHostname(url.hostname))
+  if (!hostReadsBack(url.protocol, hostname)) throw new Error('relay subject must have a valid hostname')
+  const serialised = `${url.protocol}//${writtenCredentials(url)}${hostname}${writtenPort(url)}${url.pathname}${writtenQuery(url)}`
   return `relay:${serialised.endsWith('/') && url.search === '' ? serialised.slice(0, -1) : serialised}`
 }
 
@@ -200,17 +200,18 @@ export function canonicalGitRepositorySubject(repository: string, ref?: string):
   if (url.username !== '' || url.password !== '') {
     throw new Error('git repository subject must not contain username or password')
   }
-  url.protocol = url.protocol.toLowerCase()
-  url.hostname = normaliseHostname(url.hostname)
-  url.hash = ''
-  url.search = ''
+  // Written from the parsed URL's parts, which are only read: the query and
+  // the fragment are left out
+  const hostname = hostnameSetTo(url, normaliseHostname(url.hostname))
+  if (!hostReadsBack(url.protocol, hostname)) throw new Error('git repository subject must have a valid hostname')
   let pathname = withoutTrailingSlashes(url.pathname)
   if (pathname.endsWith('.git')) pathname = pathname.slice(0, -'.git'.length)
   if (pathname === '' || pathname === '/' || /\s/.test(pathname)) {
     throw new Error('git repository subject must include a repository path')
   }
-  url.pathname = pathname
-  const serialised = url.toString().replace(/\/$/, '')
+  // The path as a URL writes it, which resolves a dot segment it now ends in
+  const path = new URL(`${url.protocol}//${hostname}${pathname}`).pathname
+  const serialised = `${url.protocol}//${hostname}${writtenPort(url)}${path}`.replace(/\/$/, '')
   const refSuffix = repositoryRef === undefined
     ? ''
     : `@${trimNoWhitespace(repositoryRef, 'git ref')}`
