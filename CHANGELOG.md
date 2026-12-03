@@ -1,3 +1,11 @@
+## 0.54.2 (2026-12-03)
+
+### Bug Fixes
+
+- build URL subjects from their parsed parts (#110)
+
+
+
 ## 0.54.1 (2026-12-03)
 
 ### Bug Fixes
