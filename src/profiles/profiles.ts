@@ -2687,12 +2687,14 @@ export const THREAT_INTEL_SIGHTINGS_PROFILE = profile({
 })
 
 /**
- * Each signer of a people-in-roles score gives a rank, a whole number from 0
+ * Each signer of a score under this bound gives a rank, a whole number from 0
  * to 100. Without `required` a member who left rank out would still count
  * towards the threshold. With it, the verifier turns away a proof that holds
  * such a signature, so publishers aggregate with the same bound, which
  * refuses the contribution before anything is published. The bound checks the
- * range, not the coarse steps: the collector refuses any rank but 0, 50, or 100.
+ * range, not the coarse steps: the collector refuses any rank off the
+ * profile's own steps, such as any rank but 0, 50, or 100 for the people in
+ * roles profiles.
  */
 const roleScore: ContributionBound = { min: 0, max: 100, integer: true, required: true }
 
@@ -3512,6 +3514,429 @@ export const RESEARCH_PAPER_REVIEW_PROFILE = profile({
   }),
 })
 
+/**
+ * A ring key is a receipt, which anyone with power over the members of a
+ * team, a panel, or a roster can demand to see. Nobody can check that a key
+ * was destroyed, and a key derived from one the member keeps can be derived
+ * again.
+ */
+const measurementKeyControl = {
+  risk: 'A ring key is a receipt: it shows whether its holder took part and what they gave, so anyone with power over the members, such as whoever leads the team or runs the panel, can press each of them to show theirs. Nobody can check that a key was destroyed, and one derived from a key the member keeps can be derived again.',
+  control: 'Have each member take part with a fresh random key for each ring, not one derived from a key they keep, and destroy it once the values are collected. Destroying keys protects those who took part only while those who did not destroy theirs too, as a member who keeps one can clear themselves and narrow down the rest. Form a new ring for each pulse, round, session, or survey, name its circle in the deployment policy, and treat a demand to show a ring key as retaliation.',
+}
+
+/**
+ * Answers signed together in one contribution are linked, so a pulse or a
+ * survey gives each question a subject of its own. Kind 30385 carries one
+ * score metric in any case.
+ */
+const oneQuestionControl = {
+  risk: 'Answers signed together in one contribution are linked, and a set of answers is far more distinctive than one, so in a small ring it can single out its author.',
+  control: 'Give each question a subject of its own, so that each answer is signed apart, under a key image that does not link it to the member\'s other answers, and collect each answer apart from the member\'s others.',
+}
+
+/**
+ * One ring of a forecasting panel or an estimation session gives values for
+ * several questions or items, each a subject of its own, so key images do not
+ * link a member's values, but a collector that receives them together can.
+ */
+const separateValuesControl = {
+  risk: 'One ring gives values for several questions or items, and a collector that receives a member\'s values together can link them, though their key images do not: a set of values is far more distinctive than one, so in a small ring it can single out its author.',
+  control: 'Collect each value apart from the member\'s others, over a channel that does not show the sender or tie one value to the next.',
+}
+
+/**
+ * A team answers the same few statements each month, such as on its morale,
+ * on whether its members could raise a safety concern without fear, or on how
+ * satisfied they are with their work, and the median of each statement's
+ * answers is published. The team's lead knows its members, and often how
+ * each of them feels.
+ */
+export const TEAM_PULSES_PROFILE = profile({
+  id: 'team-pulses',
+  title: 'Morale, safety-culture, and satisfaction pulses',
+  group: 'Measurement and pulses',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-88's kind for a poll: a pulse puts the same statements to a team each
+  // month. Here it is a nostr-veil profile namespace, not a NIP-73 type: NIP-73
+  // has no type for a team's question and month.
+  subjectTagValue: '1068',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'The member\'s agreement with one statement of the pulse the circle publishes, phrased so that agreeing is the better answer, such as that they could raise a safety concern without fear, in coarse steps because every contributed value is public: 100 agree, 50 neither agree nor disagree, 0 disagree. The published rank is the median of the answers.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the team, statement, and month the verifier asked about, and treat a low median as a reason to act on what the statement asks about, not to look for who answered low.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted team ring answered the same statement for the same month, and the published rank is the median of the answers they signed.',
+    ],
+    proofLimitations: [
+      'It does not show how the team feels, or that the answers are candid: the median is the answers of the members who chose to answer.',
+      'It does not hide who answered from the team\'s lead where few members answered, or a low answer from a lead who knows who is unhappy: coarse steps hide a value only from those who do not know the facts behind it.',
+      'It does not link one member\'s answers across statements or months, so it cannot show whether the same members answered each month.',
+      'It does not hide who answered when every member of the ring answers, or from a collector that knows who sent each answer.',
+    ],
+    recommendedActions: [
+      'Show each statement\'s median beside its number of answers and the ring\'s size, read it as a trend from month to month, and act on what a low median points to, such as a safety concern, rather than on who might have given it.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so an answer for another team, statement, or month passes the format check, and members who work the month out from their own clocks can write different ones.',
+        control: 'Build the subject as pulse:<team id>:<statement id>:<YYYY-MM>, with the month in UTC in which the pulse opens, publish each pulse\'s exact subjects before it opens for members to copy, and pin the one for the team, statement, and month the verifier asks about as the expected subject.',
+      },
+      oneQuestionControl,
+      {
+        risk: 'A low median reads as a concern only where agreeing is the better answer, and a statement reworded between pulses no longer asks the same thing.',
+        control: 'Phrase each statement so that agreeing is the better answer, keep its wording, its id, and its steps the same from month to month, and give a reworded statement a new id.',
+      },
+      {
+        risk: 'A team is small, and its lead knows each member and often how each of them feels, so a median over a few answers can be matched to their authors, and the lead can match a 0 to whoever it knows is unhappy.',
+        control: 'Form the ring from the team\'s members without its lead, keep the lead out of the collector role, publish only once well more members have answered than the threshold, and treat every value as visible to the lead: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      {
+        risk: 'A low median, such as on whether members could raise a safety concern, can lead to a hunt for whoever answered low, and the subject names the team.',
+        control: 'Act on what a low median points to, not on who might have given it, keep the assertion on the organisation\'s own relay or hand it to the team, and publish it more widely only where the team decides to.',
+      },
+      measurementKeyControl,
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * A panel of experts gives the probability that a question the panel
+ * publishes resolves yes, in one or more rounds, and the median of each
+ * round's probabilities is published. In a Delphi panel the experts see each
+ * round's values before the next, and the method rests on their not knowing
+ * whose value is whose.
+ */
+export const FORECASTING_DELPHI_PANELS_PROFILE = profile({
+  id: 'forecasting-delphi-panels',
+  title: 'Forecasting and Delphi panels',
+  group: 'Measurement and pulses',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // No kind in the NIPs registry names a forecast, and NIP-73 has no type for
+  // a question put to a panel by round, so the profile takes the next number
+  // in nostr-veil's block from 40000.
+  subjectTagValue: '40009',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'The expert\'s probability, in per cent, that the question resolves yes under the criteria the panel publishes with it, in coarse steps because every contributed value is public: 0 to 100 in steps of 10. The published rank is the median of the probabilities.',
+      direction: 'application-defined',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the panel, question, and round the verifier asked about, and treat the median as the panel\'s judgement in that round, not as the chance that the event happens.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted panel ring gave a probability for the same question in the same round, and the published rank is the median of the probabilities they signed.',
+    ],
+    proofLimitations: [
+      'It does not show how the question will resolve, or that the experts know: the median is the panel\'s judgement in that round.',
+      'It does not show the experts reached their values independently: in a Delphi panel each expert has seen the last round\'s values, and experts can confer.',
+      'It does not show whose probability was whose, so it cannot score one expert\'s record: only the panel\'s median can be checked against the outcome.',
+      'It does not hide who answered from a convenor or a panel that knows how each expert sees the question, where few experts answered: coarse steps hide a value only from those who do not know the facts behind it.',
+      'It does not hide who answered when every member of the ring answers, or from a collector that knows who sent each value.',
+    ],
+    recommendedActions: [
+      'Show the median beside the question, its resolution criteria, the round, and the number of experts who answered, and check it against the outcome once the question resolves.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so a probability for another panel, question, or round passes the format check.',
+        control: 'Build the subject as forecast:<panel id>:<question id>:r<round>, with the round counted from 1, publish each round\'s exact subjects before it opens for experts to copy, and pin the one for the panel, question, and round the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'The proof does not say what a question asks or how it resolves, and a question reworded between rounds no longer asks the same thing.',
+        control: 'Publish each question with its resolution criteria and its date before the first round, keep its wording and its id the same through every round, and give a reworded question a new id.',
+      },
+      {
+        risk: 'In a Delphi panel the experts see the last round\'s values before they revise, and every value is public, so a value that moves between rounds can point to whoever is known to have changed their view, and the last round\'s median can draw values towards it.',
+        control: 'Give each round a subject and a ring of its own, with keys used in that ring only, show experts the last round\'s values and median and nothing that ties a value to an expert, and read values that come together over the rounds as agreement within the panel, not as evidence that the median is right.',
+      },
+      {
+        risk: 'Delphi panels often ask for reasons with each value, and an expert\'s wording, or a source only they would cite, can show who wrote it.',
+        control: 'Keep reasons out of the assertion. Where the panel shares reasons between rounds, collect them apart from the values, take out what can name their author, and share them without the values they came with.',
+      },
+      {
+        risk: 'A panel is small and usually named, and its convenor and its members can know how each expert sees a question, so a probability from the few who answered can be matched to its author.',
+        control: 'Publish a round only once well more experts have answered than the threshold, and treat every value as visible to the convenor and to the panel: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      separateValuesControl,
+      {
+        risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or a probability between the steps such as 37, can single out its author, and shows whoever told an expert which value to give whether they gave it.',
+        control: 'Refuse a contribution that carries any metric but rank, or any rank that is not a multiple of 10, when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
+      },
+      measurementKeyControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * A team estimates the size of an item of work, every member at once so that
+ * no estimate anchors the others, and the median of each round's estimates is
+ * published without the proof showing who gave which. The team's lead and its
+ * members can know how each of them tends to estimate.
+ */
+export const ESTIMATION_ROUNDS_PROFILE = profile({
+  id: 'estimation-rounds',
+  title: 'Estimation rounds',
+  group: 'Measurement and pulses',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-34's kind for an issue, an item of work as the subject is. Here it is
+  // a nostr-veil profile namespace, not a NIP-73 type: NIP-73 has no type for
+  // an item on a team's backlog.
+  subjectTagValue: '1621',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'The member\'s estimate of the item\'s size in points, on the deck the profile fixes, in coarse steps because every contributed value is public: 0, 1, 2, 3, 5, 8, 13, 20, 40, or 100. The published rank is the median of the estimates.',
+      direction: 'application-defined',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the team, item, and round the verifier asked about, and treat the median as the team\'s estimate in that round, not as a commitment or a measure of anyone\'s work.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted team ring estimated the same item in the same round, and the published rank is the median of the estimates they signed.',
+    ],
+    proofLimitations: [
+      'It does not show the item is the size the median says, or that the estimates were made before anyone saw another: holding them back until the round closes is the collector\'s promise.',
+      'It does not let the team ask whoever gave the highest or the lowest estimate why, unless they choose to say.',
+      'It does not hide who estimated from a lead or a team that knows how each member tends to estimate, where few members estimated: coarse steps hide a value only from those who do not know the facts behind it.',
+      'It does not hide who estimated when every member of the ring estimates, or from a collector that knows who sent each estimate.',
+    ],
+    recommendedActions: [
+      'Use the median to plan the work, beside the spread of the round\'s estimates, and estimate again in a new round where they spread widely.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so an estimate for another team, item, or round passes the format check.',
+        control: 'Build the subject as estimate:<team id>:<item id>:r<round>, with the item\'s id in lower case and the round counted from 1, publish each round\'s exact subjects before it opens for members to copy, and pin the one for the team, item, and round the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'Estimates are meant to be given before anyone sees another, and the collector sees each one as it arrives, so holding them back until the round closes is the collector\'s promise, not the proof\'s.',
+        control: 'Choose a collector the team trusts, show no estimate before the round closes, and publish the round\'s estimates together once it does.',
+      },
+      {
+        risk: 'The proof does not show who gave the highest or the lowest estimate, so the team cannot ask them to explain it unless they choose to, and a round whose estimates spread widely is where that matters most.',
+        control: 'Discuss a wide spread as a team, let anyone who wants to explain an estimate do so, and estimate again in a new round, under a new subject, rather than ask who gave which value.',
+      },
+      {
+        risk: 'A team is small, and its lead and its members can know how each of them tends to estimate, so an estimate from the few who gave one can be matched to its author.',
+        control: 'Publish a round only once well more members have estimated than the threshold, and treat every value as visible to the lead and the team: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      separateValuesControl,
+      {
+        risk: 'An estimate can be read as a commitment, or used to judge whoever does the work, and the subject names the team and the item.',
+        control: 'Use the median to plan, not to set deadlines or to judge members, and keep the assertion on the team\'s own relay.',
+      },
+      {
+        risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or an estimate off the deck such as 6, can single out its author, and shows whoever told a member which value to give whether they gave it.',
+        control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 1, 2, 3, 5, 8, 13, 20, 40, or 100, when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
+      },
+      measurementKeyControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Teammates score how each of the others contributed to the team's work in a
+ * bonus round, by the fresh key each teammate enrolled in the round's ring, so
+ * the teammate scored is a member of the ring that scores them. A score is one
+ * input to whoever decides bonuses, and personal data about the teammate.
+ */
+export const PEER_BONUS_SCORES_PROFILE = profile({
+  id: 'peer-bonus-scores',
+  title: 'Peer bonus scores',
+  group: 'Measurement and pulses',
+  status: 'supported',
+  kind: NIP85_KINDS.USER,
+  subjectTag: 'p',
+  subjectFormats: ['pubkey'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the teammate contributed to the team\'s work in the bonus round, from the member\'s own work with them, in coarse steps because every contributed value is public: 100 well beyond their part, 50 their part, 0 short of their part.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a score as the team\'s opinion of how a teammate contributed in the round, one input to a bonus decision that hears the teammate, not a finding about their work.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted team ring scored the same teammate\'s round key, with one signature set aside from the count where that key is a ring member, as it may be the teammate\'s own.',
+    ],
+    proofLimitations: [
+      'It does not show how the teammate worked: the score is the opinion of the members who scored them.',
+      'It does not require the round key to be in the ring: the profile reports whether it is, and passes a score about a key outside the ring with nothing set aside.',
+      'It does not work with `rejectSubjectInRing` on a bare `verifyProof`: the teammate is a ring member by design, so that option turns away every peer bonus score.',
+      'It does not keep a score the teammate gave themselves out of the median: the set-aside keeps such a signature out of the count only, and the builders refuse one only in a client that has not been modified.',
+      'It does not limit how a member spreads scores across teammates: a key image stops a second score of one teammate in a round, not a member giving every friend 100 and every rival 0.',
+      'It does not tie the round key to a person: that rests on the curator\'s list of which key is whose.',
+      'It does not hide who scored from a teammate who knows how each member worked with them, where few members scored them, or from a collector that receives a member\'s scores together.',
+      'It does not hide who scored when every member of the ring but the teammate scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Read the score beside the team\'s own record of the round, in a bonus process that hears the teammate, and never decide a bonus on the score alone.',
+    ],
+    requiredControls: [
+      roleOpinionControl,
+      {
+        risk: 'Each teammate is scored by the round key they enrolled in the ring, so the teammate is a ring member and may sign about themselves: the builders refuse that, but a modified client can make such a signature. The profile reports whether the subject is a ring member, and passes a score about a key outside the ring with nothing set aside.',
+        control: 'Check that proof.subjectInRing is true, and verify through the profile, which then sets one signature aside, so a score needs one signer more than the threshold, and the ring at least three members more than the threshold, so that one member besides the teammate has not scored. The set-aside keeps such a signature out of the count, not out of the median.',
+      },
+      {
+        risk: 'A key image stops a member scoring one teammate twice in a round, not giving every friend 100 and every rival 0: nothing limits how a member spreads scores across teammates, and members can agree to lift one another.',
+        control: 'Publish a teammate\'s score only once well more teammates than the threshold have scored them, so that a few cannot set the median, and decide bonuses in a process that reads each score beside the team\'s own record of the round, never on the score alone.',
+      },
+      {
+        risk: 'The proof names a teammate only by the round key they enrolled: it does not tie the key to a person, and a list that does, if it leaks, ties every score to a person.',
+        control: 'Have a curator the team trusts admit one fresh round key for each teammate and keep the list of which key is whose, shared only with the team, so that members can score the right key, and with whoever decides bonuses. Name a teammate by their round key only, never by a name or a key they use elsewhere.',
+      },
+      {
+        risk: 'A member never scores their own round key, so a batch of one member\'s scores narrows its sender to the keys it leaves out, and one that covers every key but one names them.',
+        control: 'Collect each score on its own, over a channel that does not show the sender or tie one score to the next, and keep no record of which scores arrived together.',
+      },
+      {
+        risk: 'Teammates know how they worked with one another, so a score from the few who worked with a teammate points at those few, and the teammate can match a low value to whoever it knows was unhappy with its work.',
+        control: 'Have members score only the teammates they worked with in the round, publish a score only once well more teammates have scored than the threshold, and treat every value as visible to the teammate and to the team\'s lead.',
+      },
+      measurementKeyControl,
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Members of a roster, such as an association, a union branch, or a society,
+ * respond to a survey the circle publishes, and the median of each question's
+ * responses is published with the number of responses. Each question is a
+ * subject of its own, so the key image keeps one response per member to each
+ * question. Whoever keeps the roster knows its members.
+ */
+export const MEMBER_SURVEYS_PROFILE = profile({
+  id: 'member-surveys',
+  title: 'Member surveys',
+  group: 'Measurement and pulses',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-73 has no type for a question of a survey. NIP-88's poll kind is the
+  // team pulse profile's namespace, whose subjects overlap these, and its poll
+  // response kind names a response rather than a question, so the profile
+  // takes the next number in nostr-veil's block from 40000.
+  subjectTagValue: '40010',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'The member\'s response to one question of the survey, on the five-step scale the circle publishes with the question, such as from strongly agree to strongly disagree, in coarse steps because every contributed value is public: 100, 75, 50, 25, or 0. The published rank is the median of the responses.',
+      direction: 'application-defined',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the roster, survey, and question the verifier asked about, and treat the median as the roster\'s response to one question, not as a decision or a vote.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted roster ring responded to the same question of the same survey, each once, and the published rank is the median of the responses they signed.',
+    ],
+    proofLimitations: [
+      'It does not show what the roster thinks: the median is the responses of the members who chose to respond, and a member who did not respond is not counted either way.',
+      'It does not keep one response per member across a survey: each question is a subject of its own, so the key image keeps one response per member to each question, and a member can respond to some questions and not others.',
+      'It does not relate one member\'s responses to each other, so the survey cannot be broken down by any other response.',
+      'It does not hide who responded from whoever keeps the roster, where few members responded to a question: coarse steps hide a value only from those who do not know the facts behind it.',
+      'It does not hide who responded when every member of the ring responds, or from a collector that knows who sent each response.',
+    ],
+    recommendedActions: [
+      'Show each question\'s median beside its number of responses out of the ring\'s size, with the question and its scale as published.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so a response for another roster, survey, or question passes the format check.',
+        control: 'Build the subject as survey:<roster id>:<survey id>:<question id>, give each survey an id of its own, publish the survey\'s exact subjects before it opens for members to copy, and pin the one for the roster, survey, and question the verifier asks about as the expected subject.',
+      },
+      oneQuestionControl,
+      {
+        risk: 'A member can send a second response to a question, which the key image shows the collector came from the member who sent the first, though not who that is, and a contribution signs no time, so a response sent again can arrive after a later one.',
+        control: 'Keep the first response for each key image and refuse any later one, so that a response sent again cannot replace another: aggregation refuses two contributions with one key image, so one must go. A member cannot change a response once the collector holds it.',
+      },
+      {
+        risk: 'Each question\'s number of responses is public, and whoever keeps the roster knows its members and often how each of them sees a question, so a response to a question few members answered can be matched to its author.',
+        control: 'Show each question\'s responses out of the ring\'s size, publish a question\'s median only once well more members have responded to it than the threshold, and treat every value as visible to whoever keeps the roster: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      {
+        risk: 'The event grows with the roster\'s size times the responses, and relays cap event size, so a large roster that responds in full cannot publish one event.',
+        control: 'Size the roster to the event limit of the relays in use, and do not promise a count that one event cannot carry.',
+      },
+      {
+        risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or a rank between the steps such as 37, can single out its author, and shows whoever told a member which value to give whether they gave it.',
+        control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 25, 50, 75, or 100, when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
+      },
+      measurementKeyControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -3570,6 +3995,11 @@ export const USE_CASE_PROFILES = [
   FUNDER_GRANT_PROGRAMME_REVIEW_PROFILE,
   VENUE_SAFETY_ACCESS_REVIEW_PROFILE,
   RESEARCH_PAPER_REVIEW_PROFILE,
+  TEAM_PULSES_PROFILE,
+  FORECASTING_DELPHI_PANELS_PROFILE,
+  ESTIMATION_ROUNDS_PROFILE,
+  PEER_BONUS_SCORES_PROFILE,
+  MEMBER_SURVEYS_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

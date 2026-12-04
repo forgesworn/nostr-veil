@@ -304,7 +304,7 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The fifty-seven atlas pages sit in eight of the patterns:
+The sixty-two atlas pages sit in ten of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
@@ -314,6 +314,8 @@ The fifty-seven atlas pages sit in eight of the patterns:
 | P4 | Anonymous group decisions |
 | P6 | Leak authentication, multi-source confirmation |
 | P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums, petitions and open letters, co-signed advisories and statements, field confirmations of an incident |
+| P8 | Morale, safety-culture and satisfaction pulses, forecasting and Delphi panels, estimation rounds, peer bonus scores |
+| P9 | Member surveys |
 | P10 | Federated moderation |
 | P13 | Relay reachability probe committees, evaluator panels for model outputs, agent fleet flags, road hazard reports from vehicles and sensors |
 
@@ -355,7 +357,7 @@ People in roles:
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
 | Moderators and admins, rated by their community | Community members | The moderator pubkey | The moderator can ban you | Atlas: the moderator's key on kind 30382, with moderators kept out of the circle. Where the ring holds members' own keys and the moderator's is among them, the profile sets one signature aside, so the ring needs at least three members more than the threshold | roster; the moderator knows whose cases it handled |
-| Peer review inside a team | The team | A teammate's pubkey | You work with them tomorrow | Ready | The subject is in the ring, so read `independentSigners` or use a ring without the subject (run). Very small rings |
+| Peer review inside a team | The team | A teammate's pubkey | You work with them tomorrow | Atlas, as peer bonus scores (P8): the teammate's fresh round key on kind 30382, in the ring that scores them, so the profile sets one signature aside | The subject is in the ring, so read `independentSigners` or use a ring without the subject (run). Very small rings |
 | Employers and managers | Verified staff | A `web` identifier, or a pubkey | Retaliation | Atlas, for employers only: a `domain:` subject under `k` 40004, from a ring formed for the employer's staff. `web` was not free: the counterfeit profile holds it for every format. Managers are not covered: few publish a key for the role, and a ring of one manager's team is a ring of the few the manager knows best | roster, values, legal |
 | Landlords, agents and contractors | A tenants' association | An agreed identifier | Retaliation, eviction | Atlas, for businesses only: a `domain:` subject under `k` 40005, from a ring formed for the business's tenants. A private landlord is a person whose only identifiers are a name and addresses, so is not covered | legal |
 | Courses, teachers and supervisors | The enrolled cohort | The course record by address | Marks and references are in their hands | Atlas, for course runs: a NIP-52 calendar (kind 31924) published for one run, by address, scored once marks are final. The NIPs as checked (a local checkout whose last commit is dated 2026-04-12) have no kind for a course. Supervisors of one or a few students are not covered | roster |
@@ -422,7 +424,7 @@ stretching NIP-85.
 | --- | --- | --- | --- | --- | --- |
 | Board, committee and maintainer resolutions | The body | The motion event | Pressure on individual members | Atlas, as a building block | coercion |
 | Jury and arbitration verdicts: market disputes, moderation appeals, anti-cheat review, mutual-aid claims | A panel | A case identifier | Retaliation from the losing side | Companion | Needs a case format, a deadline and a quorum rule. coercion: a juror can prove their vote |
-| Temperature checks, retrospectives and pulse polls | A team or community | An identifier with the period | Candour | Ready, as a `median` of 0 to 100 | Very small rings |
+| Temperature checks, retrospectives and pulse polls | A team or community | An identifier with the period | Candour | Atlas, for a team's monthly pulse, as the P8 pulses row. Retrospectives and one-off polls stay Ready, as a `median` of 0 to 100 | Very small rings |
 | Approval voting among candidates | The electorate | One subject per candidate | Pressure | Ready | one-per-subject: "at most one candidate" cannot be enforced |
 | Plurality, ranked and score ballots | The electorate | One event with a metric per option | Pressure | Loose | metric. Bounds can hold each option to 0 or 1, but not the ballot to one option |
 | Weighted votes | One circle per weight class | The motion | Pressure | Companion | It reveals each ballot's weight class. The verifier applies the weights |
@@ -490,15 +492,15 @@ applies: every reported value can be read.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Morale, safety-culture and satisfaction pulses | A team | An identifier with the period | Candour | Ready | Very small rings |
-| Forecasting and Delphi panels | Experts | A question id with the round | Delphi depends on experts not knowing whose estimate is whose | Ready, with a probability as 0 to 100 | curation |
-| Estimation rounds | A team | An item id | Anchoring on the first number | Ready | Very small rings |
+| Morale, safety-culture and satisfaction pulses | A team | An identifier with the period | Candour | Atlas: `pulse:<team id>:<statement id>:<YYYY-MM>` under `k` 1068, NIP-88's poll kind, one subject per statement as values signed together are linked, the median of agreement in three steps, from a ring of fresh keys formed for each month without the team's lead | Very small rings; the lead knows the team |
+| Forecasting and Delphi panels | Experts | A question id with the round | Delphi depends on experts not knowing whose estimate is whose | Atlas: `forecast:<panel id>:<question id>:r<round>` under `k` 40009, a probability in steps of 10, with a subject and a ring of fresh keys for each round. No kind in the NIPs registry names a forecast | curation; a value that moves between rounds can point to whoever is known to have changed their view |
+| Estimation rounds | A team | An item id | Anchoring on the first number | Atlas: `estimate:<team id>:<item id>:r<round>` under `k` 1621, NIP-34's issue kind, on a fixed deck of points, a new subject for each round, from a ring of fresh keys for each session | Very small rings; holding estimates back until a round closes is the collector's promise |
 | Pay and day-rate benchmarks | A guild or staff roster | An identifier with the period | Pay secrecy | Loose | metric; values: a distinctive figure identifies its owner |
 | Street exchange rates and local prices | Vetted traders | A currency pair and date | Reporting can be illegal | Loose | metric; transport; roster |
 | Rents, medical bills and bribes paid | Tenants, patients, residents | An identifier with the area and period | Retaliation | Loose | metric; curation |
 | Parallel vote tabulation | Accredited observers with per-circle keys | The election and polling station | Observer safety | Loose | metric; roster; transport |
 | Incident counts from field monitors | Monitors | An incident identifier | Safety | Loose | metric; transport |
-| Peer bonus scores | A team | A teammate's pubkey | Office politics | Ready as a score per peer. Research for a fixed budget split across peers | one-per-subject |
+| Peer bonus scores | A team | A teammate's pubkey | Office politics | Atlas, as a score per peer: the teammate's fresh round key on kind 30382, a member of the ring that scores them, so one signature is set aside and a score needs four signers from a ring of at least six. A self-score from a modified client stays in the median. Research for a fixed budget split across peers | one-per-subject: nothing limits how a member spreads scores across teammates |
 | Sealed bids and private pay data | | | | Research | values |
 
 ### P9. Per-period limits, passes and lotteries
@@ -511,7 +513,7 @@ finished.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| One response per member per survey or period | The roster | The survey id | Candour | Ready | Very small rings |
+| One response per member per survey or period | The roster | The survey id | Candour | Atlas, as member surveys: `survey:<roster id>:<survey id>:<question id>` under `k` 40010, as NIP-88's poll kind is the pulse profile's and its poll response kind names a response, one subject per question, so the key image keeps one response per member to each question rather than across the survey, and the collector keeps the first response for each key image, as a contribution signs no time and a later arrival can be an earlier response sent again | Very small rings; size: one event holds one question's responses from about 25 members who all respond |
 | A one-per-period pass shown to a gatekeeper: relay write access, members-only content, an API quota | Members or subscribers | `access:<verifier>:<period>` | The gatekeeper does not learn which member | Companion | bearer; needs a handshake; about 4.4 ms per ring member per check |
 | k passes per period | As above | Numbered slots | Slots cannot be linked to each other | Companion | bearer |
 | Age or eligibility gates: "one of these verified adults" | Credential holders with per-circle keys | The verifier and period | The site learns nothing else | Companion | Someone must issue the ring; a member can lend a pass; rings stop at 1,000 |

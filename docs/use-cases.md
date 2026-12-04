@@ -188,8 +188,11 @@ agent tools, and skills, `k = 40001` for reproducible-build confirmations,
 reports from vehicles and sensors, `k = 40004` for employers, `k = 40005`
 for letting agents, landlord businesses, and contractors, `k = 40006` for
 exchanges, custodians, and trading platforms, `k = 40007` for hardware,
-hosting, and VPN providers, and `k = 40008` for investors, funders, and grant
-programmes). That is a nostr-veil profile convention
+hosting, and VPN providers, `k = 40008` for investors, funders, and grant
+programmes, `k = 40009` for forecasting and Delphi panels, `k = 40010` for
+member surveys, `k = 1068` for team pulses, and `k = 1621` for estimation
+rounds).
+That is a nostr-veil profile convention
 for subjects NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide
 registry. Proof
 v2 binds `k`, so new built-in identifier profiles get a namespace of their own
@@ -273,6 +276,11 @@ security boundary, and policy choices for one use case:
 | Investors, funders, and grant programmes | Supported today | [investors, funders, and grant programmes](./use-case-pages/funder-grant-programme-review.md) |
 | Venues and places | Supported today | [venues and places](./use-case-pages/venue-safety-access-review.md) |
 | Research papers | Supported today | [research papers](./use-case-pages/research-paper-review.md) |
+| Morale, safety-culture, and satisfaction pulses | Supported today | [morale, safety-culture, and satisfaction pulses](./use-case-pages/team-pulses.md) |
+| Forecasting and Delphi panels | Supported today | [forecasting and Delphi panels](./use-case-pages/forecasting-delphi-panels.md) |
+| Estimation rounds | Supported today | [estimation rounds](./use-case-pages/estimation-rounds.md) |
+| Peer bonus scores | Supported today | [peer bonus scores](./use-case-pages/peer-bonus-scores.md) |
+| Member surveys | Supported today | [member surveys](./use-case-pages/member-surveys.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -1560,6 +1568,162 @@ firmware page.
 
 Boundary: the authors can know who in their field read the paper and who
 objects to it. See [research papers](./use-case-pages/research-paper-review.md).
+
+### Measurement and pulses
+
+The next five profiles let a team, a panel, or a roster report a value, and
+publish the median: a team's answers to its monthly pulse, a panel's
+probabilities for a question by round, a team's estimates of an item of work by
+round, teammates' scores of one another for a bonus round, and a roster's
+responses to a survey. Each publishes the median of coarse steps in `rank`, and
+bounds every contribution to a `rank` from 0 to 100 and requires it, so
+aggregate with the same bound. The bound checks only the range, so the
+collector refuses any value off the profile's steps, and any other metric:
+every value is public, and a value off the steps can single out its author. The
+profile verifier refuses an assertion that holds a signed metric the profile
+does not list, unless the deployment policy names it in `metricPolicies`.
+
+Teams and panels are small, and whoever leads them knows their members, so the
+proof hides less from them than from anyone else. A median over a few values is
+close to the values themselves, and coarse steps hide a value only from those
+who do not know the facts behind it: a lead who knows how a member feels,
+estimates, or sees a question can match a value to them. The ring needs at
+least one member more than the number who take part, or every member is known
+to have taken part: four under the profile's threshold of three, or six for
+peer bonus scores, whose teammate is in the ring. That is a floor, not a size
+to aim for, so publish only once well more members have taken part than the
+threshold. A collector that sees who sends each value knows who
+gave it. A ring key is a receipt: have each member take part with a fresh
+random key for each pulse, round, session, or survey, not one derived from a
+key they keep, and destroy it once the values are collected, which protects
+those who took part only while those who did not take part destroy theirs too.
+
+Four of the five name an identifier that carries the period, the round, or the
+survey, which each circle publishes before it opens for members to copy. A new
+period or round is a new subject, with key images of its own, so a member's
+values in two periods or rounds are not linked by key image. The identifier
+format accepts any string, so the verifier pins the expected subject. A pulse
+and a survey give each question a subject of its own, as values signed
+together are linked. Peer bonus scores name a teammate by the fresh key they
+enrolled in the ring that scores them, so the profile verifier sets one
+signature aside. The profiles keep the five-minute freshness window, so raise
+`maxAgeSeconds` where a median should stand, and name the publisher in
+`acceptedPublishers`, without which a NIP-40 `expiration` does not hold.
+
+### Morale, safety-culture, and satisfaction pulses
+
+- Use: kind 30385 identifier assertion, with `k = 1068`.
+- Subject: `pulse:<team id>:<statement id>:<YYYY-MM>`, with the month in UTC in
+  which the pulse opens, such as `pulse:support.org.example:speak-up:2026-05`.
+- Canonical helper: none. Copy the subject from the pulse's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` as agreement with a statement phrased so that agreeing is the
+  better answer, in coarse steps: 100 agree, 50 neither agree nor disagree, 0
+  disagree.
+- Proof: proof v2.
+
+A team answers the same few statements each month, such as on its morale, on
+whether its members could raise a safety concern without fear, or on how
+satisfied they are with their work, and each statement's median is read as a
+trend. Each statement is a subject of its own.
+
+Boundary: the team's lead knows each member and often how each of them feels,
+so keep the lead out of the ring and out of the collector role, and act on what
+a low median points to rather than on who might have given it. See
+[morale, safety-culture, and satisfaction pulses](./use-case-pages/team-pulses.md).
+
+### Forecasting and Delphi panels
+
+- Use: kind 30385 identifier assertion, with `k = 40009`.
+- Subject: `forecast:<panel id>:<question id>:r<round>`, such as
+  `forecast:panel.example:q-0042:r2`.
+- Canonical helper: none. Copy the subject from the round's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` as the expert's probability, in per cent, that the question
+  resolves yes under the criteria the panel publishes with it, from 0 to 100 in
+  steps of 10.
+- Proof: proof v2.
+
+A panel of experts gives probabilities for a question round by round, and each
+round's median is published. In a Delphi panel the experts see the last
+round's values before the next, and each round has a subject and a ring of its
+own.
+
+Boundary: a value that moves between rounds can point to whoever is known to
+have changed their view, and the proof cannot score one expert's record, as it
+does not show whose value was whose. Keep reasons out of the assertion. See
+[forecasting and Delphi panels](./use-case-pages/forecasting-delphi-panels.md).
+
+### Estimation rounds
+
+- Use: kind 30385 identifier assertion, with `k = 1621`.
+- Subject: `estimate:<team id>:<item id>:r<round>`, such as
+  `estimate:platform.org.example:item-42:r1`.
+- Canonical helper: none. Copy the subject from the round's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` as an estimate in points on a fixed deck: 0, 1, 2, 3, 5, 8,
+  13, 20, 40, or 100.
+- Proof: proof v2.
+
+A team estimates an item of work, every member at once, and the median is
+published. A round whose estimates spread widely is estimated again under a new
+subject.
+
+Boundary: holding estimates back until the round closes is the collector's
+promise, not the proof's, and the team cannot ask whoever gave the highest or
+the lowest estimate why. The median is an estimate, not a commitment. See
+[estimation rounds](./use-case-pages/estimation-rounds.md).
+
+### Peer bonus scores
+
+- Use: kind 30382 user assertion.
+- Subject: the fresh round key the teammate enrolled in the ring, in `d` and
+  `p`.
+- Canonical helper: `canonicalPubkeySubject`.
+- Helper: `contributeAssertion` and `aggregateContributions`.
+- Metric: `rank` in coarse steps: 100 contributed well beyond their part in the
+  round, 50 their part, 0 short of their part.
+- Proof: proof v2.
+
+Teammates score how each of the others contributed in a bonus round. The
+teammate scored is a member of the ring that scores them, so the profile sets
+one signature aside: a score needs four signers and the ring at least six
+members. The set-aside keeps a teammate's own signature out of the count, not
+out of the median. The profile reports whether the round key is in the ring
+and does not require it, so check that `proof.subjectInRing` is true.
+
+Boundary: nothing limits how a member spreads scores across teammates, a batch
+of one member's scores narrows its sender to the round keys it leaves out, and
+only the curator's list ties a round key to a person. A score is the team's
+opinion and personal data about the teammate, one input to a bonus process
+that hears them. See [peer bonus scores](./use-case-pages/peer-bonus-scores.md).
+
+### Member surveys
+
+- Use: kind 30385 identifier assertion, with `k = 40010`.
+- Subject: `survey:<roster id>:<survey id>:<question id>`, such as
+  `survey:branch.union.example:2026-conditions:workload`.
+- Canonical helper: none. Copy the subject from the survey's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` on the five-step scale the circle publishes with the
+  question: 100, 75, 50, 25, or 0.
+- Proof: proof v2.
+
+Members of a roster respond to a survey, and each question's median and number
+of responses are published. Each question is a subject of its own, so the key
+image keeps one response per member to each question, and where a member sends
+a second, the collector keeps the first and refuses the second, as a
+contribution signs no time. Unlike a tally or a petition, a survey decides
+nothing.
+
+Boundary: each question's number of responses is public, and one event holds
+one question's responses from a ring of about 25 who all respond, within the
+64 KiB a stock strfry relay accepts. See
+[member surveys](./use-case-pages/member-surveys.md).
 
 ## Future profiles
 

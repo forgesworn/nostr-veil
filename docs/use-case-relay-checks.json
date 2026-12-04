@@ -1,14 +1,14 @@
 {
   "version": 1,
   "relay": "wss://relay.primal.net",
-  "checkedAt": "2026-12-04T13:48:30.000Z",
-  "runId": "tpix0u-c44c9ae1c3",
+  "checkedAt": "2026-12-04T13:49:48.000Z",
+  "runId": "tpix30-c0d1009810",
   "mode": "live-relay",
   "command": "npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json",
   "summary": {
-    "useCases": 57,
-    "events": 58,
-    "passed": 57,
+    "useCases": 62,
+    "events": 63,
+    "passed": 62,
     "failed": 0
   },
   "useCases": [
@@ -16,7 +16,7 @@
       "slug": "user-reputation-abuse-reporting",
       "status": "pass",
       "eventIds": [
-        "c6f0d130cd61d038d62758fa7d9ae7615c29ff0f10b78763e0ddddf96c70747c"
+        "acfed4617b84a13a3cb59b231db7d3d950f41bdde5cd1945c9dd8e95f3717991"
       ],
       "events": 1,
       "accepted": 1,
@@ -43,7 +43,7 @@
       "slug": "privacy-preserving-onboarding",
       "status": "pass",
       "eventIds": [
-        "8c07b28f994ae24e6b15aaee9feed3b8ce8126fe5fa17b51a1f23cf13b135b57"
+        "feac8ba5981b89e5e3dfbfcfa7de92b8204450a9d1bae6cdd7c0ff2c626de11f"
       ],
       "events": 1,
       "accepted": 1,
@@ -70,7 +70,7 @@
       "slug": "ai-agent-trust",
       "status": "pass",
       "eventIds": [
-        "c4ee532431b2c65dbf00bbc8c892945eb1de1cf77c67e7b781eb03689697e827"
+        "7b6bf4453aea8efcd7733fd6ff6e166c2d71e3db3efda8b04b81a149bdcc4ae5"
       ],
       "events": 1,
       "accepted": 1,
@@ -97,7 +97,7 @@
       "slug": "source-corroboration",
       "status": "pass",
       "eventIds": [
-        "7d7840fba5ad39cdabcb21524d561be4e7394ff6868ce5c011324724cfbcc94f"
+        "127cfe2d8835a903508076898ed7755bb0f6593ffe2cdd18550f6ab571d6b5e4"
       ],
       "events": 1,
       "accepted": 1,
@@ -124,7 +124,7 @@
       "slug": "event-claim-verification",
       "status": "pass",
       "eventIds": [
-        "d727fc0dcace470f89c7c3f4a6bf8759d24fbfd13800d3966f4cbac0fa2c928e"
+        "be433b42931a8e7362c476502387deb8b6152cbfb382c594be135f62f4441b02"
       ],
       "events": 1,
       "accepted": 1,
@@ -151,7 +151,7 @@
       "slug": "article-research-review",
       "status": "pass",
       "eventIds": [
-        "9363a768650a33611b5eb5511152b8c2004e42f95fefe7e23de4cd4383c5f578"
+        "8b54cb7f42fd1c56129b4c4cdf7019b5a973bfa659d70129518a6be45f7fe5e8"
       ],
       "events": 1,
       "accepted": 1,
@@ -178,7 +178,7 @@
       "slug": "relay-service-reputation",
       "status": "pass",
       "eventIds": [
-        "bf240c5bdb22173059aced9d35b208eeff815747497977af7fba2fdd68f085e2"
+        "e98ee0dfcc1a60a36d631af4e4983c6438d12f392e3bc521875c89285187f5e4"
       ],
       "events": 1,
       "accepted": 1,
@@ -205,7 +205,7 @@
       "slug": "nip05-domain-service-provider-trust",
       "status": "pass",
       "eventIds": [
-        "47fa0758db428dcb492658d8a68de96d602cb58e8ec491665268637c60abf621"
+        "c51a6f47936fcf531210b44228de208869fea3d6a8ecc8d8cbd0a12f754b9e2f"
       ],
       "events": 1,
       "accepted": 1,
@@ -232,7 +232,7 @@
       "slug": "list-labeler-moderation-list-reputation",
       "status": "pass",
       "eventIds": [
-        "8ed90b6d7afb81488441203bd349b8a7dd3b6ce8e8ac6e2e0002f1ff3be96344"
+        "91109ec2266bc5909fc8c16d8531a027df30c7984543effedf9ea97a8d5b5e1f"
       ],
       "events": 1,
       "accepted": 1,
@@ -259,7 +259,7 @@
       "slug": "release-package-maintainer-reputation",
       "status": "pass",
       "eventIds": [
-        "8f26dc1c379c0e86e8b1c98fd4e2cba4ca66ec53ea57d56a78390aa912de1a0e"
+        "87c6e6e815f7b5bd64f67924a912fad944f81d445ce983174e63e2603237e55d"
       ],
       "events": 1,
       "accepted": 1,
@@ -286,7 +286,7 @@
       "slug": "verifier-issuer-legitimacy",
       "status": "pass",
       "eventIds": [
-        "35a1d7072c4ddcd2b599d6b629549dcdefd7621d2f62b2188baf945909e92475"
+        "1d20e07335798a2179ed663ff50f0eccbd57f6433ff5b3d5ce7a076fcafad307"
       ],
       "events": 1,
       "accepted": 1,
@@ -313,7 +313,7 @@
       "slug": "vendor-marketplace-signals",
       "status": "pass",
       "eventIds": [
-        "9a894b59e8b91d366384ee5794308a506e02a810b783c3325c22ec115c760c26"
+        "1a843bc7bc3b0d2a5660ad46283359992b5952a85398b2d1b9c697cb97fc0697"
       ],
       "events": 1,
       "accepted": 1,
@@ -340,8 +340,8 @@
       "slug": "federated-moderation",
       "status": "pass",
       "eventIds": [
-        "c227c9512ea29742d75dfedace04ef035fc3f58feee182c0d58ae892c457a23c",
-        "9e1dc5a6bf22bde419a61fa4b20ffc2c91271aa9d8dca1f97d8848360795d6af"
+        "753f3b3e69b05ad2b3483d69eac1782f3c4305975e2ec541ea2c8ea734d68b29",
+        "c79d32c7ef1c701a585afb104aefa765556c43df3e3afc02e203277d8c9a9be0"
       ],
       "events": 2,
       "accepted": 2,
@@ -368,7 +368,7 @@
       "slug": "grant-funding-proposal-review",
       "status": "pass",
       "eventIds": [
-        "c3d97cf01c8453d06b9e078e1b60aac3f6de35ab1f94da6c2bcf9ba7b228661f"
+        "a5d0f30cb395889b2e6d783fb57207e7e329491a2262af06955d0e3dea2dae51"
       ],
       "events": 1,
       "accepted": 1,
@@ -395,7 +395,7 @@
       "slug": "anonymous-credential-attestation-cosigning",
       "status": "pass",
       "eventIds": [
-        "624d573f3e16e42f9d89ea07d714a44bc8248af572ebd26d20b4bbd2130d308f"
+        "1e3bfa4386d0926df52a0cb743474fd0c9a72972ef9b73f0ece4668edbffb905"
       ],
       "events": 1,
       "accepted": 1,
@@ -422,7 +422,7 @@
       "slug": "relay-community-admission",
       "status": "pass",
       "eventIds": [
-        "cba8830d6f4134fc8e6ed71de91c277afaf92c20fc1c73d93d86e43c052880f2"
+        "678ed147930576c081b5cb9c58862cd80cbe55fbe7fffcad76d66c3ab694c28a"
       ],
       "events": 1,
       "accepted": 1,
@@ -449,7 +449,7 @@
       "slug": "anonymous-group-decisions",
       "status": "pass",
       "eventIds": [
-        "8e7476abe2eee03076a06735079b75184c2a1820b89bdc1cbd247577ba1c44c2"
+        "f4a525a0448268b2e67d14b4643fb8c0636f9387d82c6980d5c399bdcedd4c49"
       ],
       "events": 1,
       "accepted": 1,
@@ -476,7 +476,7 @@
       "slug": "ecash-mint-reliability",
       "status": "pass",
       "eventIds": [
-        "301da81be04d14b1692abdf1b45f2095aeeef7bab394438febe4fa717edbabcf"
+        "7ca5875a60ba47f6e9d7f5ad70c4074f39ca0a8f566bc6ac9e1bc59791807e56"
       ],
       "events": 1,
       "accepted": 1,
@@ -503,7 +503,7 @@
       "slug": "lightning-service-providers-wallet-backends",
       "status": "pass",
       "eventIds": [
-        "38be43ee0adbeb1679cebb967b79c68485583437682552885b1fd60fc863568b"
+        "12580da94ea0b8b616e54e18b2255d96c24e208783c46e810d8e88bf1061ae21"
       ],
       "events": 1,
       "accepted": 1,
@@ -530,7 +530,7 @@
       "slug": "dvm-paid-api-reputation",
       "status": "pass",
       "eventIds": [
-        "63500ef74095223e477afc114ed293221efb61d4ea325244fd6290a8ae639e5b"
+        "0355caca89c9ef91f334019de374de97cd84a9e2e61799766c238d7b32216a03"
       ],
       "events": 1,
       "accepted": 1,
@@ -557,7 +557,7 @@
       "slug": "client-app-nip89-handler-review",
       "status": "pass",
       "eventIds": [
-        "8006896dfb7062293ab52b23ec57c615390cef94c1f83f88f8708567e8ce3ae4"
+        "06bfea111bb4c356b23701fdf5876147797c2d6a1f8077ea44a916c53885637b"
       ],
       "events": 1,
       "accepted": 1,
@@ -584,7 +584,7 @@
       "slug": "mcp-agent-tool-skill-review",
       "status": "pass",
       "eventIds": [
-        "abe59fce12390a742302051f931e36d5ee312b63d55f692808943157402e5830"
+        "937f635d1fb45e38dac3dab40dc1e80f2b01a4b0d5d9aaa973f9893ceb9801a2"
       ],
       "events": 1,
       "accepted": 1,
@@ -611,7 +611,7 @@
       "slug": "reproducible-build-confirmations",
       "status": "pass",
       "eventIds": [
-        "eb1963b90cd6a066b24665db1999f33d77f1111adb9c47f7a72dc9ab8d87f8ff"
+        "54b79eb1e30308066ae1ea9c36e70239ba3d2b8b30a98bf1c4446031bfcaf6ec"
       ],
       "events": 1,
       "accepted": 1,
@@ -638,7 +638,7 @@
       "slug": "vulnerability-confirmation-before-disclosure",
       "status": "pass",
       "eventIds": [
-        "ef602a2904fb920a4b2185fda99efed9a903bfef306756203b0d65b13c60e615"
+        "a60dfcd27f818d7df72849076a02c5016d6dc4d10a00464a3a3446af4c6ea2c3"
       ],
       "events": 1,
       "accepted": 1,
@@ -665,7 +665,7 @@
       "slug": "release-merge-signoff-quorums",
       "status": "pass",
       "eventIds": [
-        "debb93acb1ded46d9106b0fe19608f0a26b947c645f43b614cb09fca36c131dc"
+        "f284f9549676cfac9930d9c4e2001478263795e48b07ea487ad5c65df070788b"
       ],
       "events": 1,
       "accepted": 1,
@@ -692,7 +692,7 @@
       "slug": "model-dataset-firmware-review",
       "status": "pass",
       "eventIds": [
-        "86160bad4ce49df92e15b985623e63a755ef17cce763363be308ed7129df8853"
+        "b533ade959483374fe00a71f773606dc526f629974f5845bc5cec96fbee79372"
       ],
       "events": 1,
       "accepted": 1,
@@ -719,7 +719,7 @@
       "slug": "maintainer-key-concerns",
       "status": "pass",
       "eventIds": [
-        "e74b12c57791d4a638cd7ebb91464f8741fa0423afe15ed3a598dc29dd2eb699"
+        "55a0f9eb859eebeb5b252179a4aac5257bede46bcfdd6d5d9acbc36549592182"
       ],
       "events": 1,
       "accepted": 1,
@@ -746,7 +746,7 @@
       "slug": "misconduct-reports-threshold",
       "status": "pass",
       "eventIds": [
-        "e076b0c51ed634b3774b0c02ca14a96c83dca1ebc5a0cd5c8e3822561921fc01"
+        "9a3e41400daeee0e438c5f60345c5883ddf2d64946d94f8cc94f5c521aa89559"
       ],
       "events": 1,
       "accepted": 1,
@@ -773,7 +773,7 @@
       "slug": "scam-payee-flags",
       "status": "pass",
       "eventIds": [
-        "1bcd38a979645d2d6e28f8c218d999dff373eeb480cd6c728462c428a0d17020"
+        "5e2f853f08761ad720254ca15fab7058c7c88fe43be044abaceb7390cbc56593"
       ],
       "events": 1,
       "accepted": 1,
@@ -800,7 +800,7 @@
       "slug": "hazard-near-miss-reports",
       "status": "pass",
       "eventIds": [
-        "c043f2a2404ccd428da0285edffe1ab54fd14d86eded39482881678357021fc4"
+        "9e6aff790f1380df12728d2b202ba851a3a0ffcdf7e679818499269e38ed0180"
       ],
       "events": 1,
       "accepted": 1,
@@ -827,7 +827,7 @@
       "slug": "counterfeit-product-safety-reports",
       "status": "pass",
       "eventIds": [
-        "a11ae13778929881f5412ba6b8b4420660afa5242f0240097bb867cf52c89e45"
+        "e5a2865debb973f69a89c2d7a74e9f6029b831061b4ef3f4e0a9628eccb435a2"
       ],
       "events": 1,
       "accepted": 1,
@@ -854,7 +854,7 @@
       "slug": "censorship-outage-sightings",
       "status": "pass",
       "eventIds": [
-        "9dc3d7aed4cf9347301bfb2e3c03117d7ba8360162fe81452c10eb031f77b188"
+        "3ecfa9d55af51a1f8fd21f7b08d5b6849bd576fc796c073124baf36217018582"
       ],
       "events": 1,
       "accepted": 1,
@@ -881,7 +881,7 @@
       "slug": "petitions-open-letters",
       "status": "pass",
       "eventIds": [
-        "f43c1f551dadb39e8a4a838478406e6e13da64064e62ab64dbb3f18d0475eaf3"
+        "4902123b5854a90c48a8485b46875fba5c3ad788c3a65777e4e7eae4093bc969"
       ],
       "events": 1,
       "accepted": 1,
@@ -908,7 +908,7 @@
       "slug": "co-signed-advisories-statements",
       "status": "pass",
       "eventIds": [
-        "d8fbf7daafd5b76c2c0b11339389d790a4f0d4ada65e1cb1f6d3d50569ff50c0"
+        "101c2da7228527b3bbb50ac5ea83e2389da5a51709a4e0f88b95f172d0de448e"
       ],
       "events": 1,
       "accepted": 1,
@@ -935,7 +935,7 @@
       "slug": "leak-authentication",
       "status": "pass",
       "eventIds": [
-        "72782bb84d0ae4ea92b394c4cc0f6edaa56c88f3fe1948a20841ced328002c34"
+        "e1e237fe74dbbd71c0326c1d4919e6ae9566ef8d98a5c52d12be9a4641593821"
       ],
       "events": 1,
       "accepted": 1,
@@ -962,7 +962,7 @@
       "slug": "multi-source-confirmation",
       "status": "pass",
       "eventIds": [
-        "e9798e6846de59646d2bb6c23f8de4aa38374ef9ca8e9b8b78f72a1a724814d7"
+        "48b30c65ddc099d66bd58e86caa78182031f4b3f343cf28d1628be560c3fb844"
       ],
       "events": 1,
       "accepted": 1,
@@ -989,7 +989,7 @@
       "slug": "field-incident-confirmations",
       "status": "pass",
       "eventIds": [
-        "b7fb39017baaeed3080b379177211c030bfec79fd6257e0191524822a7e12fc5"
+        "4a412602271436b8fbd5999d664f0e62903e302f499dc0347a300e82afe5a752"
       ],
       "events": 1,
       "accepted": 1,
@@ -1016,7 +1016,7 @@
       "slug": "classified-listing-review",
       "status": "pass",
       "eventIds": [
-        "9d1c7ec915fb96c3e00b58bcf78f812334f94864a80d3a0b2cc041f66efb72e8"
+        "26a7664e4d7d441565c8f7f23143a940fb03109ad0c9e9b324028fc2128ffc0b"
       ],
       "events": 1,
       "accepted": 1,
@@ -1043,7 +1043,7 @@
       "slug": "job-bounty-client-reputation",
       "status": "pass",
       "eventIds": [
-        "94339fb3108e2598aba1c0c7809161233386f03b4c4dd7d15f25045e65ff389f"
+        "453b47c6bb2f2d8e53d121aced9642f238398b592e9b4ec44fdaec249e264b2f"
       ],
       "events": 1,
       "accepted": 1,
@@ -1070,7 +1070,7 @@
       "slug": "moderated-community-review",
       "status": "pass",
       "eventIds": [
-        "302c817a283b43671ae3994746997e3e05f814afb3289033d6d6689309cdd62e"
+        "85537e186f5fb1d8e5bdc5fd40e40aca875db9aa63417b0d49f8691fe7f78c0f"
       ],
       "events": 1,
       "accepted": 1,
@@ -1097,7 +1097,7 @@
       "slug": "wiki-entry-fork-review",
       "status": "pass",
       "eventIds": [
-        "f0b6e62396dea8edb858201a1102fb411a14412c656e969bb3a39c5f8b0923fb"
+        "c79dd62348fb136b271cf77f54700885dd32b2b701d6a92e6d2951b774589f8e"
       ],
       "events": 1,
       "accepted": 1,
@@ -1124,7 +1124,7 @@
       "slug": "protocol-proposal-review",
       "status": "pass",
       "eventIds": [
-        "8606886a657a2ef8509287bb1266e4ce1db049b1ff65cfa7bc04cad715572085"
+        "7340cf848133bd61595ec980174e57430d4c59ad7e6a5be78368fb4ca3a26843"
       ],
       "events": 1,
       "accepted": 1,
@@ -1151,7 +1151,7 @@
       "slug": "relay-probe-committees",
       "status": "pass",
       "eventIds": [
-        "8b18f77573814f6881573daa81a60ec3182f3fcec127cb6da79359a2097368c9"
+        "47fb5b2635bce395ff9f111d53011383a23cab67a0255b950dd95120ccebe04d"
       ],
       "events": 1,
       "accepted": 1,
@@ -1178,7 +1178,7 @@
       "slug": "evaluator-panels",
       "status": "pass",
       "eventIds": [
-        "d3f74d29f51a3e74ee8293acd976e95455c370eccb784a1403128b24c41d27e6"
+        "92ebc732370a36c1e810c05c7ffe15676781ba2a4ba3b60e2fab61b0d2f3ae35"
       ],
       "events": 1,
       "accepted": 1,
@@ -1205,7 +1205,7 @@
       "slug": "agent-fleet-flags",
       "status": "pass",
       "eventIds": [
-        "9f554494dfaea06dac7b87e65a282ed56c968e82118d05152f4ef7a85bffaaa2"
+        "e846f1f2eb9726b29f32d141700ca3559e6b0d6d2e2a3d52a7a6f2c4b609e08f"
       ],
       "events": 1,
       "accepted": 1,
@@ -1232,7 +1232,7 @@
       "slug": "vehicle-sensor-hazard-reports",
       "status": "pass",
       "eventIds": [
-        "8062afee729f699e363c69ca6b939f384e18632d3c38031f0fb7cf2b8471f9a2"
+        "80ad2547ba4f9058fd755b7a39b4e1e3d468ea82c72a1862f2a5c724950827ae"
       ],
       "events": 1,
       "accepted": 1,
@@ -1259,7 +1259,7 @@
       "slug": "threat-intel-sightings",
       "status": "pass",
       "eventIds": [
-        "10b4858e4f9f145dbe6f247c93bca075fea728590872e76754498a1e8e3644eb"
+        "2ab48acbae4420546bcce3abc718caeea819203e6f8a583f5a957edeb10fc4ec"
       ],
       "events": 1,
       "accepted": 1,
@@ -1286,7 +1286,7 @@
       "slug": "community-moderator-review",
       "status": "pass",
       "eventIds": [
-        "83cbc735b8cfdb56921d2d3d56584ceb3c4b33f7b0a6b3cc4bd31ffa8f2c5e56"
+        "630192aec15d8c7b8b35d784026037c6b3eb0dae3d6a78050ffbd27c6a6e4dba"
       ],
       "events": 1,
       "accepted": 1,
@@ -1313,7 +1313,7 @@
       "slug": "employer-staff-review",
       "status": "pass",
       "eventIds": [
-        "822df3b240ae5b78122647ca1254a666877829c88b5411266f11557c827bb6b8"
+        "cc88340d2a87e58f0e634c8613b08126018e5ac4df0aad74850e035d0723274e"
       ],
       "events": 1,
       "accepted": 1,
@@ -1340,7 +1340,7 @@
       "slug": "letting-agent-contractor-review",
       "status": "pass",
       "eventIds": [
-        "b60e0da847b3d925ce8b532816184944a75ed47ae22ce215c939724254702c06"
+        "f2d49cb124c64e934c117eacf28823bcd9c9f1a4d60dbfd3d7cf1488a4d87c78"
       ],
       "events": 1,
       "accepted": 1,
@@ -1367,7 +1367,7 @@
       "slug": "course-run-review",
       "status": "pass",
       "eventIds": [
-        "a081259f962faa97a49c4f475321ea6368142958620cd94e232b837347be2229"
+        "f46c963c5de7623a258a203dadeacbb5b4d3e24e460ffd566c86700d63128fe1"
       ],
       "events": 1,
       "accepted": 1,
@@ -1394,7 +1394,7 @@
       "slug": "event-talk-review",
       "status": "pass",
       "eventIds": [
-        "cb3384d298ef5316cffab775ae13e010cc2a4aaeb9ec7c3f190b55017b07b382"
+        "a5598c710e2769a3b2290f42b43589449cc2ab4aeec24e8d2b80c9849f5a1f38"
       ],
       "events": 1,
       "accepted": 1,
@@ -1421,7 +1421,7 @@
       "slug": "exchange-custodian-review",
       "status": "pass",
       "eventIds": [
-        "3867e7c5c5bdfd7a5a8b4a8bab6d79b90c4ca0eae8370542ae1d04bf293be3b0"
+        "d8bce0fb5695ec2a97ab9ec07e0a78db51370a0dbceae1073b0fed00c21a8c89"
       ],
       "events": 1,
       "accepted": 1,
@@ -1448,7 +1448,7 @@
       "slug": "hardware-hosting-vpn-provider-review",
       "status": "pass",
       "eventIds": [
-        "6a516acb02038a824879d08e44b122940b143ee566e8a0e663b9204acc89b8c5"
+        "6f96e6a7330730e76fab57fc18dcb8cb02c77f7af2a0a67bafdd92f5f8a49bed"
       ],
       "events": 1,
       "accepted": 1,
@@ -1475,7 +1475,7 @@
       "slug": "funder-grant-programme-review",
       "status": "pass",
       "eventIds": [
-        "f1c4e2a235aa7360543e3d2fc38bab399bd67c3354ad602cdafce0e4817ecab0"
+        "44c00e28b1518ad66f7926c18d037e030d84be403c9c5a626de185a21198fdfd"
       ],
       "events": 1,
       "accepted": 1,
@@ -1502,7 +1502,7 @@
       "slug": "venue-safety-access-review",
       "status": "pass",
       "eventIds": [
-        "fe9abb22a9e4bef90fd13c37de9f90b4eab5f85708ea61f4132ccf066a8102f3"
+        "5e151c505573bbe31633fab13ec88a74bbaed49f235f2ab12d854afd56dd279c"
       ],
       "events": 1,
       "accepted": 1,
@@ -1529,7 +1529,142 @@
       "slug": "research-paper-review",
       "status": "pass",
       "eventIds": [
-        "4a4ef140e9cbbb8806f59c46e78d2380f94f06a66c2fb1aac263e4e090923987"
+        "12d703cd02bedc8b87f27b6682c60b7930870dde86a657a377f42fb7a784f99b"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 8,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "team-pulses",
+      "status": "pass",
+      "eventIds": [
+        "05dfd19f97cf5cec7287bef60a96be420d7c2ffc564827d4467916497e152e29"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 8,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "forecasting-delphi-panels",
+      "status": "pass",
+      "eventIds": [
+        "e94779e246b73f2ed9c1dc4c9d0a0379696e7e291c27669b90c7352affbaab0b"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 8,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "estimation-rounds",
+      "status": "pass",
+      "eventIds": [
+        "8996e78fde1d16ea3a5ad9ea070111d5a2274718cb00421dde368a20d7c24b08"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 3,
+        "threshold": 3,
+        "circleSize": 8,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "peer-bonus-scores",
+      "status": "pass",
+      "eventIds": [
+        "9e1846f6398d980e2ce9291e7cf1288878f379a87da5d01747c7d1b043acecf2"
+      ],
+      "events": 1,
+      "accepted": 1,
+      "fetched": 1,
+      "checks": {
+        "localExample": true,
+        "relayStored": true,
+        "nostrSignature": true,
+        "canonicalTags": true,
+        "syntax": true,
+        "proof": true,
+        "profile": true
+      },
+      "proof": {
+        "valid": true,
+        "distinctSigners": 4,
+        "threshold": 4,
+        "circleSize": 8,
+        "errors": []
+      },
+      "publishMessages": []
+    },
+    {
+      "slug": "member-surveys",
+      "status": "pass",
+      "eventIds": [
+        "b35018fdaa12ee1443c7d660931f1854c94ae6e3a7da22200828ec3f386dcc4b"
       ],
       "events": 1,
       "accepted": 1,

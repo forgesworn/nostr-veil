@@ -89,8 +89,9 @@ The shipped primitives cover these concrete shapes:
   customers' scores for a DVM or a paid API that has a Nostr service key,
   counts of concerns about a maintainer's or a release-signing key,
   misconduct reports about a person that surface at a threshold,
-  freelancers' scores of a client who posts jobs and bounties, and members'
-  scores of a community moderator or admin.
+  freelancers' scores of a client who posts jobs and bounties, members'
+  scores of a community moderator or admin, and teammates' peer bonus scores
+  of one another by the fresh key each enrolled in the ring that scores them.
 - Kind 30383 event assertions: event, claim, announcement, and proposal review,
   vulnerability confirmation on a private advisory event id before disclosure,
   review of model weights, data sets, and firmware images through their NIP-94
@@ -132,7 +133,8 @@ The shipped primitives cover these concrete shapes:
   providers, and investors, funders, and grant programmes by their domains,
   venues by the NIP-73 geohash of the cell that holds their entrance
   (`geo:<geohash>`), one version of a research paper by its DOI
-  (`doi:<DOI name>`), and other external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
+  (`doi:<DOI name>`), the questions of team pulses, forecasting panels,
+  estimation rounds, and member surveys, and other external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
   `isbn`, `podcast:guid` and so on); the built-in profiles use decimal `k`
   namespaces for subjects NIP-73 has no type for: `0` for application-private
   identifiers, `10002` for relays and services, `38172` for Cashu mints,
@@ -141,8 +143,9 @@ The shipped primitives cover these concrete shapes:
   `1063` for threat-intelligence sightings, `40000` for agent tools, `40001`
   for rebuild confirmations, `40002` for sign-offs, `40003` for road hazard
   reports, `40004` for employers, `40005` for letting businesses, `40006` for
-  trading platforms, `40007` for hardware, hosting, and VPN providers, and
-  `40008` for funders. The counterfeit and product-safety profile uses `web`, because its
+  trading platforms, `40007` for hardware, hosting, and VPN providers,
+  `40008` for funders, `40009` for forecasting and Delphi panels, `40010` for
+  member surveys, `1068` for team pulses, and `1621` for estimation rounds. The counterfeit and product-safety profile uses `web`, because its
   subject is a plain URL, the venue profile `geo` and the research paper
   profile `doi`, because their subjects are a geohash and a DOI. Build those
   two with `canonicalGeoSubject` and `canonicalDoiSubject`, which write them as
@@ -224,6 +227,32 @@ The shipped primitives cover these concrete shapes:
   only, under a publisher key of its own: one ring that scores a subject twice
   gives each member the same key image both times, which ties their two scores
   together.
+- Measurement and pulses: the medians of a team's answers to a monthly pulse
+  (`pulse:<team id>:<statement id>:<YYYY-MM>`, kind 30385 under `k` `1068`),
+  of a panel's probabilities for a forecasting question by round
+  (`forecast:<panel id>:<question id>:r<round>`, `k` `40009`), of a team's
+  estimates of an item of work by round
+  (`estimate:<team id>:<item id>:r<round>`, `k` `1621`), and of a roster's
+  responses to one question of a survey
+  (`survey:<roster id>:<survey id>:<question id>`, `k` `40010`), and teammates'
+  peer bonus scores of one another by the fresh key each enrolled in the ring
+  that scores them (kind 30382). Each is the median of coarse steps under the
+  same bound as the people in roles profiles, with steps of its own that the
+  collector enforces, as the bound checks only the range. The circle
+  publishes each identifier subject before it opens for members to copy; a
+  new period or round is a new subject, so key images do not link a member's
+  values across periods or rounds, and a pulse and a survey give each
+  question a subject of its own, as values signed together are linked. A team
+  or a panel is small and its lead knows its members, so every value stays
+  visible to whoever knows the facts behind it: the ring needs at least one
+  member more than the number who take part, and a median is published only
+  once well more members have taken part than the threshold. The teammate a
+  peer bonus score names is a ring member, so the verifier sets one signature
+  aside and a score needs four signers, from a ring of at least six; the
+  set-aside keeps a teammate's own signature out of the count, not out of the
+  median, and nothing limits how a member spreads scores across teammates. The
+  profile reports whether the round key is in the ring and does not require
+  it, so check that `proof.subjectInRing` is true.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles.
 
