@@ -1,3 +1,11 @@
+## 0.55.0 (2026-12-04)
+
+### Features
+
+- hold profiles to the metrics they list (#114)
+
+
+
 ## 0.54.5 (2026-12-04)
 
 ### Bug Fixes
