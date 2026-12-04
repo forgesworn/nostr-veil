@@ -330,19 +330,39 @@ describe('the headers a followed redirect sends on', () => {
   })
 })
 
-describe('the NIP-05 document fetch', () => {
-  it('follows a redirect from the document as the other fetches do', async () => {
+describe('the NIP-05 document fetch, which follows no redirect where no fetch is given', () => {
+  it.each([true, false])('reads a redirect from the document as a failed answer, where the URL parser may not read a host back: %s', async (mayNot) => {
+    platform.mayNotReadBack = mayNot
     const { calls, fetch } = scripted(moved(302, '/elsewhere.json'), json({ names: { alice } }))
     vi.stubGlobal('fetch', fetch)
 
     const result = await outcome(fetchNip05DocumentEvidence('nip05:alice@example.com', { timeoutMs: 5_000 }))
 
-    expect(result).toEqual({ value: { names: { alice } } })
-    expect(calls.map(call => call.url)).toEqual(['https://example.com/.well-known/nostr.json?name=alice', 'https://example.com/elsewhere.json'])
-    expect(redirectModes(calls)).toEqual(['manual', 'manual'])
+    expect(result).toEqual({ error: 'Error: NIP-05 document returned HTTP 302', cause: undefined })
+    expect(redirectModes(calls)).toEqual(['manual'])
   })
 
-  it('passes the resolution in the collector, as the HTTPS probe does, through the same redirect', async () => {
+  it.each([true, false])('reads a redirect a platform keeps to itself as a failed answer, where the URL parser may not read a host back: %s', async (mayNot) => {
+    platform.mayNotReadBack = mayNot
+    const { calls, fetch } = scripted(kept, json({ names: { alice } }))
+    vi.stubGlobal('fetch', fetch)
+
+    const result = await outcome(fetchNip05DocumentEvidence('nip05:alice@example.com', { timeoutMs: 5_000 }))
+
+    expect(result).toEqual({ error: 'Error: NIP-05 document returned HTTP 0', cause: undefined })
+    expect(redirectModes(calls)).toEqual(['manual'])
+  })
+
+  it('leaves a redirect from a fetch the caller gives to that fetch', async () => {
+    const { calls, fetch } = scripted(moved(302, '/elsewhere.json'), json({ names: { alice } }))
+
+    await outcome(fetchNip05DocumentEvidence('nip05:alice@example.com', { fetch: fetch as unknown as EvidenceFetch, timeoutMs: 5_000 }))
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].init).not.toHaveProperty('redirect')
+  })
+
+  it('fails the resolution in the collector while the HTTPS probe follows the same redirect', async () => {
     const { calls, fetch } = routed({
       'https://example.com/.well-known/nostr.json?name=alice': moved(302, '/elsewhere.json'),
       'https://example.com/elsewhere.json': json({ names: { alice } }),
@@ -351,11 +371,10 @@ describe('the NIP-05 document fetch', () => {
 
     const evidence = await collectNip05DomainCompanionEvidence({ checkDnsOwner: () => true, checkedAt: 1, expectedPubkey: alice, subject: 'nip05:alice@example.com', timeoutMs: 5_000 })
 
-    expect(evidence.map(item => [item.id, item.status])).toEqual([['nip05-resolution', 'pass'], ['https-probe', 'pass'], ['dns-owner-check', 'pass']])
+    expect(evidence.map(item => [item.id, item.status])).toEqual([['nip05-resolution', 'fail'], ['https-probe', 'pass'], ['dns-owner-check', 'pass']])
     expect(calls.map(call => call.url).sort()).toEqual([
       'https://example.com/.well-known/nostr.json?name=alice',
       'https://example.com/.well-known/nostr.json?name=alice',
-      'https://example.com/elsewhere.json',
       'https://example.com/elsewhere.json',
     ])
   })
@@ -680,7 +699,7 @@ describe('the library\'s own fetch on a platform whose URL parser reads back eve
     platform.mayNotReadBack = false
   })
 
-  it.each([...HELPERS, ['the NIP-05 document fetch', () => fetchNip05DocumentEvidence('nip05:alice@example.com', { timeoutMs: 5_000 }), 'https://example.com/.well-known/nostr.json?name=alice', json({ names: { alice } })] as const])(
+  it.each(HELPERS)(
     'calls the global fetch for %s with the request as the helper makes it, and leaves a redirect to it',
     async (_name, run, first) => {
       const seen: Array<{ input: unknown, init: Record<string, unknown> }> = []
@@ -951,10 +970,11 @@ describe('redirects from a server on this machine', () => {
     expect(await outcome(run(server.base))).toEqual(expected(server.base))
   })
 
-  it('reads a moved NIP-05 document where it was moved to', async () => {
+  it.each([true, false])('reads a moved NIP-05 document as a failed answer, where the URL parser may not read a host back: %s', async (mayNot) => {
+    platform.mayNotReadBack = mayNot
     toServer()
 
-    expect(await outcome(fetchNip05DocumentEvidence('nip05:alice@example.com', { timeoutMs: 5_000 }))).toEqual({ value: { names: { alice } } })
+    expect(await outcome(fetchNip05DocumentEvidence('nip05:alice@example.com', { timeoutMs: 5_000 }))).toEqual({ error: 'Error: NIP-05 document returned HTTP 302', cause: undefined })
   })
 
   it.each([true, false])('follows a redirect from a URL given relative to the platform\'s origin where the platform does, the library following: %s', async (mayNot) => {

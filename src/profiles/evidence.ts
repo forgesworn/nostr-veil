@@ -77,7 +77,10 @@ export interface EvidenceFetchResponse {
  * Electron or NW.js renderer can be, may be such a platform: give the page's
  * fetch as the fetch there to have it used as given, following redirects
  * itself. Elsewhere the global fetch is called as before and follows a
- * redirect itself.
+ * redirect itself. The NIP-05 document fetch asks for `redirect: 'manual'` on
+ * every platform and follows no redirect it is handed: it reads one as a
+ * failed answer, with the status the platform hands back, which is 0 in a
+ * browser.
  */
 export type EvidenceFetch = (input: string | URL, init?: EvidenceFetchInit) => Promise<EvidenceFetchResponse>
 
@@ -374,9 +377,11 @@ const ownFetches = new WeakSet<object>()
  * The library's own fetch: the global fetch, called as it is given the
  * request. On a platform whose URL parser may write a host it cannot read
  * back, it is not left to follow a redirect, which the library follows
- * itself, as the platform's fetch does.
+ * itself, as the platform's fetch does. Where `follow` is false it is asked
+ * not to follow one, on every platform, and a redirect it hands back is the
+ * answer.
  */
-function defaultFetch(): EvidenceFetch {
+function defaultFetch(follow = true): EvidenceFetch {
   const candidate = field(globalThis, 'fetch') as EvidenceFetch | undefined
   if (typeof candidate !== 'function') {
     throw new Error('fetch is not available; pass an EvidenceFetch implementation')
@@ -384,8 +389,8 @@ function defaultFetch(): EvidenceFetch {
   const platform: PlatformFetch = (input, init) => Reflect.apply(candidate, globalThis, [input, init]) as Promise<unknown>
   // A function the library makes itself, so no function of the caller's can
   // be the one marked as its own
-  const own: EvidenceFetch = hostsMayNotReadBack()
-    ? (input, init) => fetchFollowingRedirects(platform, input, init, true) as ReturnType<EvidenceFetch>
+  const own: EvidenceFetch = !follow || hostsMayNotReadBack()
+    ? (input, init) => fetchFollowingRedirects(platform, input, init, follow) as ReturnType<EvidenceFetch>
     : (input, init) => Reflect.apply(candidate, globalThis, [input, init]) as ReturnType<EvidenceFetch>
   ownFetches.add(own)
   return own
@@ -1140,7 +1145,9 @@ export async function fetchNip05DocumentEvidence(
   options: FetchNip05DocumentEvidenceOptions = {},
 ): Promise<Nip05DocumentEvidence> {
   const parsed = parseNip05Subject(subject)
-  const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch()
+  // The library's own fetch asks the platform not to follow a redirect from
+  // the document's endpoint, and follows none it is handed
+  const fetch = field(options, 'fetch') as EvidenceFetch | undefined ?? defaultFetch(false)
   const url = nip05DocumentUrl(parsed)
   const body = await withinDeadline('NIP-05 document', field(options, 'timeoutMs'), async (signal) => {
     const response = await fetch(url, withSignal({ method: 'GET' }, signal))
