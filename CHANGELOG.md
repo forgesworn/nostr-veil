@@ -1,3 +1,11 @@
+## 0.54.4 (2026-12-04)
+
+### Bug Fixes
+
+- check redirect and relay URLs read back before using them (#112)
+
+
+
 ## 0.54.3 (2026-12-03)
 
 ### Bug Fixes
