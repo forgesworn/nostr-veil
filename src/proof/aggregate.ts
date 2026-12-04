@@ -217,6 +217,20 @@ function sameStringArray(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index])
 }
 
+/**
+ * The order the contributions are published in: by key image, in its
+ * canonical form (the compressed point's bytes, as lower-case hex), whatever
+ * order they were passed in. Returns the caller's indices in that order. The
+ * key images must be distinct, as the duplicate check has found them, so no
+ * two compare equal.
+ */
+function keyImageOrder(keyImages: string[]): number[] {
+  const canonical = keyImages.map(keyImage => keyImage.toLowerCase())
+  return canonical
+    .map((_, index) => index)
+    .sort((a, b) => (canonical[a] < canonical[b] ? -1 : canonical[a] > canonical[b] ? 1 : 0))
+}
+
 function resolveAggregate(options?: AggregateOptions): {
   aggregateFn: AggregateFn
   aggName: AggregateName | 'custom'
@@ -427,16 +441,24 @@ function aggregateContributionsWithSubjectTags(
     keyImages.push(c.keyImage)
   }
 
-  // Aggregate metrics
+  // The contributions are published in key-image order. Every check that
+  // names a contribution reads them in the caller's order, by the caller's
+  // index.
+  const order = keyImageOrder(keyImages)
+  const published = order.map(index => contributions[index])
+
+  // Aggregate metrics, and check each, in the order the caller's contributions
+  // name them
   const allMetricKeys = new Set<string>()
   for (const c of contributions) {
     for (const key of Object.keys(c.metrics)) allMetricKeys.add(key)
   }
-  const aggregatedMetrics: Record<string, number> = {}
+  const aggregatedMetrics: Array<[string, number]> = []
   for (const key of allMetricKeys) {
-    // Each value as verifyProof reads it back from the signed message, so that
-    // an aggregateFn is given here what verifyProof will give it
-    const values = contributions
+    // Each value as verifyProof reads it back from the signed message, and in
+    // the order it reads them, so that an aggregateFn is given here what
+    // verifyProof will give it
+    const values = published
       .map(c => (Object.hasOwn(c.metrics, key) ? c.metrics[key] : undefined))
       .filter((v): v is number => v !== undefined)
       .map(v => (v === 0 ? 0 : v))
@@ -444,10 +466,15 @@ function aggregateContributionsWithSubjectTags(
     if (!Number.isFinite(aggregated)) {
       throw new Error(`aggregateFn returned non-finite value for metric "${key}": ${aggregated}`)
     }
-    aggregatedMetrics[key] = aggregated
+    aggregatedMetrics.push([key, aggregated])
   }
 
-  const metricTags = Object.entries(aggregatedMetrics).map(([k, v]) => [k, String(v)])
+  // The metric tags are published in name order (by UTF-16 code unit, as
+  // Array.prototype.sort orders strings), whatever order the contributions
+  // name them in
+  const metricTags = aggregatedMetrics
+    .map(([k, v]) => [k, String(v)])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
   const sigTags = contributions.map(c => ['veil-sig', serialiseSig(c.signature), c.keyImage])
   // Each signature tag is read here as verifyProof will read it, after every
   // check above
@@ -495,7 +522,7 @@ function aggregateContributionsWithSubjectTags(
   if (field(circle, 'scope') !== undefined) {
     tags.push(['veil-scope', field(circle, 'scope') as string])
   }
-  tags.push(...sigTags)
+  tags.push(...order.map(index => sigTags[index]))
 
   const template: EventTemplate = { kind, tags, content: '' }
   // Then the tags of the event as it is returned, which leaving out a
@@ -519,12 +546,17 @@ function aggregateContributionsWithSubjectTags(
  * `veil-agg`, `veil-sig`, and -- for a circle with a federation scope --
  * `veil-scope` tags.
  *
+ * The contributions are published in key-image order and the metric tags in
+ * name order, whatever order the contributions are passed in or name their
+ * metrics in. Where an error names a contribution by index, it is the index in
+ * the list passed.
+ *
  * @param circle - Trust circle the contributions belong to
  * @param subject - The d-tag value (must match what contributors signed)
  * @param contributions - Array of {@link Contribution} objects from circle members
  * @param options - Optional configuration
  * @param options.aggregate - Name of a built-in aggregate function: 'median' (default), 'mean', 'sum', 'min', or 'max'. Recorded in the `veil-agg` tag so verifiers can recompute the aggregate automatically.
- * @param options.aggregateFn - A custom function to combine metric values. Recorded as `veil-agg: custom`; verifiers must be passed the same function. Prefer `aggregate` for the standard functions.
+ * @param options.aggregateFn - A custom function to combine metric values. Recorded as `veil-agg: custom`; verifiers must be passed the same function. Prefer `aggregate` for the standard functions. It is handed the values in the order of the signature tags it publishes, which is the order `verifyProof` hands them in.
  * @param options.kind - NIP-85 assertion kind (default: 30382 USER). This
  *   legacy option is kept for compatibility and still emits the user-style
  *   `p` subject tag. Prefer `aggregateEventContributions`,
@@ -571,7 +603,9 @@ export function aggregateContributions(
  * Emits `d` and `e` tags that both point at the event id.
  * The proof version follows the contributions (the typed contribute helpers
  * sign v2 by default), unless `proofVersion` is given. Takes the options of
- * {@link aggregateContributions} except `kind`, including `limits`.
+ * {@link aggregateContributions} except `kind`, including `limits`, and
+ * publishes the contributions in key-image order and the metric tags in name
+ * order, as it does.
  */
 export function aggregateEventContributions(
   circle: TrustCircle,
@@ -590,7 +624,9 @@ export function aggregateEventContributions(
  * Emits `d` and `a` tags that both point at the NIP-33 address.
  * The proof version follows the contributions (the typed contribute helpers
  * sign v2 by default), unless `proofVersion` is given. Takes the options of
- * {@link aggregateContributions} except `kind`, including `limits`.
+ * {@link aggregateContributions} except `kind`, including `limits`, and
+ * publishes the contributions in key-image order and the metric tags in name
+ * order, as it does.
  */
 export function aggregateAddressableContributions(
   circle: TrustCircle,
@@ -610,7 +646,9 @@ export function aggregateAddressableContributions(
  * `podcast:guid`, `<blockchain>:tx` and so on). With v2 contributions (the
  * default from `contributeIdentifierAssertion`) the kind and `k` value are
  * bound into the signed messages; v1 leaves the `k` value unsigned. Takes the
- * options of {@link aggregateContributions} except `kind`, including `limits`.
+ * options of {@link aggregateContributions} except `kind`, including `limits`,
+ * and publishes the contributions in key-image order and the metric tags in
+ * name order, as it does.
  */
 export function aggregateIdentifierContributions(
   circle: TrustCircle,

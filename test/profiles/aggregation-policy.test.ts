@@ -45,6 +45,15 @@ const decisions = ANONYMOUS_GROUP_DECISIONS_PROFILE
 const reputationOptions = { acceptedCircleIds: [circle.circleId], expectedSubject: subject, now: NOW }
 const decisionOptions = { acceptedCircleIds: [circle.circleId], expectedSubject: motion, now: NOW }
 
+/** The place among an event's signatures of the one that signed exactly these metrics */
+function placeOfSigned(event: EventTemplate, metrics: Record<string, number>): number {
+  const wanted = JSON.stringify(Object.entries(metrics).sort())
+  return event.tags.filter(tag => tag[0] === 'veil-sig').findIndex(tag => {
+    const signed = (JSON.parse((JSON.parse(tag[1]) as { message: string }).message) as { metrics: Record<string, number> }).metrics
+    return JSON.stringify(Object.entries(signed).sort()) === wanted
+  })
+}
+
 /** Three reviewers score one account. */
 function scores(ranks: number[], aggregate: AggregateName = 'median'): EventTemplate {
   const contributions = ranks.map((rank, index) => contributeAssertion(
@@ -146,10 +155,11 @@ describe('anonymous tally profile', () => {
   })
 
   it('rejects a ballot worth more than one', () => {
-    const result = verifyUseCaseProfile(tally([1, 0, 3]), decisions, decisionOptions)
+    const event = tally([1, 0, 3])
+    const result = verifyUseCaseProfile(event, decisions, decisionOptions)
     expect(result.valid).toBe(false)
     expect(result.errors).toContain(
-      'event[0] proof: Signature at index 2 metric "rank" value 3 is above the contribution maximum 1',
+      `event[0] proof: Signature at index ${placeOfSigned(event, { rank: 3 })} metric "rank" value 3 is above the contribution maximum 1`,
     )
     expect(result.issues?.map(issue => issue.code)).toContain('proof.contribution_out_of_bounds')
   })
@@ -172,7 +182,7 @@ describe('anonymous tally profile', () => {
 
     expect(result.valid).toBe(false)
     expect(result.errors).toContain(
-      'event[0] proof: Signature at index 2 metric "rank" is missing, as the contribution bounds require',
+      `event[0] proof: Signature at index ${placeOfSigned(event, { comment_cnt: 1 })} metric "rank" is missing, as the contribution bounds require`,
     )
     expect(result.issues?.map(issue => issue.code)).toContain('proof.contribution_out_of_bounds')
   })
@@ -248,14 +258,11 @@ describe('count profiles', () => {
       ] as const
 
       for (const [last, violation] of cases) {
-        const result = verifyUseCaseProfile(
-          count(profile, countSubject, [{ [name]: 1 }, { [name]: 1 }, last]),
-          profile,
-          options(countSubject),
-        )
+        const event = count(profile, countSubject, [{ [name]: 1 }, { [name]: 1 }, last])
+        const result = verifyUseCaseProfile(event, profile, options(countSubject))
 
         expect(result.valid, `${profile.id}: ${violation}`).toBe(false)
-        expect(result.errors, profile.id).toContain(`event[0] proof: Signature at index 2 ${violation}`)
+        expect(result.errors, profile.id).toContain(`event[0] proof: Signature at index ${placeOfSigned(event, last)} ${violation}`)
         expect(result.issues?.map(issue => issue.code), profile.id).toContain('proof.contribution_out_of_bounds')
       }
     }
@@ -316,8 +323,9 @@ describe('deployment policy aggregate and contribution bounds', () => {
     expect(verifyDeploymentPolicy(scores([20, 20, 95], 'mean'), policy, { now: NOW }).valid).toBe(true)
     expect(verifyDeploymentPolicy(scores([20, 20, 95]), policy, { now: NOW }).errors)
       .toContain('event[0] proof: veil-agg is "median" but "mean" is required')
-    expect(verifyDeploymentPolicy(scores([20, 20, 500], 'mean'), policy, { now: NOW }).errors)
-      .toContain('event[0] proof: Signature at index 2 metric "rank" value 500 is above the contribution maximum 100')
+    const over = scores([20, 20, 500], 'mean')
+    expect(verifyDeploymentPolicy(over, policy, { now: NOW }).errors)
+      .toContain(`event[0] proof: Signature at index ${placeOfSigned(over, { rank: 500 })} metric "rank" value 500 is above the contribution maximum 100`)
   })
 
   it('leaves both fields off a policy that does not set them', () => {
@@ -355,10 +363,11 @@ describe('deployment policy aggregate and contribution bounds', () => {
     ['a field that is not enumerable', () => Object.defineProperty({}, 'max', { value: 50 }), 'contributionBounds must be plain data: contributionBounds.rank.max is not enumerable'],
   ])('refuses a bound given as %s, though the profile verifier still reads it', (_given, bound, message) => {
     const contributionBounds = { rank: bound() } as ContributionBounds
-    const over = 'event[0] proof: Signature at index 2 metric "rank" value 95 is above the contribution maximum 50'
+    const event = scores([20, 20, 95])
+    const over = `event[0] proof: Signature at index ${placeOfSigned(event, { rank: 95 })} metric "rank" value 95 is above the contribution maximum 50`
 
     expect(() => createDeploymentPolicy(reputation, { ...base, contributionBounds })).toThrow(message)
-    expect(verifyUseCaseProfile(scores([20, 20, 95]), reputation, { ...reputationOptions, contributionBounds }).errors)
+    expect(verifyUseCaseProfile(event, reputation, { ...reputationOptions, contributionBounds }).errors)
       .toContain(over)
   })
 

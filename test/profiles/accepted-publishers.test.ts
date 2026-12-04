@@ -55,6 +55,20 @@ function scores(ranks: number[], createdAt = NOW): EventTemplate {
   return { ...aggregateContributions(circle, subject, contributions), created_at: createdAt }
 }
 
+/** The rank a signature tag carries */
+function rankOf(tag: string[]): number {
+  const signature = JSON.parse(tag[1]) as { message: string }
+  return (JSON.parse(signature.message) as { metrics: { rank: number } }).metrics.rank
+}
+
+/** The places among an event's signatures of those carrying these ranks, each taken once */
+function placesCarrying(event: EventTemplate, ranks: number[]): number[] {
+  const carried = event.tags.filter(tag => tag[0] === 'veil-sig').map(rankOf)
+  const places: number[] = []
+  for (const rank of ranks) places.push(carried.findIndex((value, place) => value === rank && !places.includes(place)))
+  return places.sort((a, b) => a - b)
+}
+
 /**
  * What anyone holding a published event can do with it: keep some of its
  * signatures and recompute the score from the values those signatures carry.
@@ -64,10 +78,7 @@ function republishSubset(event: EventTemplate, keep: number[]): EventTemplate {
   const signatureTags = event.tags.filter(tag => tag[0] === 'veil-sig')
   const kept = keep.map(index => signatureTags[index])
   const ranks = kept
-    .map(tag => {
-      const signature = JSON.parse(tag[1]) as { message: string }
-      return (JSON.parse(signature.message) as { metrics: { rank: number } }).metrics.rank
-    })
+    .map(rankOf)
     .sort((a, b) => a - b)
   const middle = ranks.length / 2
   const median = ranks.length % 2 === 1
@@ -95,7 +106,7 @@ function codes(result: { issues?: ReadonlyArray<{ code: string }> }): string[] {
 
 // Three of five reviewers scored the account 20, so the honest median fails a gate of 70
 const poorScores = scores([90, 90, 20, 20, 20])
-const favourableSubset = republishSubset(poorScores, [0, 1, 2])
+const favourableSubset = republishSubset(poorScores, placesCarrying(poorScores, [90, 90, 20]))
 const goodScores = scores([90, 90, 85, 80, 75])
 
 const gate = {

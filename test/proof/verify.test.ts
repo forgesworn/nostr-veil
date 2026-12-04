@@ -7,6 +7,15 @@ import { aggregateContributions, aggregateEventContributions } from '../../src/p
 import { verifyProof } from '../../src/proof/verify.js'
 import { NIP85_KINDS } from '../../src/nip85/types.js'
 
+/** The place among an event's signatures of the one that signed exactly these metrics */
+function placeOfSigned(event: { tags: string[][] }, metrics: Record<string, number>): number {
+  const wanted = JSON.stringify(Object.entries(metrics).sort())
+  return event.tags.filter(tag => tag[0] === 'veil-sig').findIndex(tag => {
+    const signed = (JSON.parse((JSON.parse(tag[1]) as { message: string }).message) as { metrics: Record<string, number> }).metrics
+    return JSON.stringify(Object.entries(signed).sort()) === wanted
+  })
+}
+
 describe('verifyProof', () => {
   const privKeys = [
     '0101010101010101010101010101010101010101010101010101010101010101',
@@ -574,15 +583,17 @@ describe('verifyProof aggregate and contribution policy', () => {
 
       const result = verifyProof(stuffed, { contributionBounds: ballotBounds })
       expect(result.valid).toBe(false)
-      expect(result.errors).toContain('Signature at index 2 metric "rank" value 3 is above the contribution maximum 1')
+      expect(result.errors).toContain(`Signature at index ${placeOfSigned(stuffed, { rank: 3 })} metric "rank" value 3 is above the contribution maximum 1`)
       expect(result.distinctSigners).toBe(2)
     })
 
     it('rejects a ballot below the minimum, and a fractional ballot when integers are required', () => {
-      expect(verifyProof(tally([1, -2, 0]), { contributionBounds: ballotBounds }).errors)
-        .toContain('Signature at index 1 metric "rank" value -2 is below the contribution minimum 0')
-      expect(verifyProof(tally([1, 0.5, 0]), { contributionBounds: ballotBounds }).errors)
-        .toContain('Signature at index 1 metric "rank" value 0.5 is not an integer, as the contribution bounds require')
+      const below = tally([1, -2, 0])
+      const fractional = tally([1, 0.5, 0])
+      expect(verifyProof(below, { contributionBounds: ballotBounds }).errors)
+        .toContain(`Signature at index ${placeOfSigned(below, { rank: -2 })} metric "rank" value -2 is below the contribution minimum 0`)
+      expect(verifyProof(fractional, { contributionBounds: ballotBounds }).errors)
+        .toContain(`Signature at index ${placeOfSigned(fractional, { rank: 0.5 })} metric "rank" value 0.5 is not an integer, as the contribution bounds require`)
     })
 
     it('leaves a metric with no bound alone', () => {
@@ -609,7 +620,7 @@ describe('verifyProof aggregate and contribution policy', () => {
 
         const strict = verifyProof(event, { contributionBounds: requiredBallot, requireAggregate: 'sum' })
         expect(strict.valid).toBe(false)
-        expect(strict.errors).toContain('Signature at index 2 metric "rank" is missing, as the contribution bounds require')
+        expect(strict.errors).toContain(`Signature at index ${placeOfSigned(event, { comment_cnt: 1 })} metric "rank" is missing, as the contribution bounds require`)
         expect(strict.distinctSigners).toBe(2)
       })
 
