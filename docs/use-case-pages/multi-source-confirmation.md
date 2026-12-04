@@ -16,9 +16,10 @@ rule to sources whose names the editor never sees.
 - Proof version: v2.
 - Metric: `rank` as a confirmation. A source who confirms contributes exactly 1,
   so the published `rank` is the number of confirmations and equals
-  `distinctSigners`. Refuse a contribution that carries any other
-  metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  `distinctSigners`. Refuse a contribution that carries any other metric when
+  collecting. The profile verifier refuses an assertion that holds one, as it
+  refuses any signed metric the profile does not list unless the deployment
+  policy names it in `metricPolicies`.
 - Threshold: three confirmations, the least any built-in profile asks for. A
   newsroom that keeps to the two-source rule sets `minDistinctSigners: 2` in its
   deployment policy, and `validateUseCaseProfileDefinition` warns on any profile

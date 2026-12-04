@@ -30,7 +30,10 @@ should include:
 - bounds on each contribution (`contributionBounds`) for any aggregate but
   `median`, where one member's value can move the result;
 - companion evidence requirements for external facts the proof cannot prove;
-- whether unknown metrics should be rejected;
+- which metrics beyond the profile's own the deployment accepts, named in
+  `metricPolicies`, as the profile verifier refuses an assertion holding any
+  other signed metric, and whether `rejectUnknownMetrics` should also refuse a
+  listed metric `metricPolicies` leaves out;
 - whether fetched events must carry a valid Nostr event signature.
 
 ```ts

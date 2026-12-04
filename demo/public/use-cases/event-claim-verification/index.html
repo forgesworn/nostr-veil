@@ -729,7 +729,7 @@
       <article>
         <p>Use this when the subject is a specific Nostr event: a claim, announcement, report, moderation item, or fact-check target.</p>
 <h2>Fit</h2>
-<ul><li>Status: supported today.</li><li>NIP-85 kind: 30383 event assertion.</li><li>Subject: event id in both <code>d</code> and <code>e</code>.</li><li>Helpers: <code>contributeEventAssertion</code>, <code>aggregateEventContributions</code>.</li><li>Proof version: v2 recommended.</li><li>Useful metrics: <code>rank</code>, <code>comment_cnt</code>, <code>quote_cnt</code>, <code>repost_cnt</code>, <code>reaction_cnt</code>, <code>zap_cnt</code>, <code>zap_amount</code>.</li></ul>
+<ul><li>Status: supported today.</li><li>NIP-85 kind: 30383 event assertion.</li><li>Subject: event id in both <code>d</code> and <code>e</code>.</li><li>Helpers: <code>contributeEventAssertion</code>, <code>aggregateEventContributions</code>.</li><li>Proof version: v2 recommended.</li><li>Useful metrics: <code>rank</code>, and optionally <code>comment_cnt</code>, <code>quote_cnt</code>, <code>repost_cnt</code>, <code>reaction_cnt</code>, <code>zap_cnt</code> and <code>zap_amount</code> alongside it.</li></ul>
 <h2>Subject design</h2>
 <ul><li>Use this profile when the verifier will act on one immutable event id.</li><li>Put the event id in both <code>d</code> and <code>e</code>; proof v2 binds the reviewer score to that exact event and assertion kind.</li><li>Do not reuse the score for a quoted note, screenshot, edit, correction, or paraphrase. Those are different subjects.</li><li>If the claim has a long-running review record, score the addressable review record with kind 30384 and link it to the event separately.</li></ul>
 <h2>What to publish</h2>

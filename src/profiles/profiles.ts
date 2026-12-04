@@ -27,6 +27,37 @@ const reportMetric: MetricProfile = {
   direction: 'count',
 }
 
+const sentReportMetric: MetricProfile = {
+  name: 'reports_cnt_sent',
+  meaning: 'Count of reports the subject sent, included in the signed reviewer signal.',
+  direction: 'count',
+}
+
+const quoteMetric: MetricProfile = {
+  name: 'quote_cnt',
+  meaning: 'Count-like quotation signal.',
+  direction: 'count',
+}
+
+const repostMetric: MetricProfile = {
+  name: 'repost_cnt',
+  meaning: 'Count-like repost signal.',
+  direction: 'count',
+}
+
+const zapCountMetric: MetricProfile = {
+  name: 'zap_cnt',
+  meaning: 'Count-like zap signal.',
+  direction: 'count',
+}
+
+const zapAmountMetric: MetricProfile = {
+  name: 'zap_amount',
+  // NIP-85 gives the tag's value as "int, sats" for kinds 30383 and 30384
+  meaning: 'Zap amount in sats.',
+  direction: 'count',
+}
+
 /**
  * A confirmation, a sign-off or a concern can only say yes. Each member
  * contributes exactly 1, so the published sum is the number of members who
@@ -123,7 +154,7 @@ export const USER_REPUTATION_ABUSE_REPORTING_PROFILE = profile({
   proofVersion: 'v2',
   minDistinctSigners: 3,
   maxAgeSeconds: 300,
-  metrics: [rankMetric, reportMetric],
+  metrics: [rankMetric, reportMetric, sentReportMetric],
   failurePolicy: commonFailurePolicy,
   ...safety({
     proofClaims: [
@@ -263,7 +294,7 @@ export const EVENT_CLAIM_VERIFICATION_PROFILE = profile({
   proofVersion: 'v2',
   minDistinctSigners: 3,
   maxAgeSeconds: 300,
-  metrics: [rankMetric, reactionMetric],
+  metrics: [rankMetric, reactionMetric, commentMetric, quoteMetric, repostMetric, zapCountMetric, zapAmountMetric],
   failurePolicy: commonFailurePolicy,
   ...safety({
     proofClaims: [
@@ -295,7 +326,7 @@ export const ARTICLE_RESEARCH_REVIEW_PROFILE = profile({
   proofVersion: 'v2',
   minDistinctSigners: 3,
   maxAgeSeconds: 300,
-  metrics: [rankMetric, commentMetric, reactionMetric],
+  metrics: [rankMetric, commentMetric, reactionMetric, quoteMetric, repostMetric, zapCountMetric, zapAmountMetric],
   failurePolicy: commonFailurePolicy,
   ...safety({
     proofClaims: [
@@ -328,7 +359,7 @@ export const RELAY_SERVICE_REPUTATION_PROFILE = profile({
   proofVersion: 'v2',
   minDistinctSigners: 3,
   maxAgeSeconds: 300,
-  metrics: [rankMetric, reactionMetric],
+  metrics: [rankMetric, reactionMetric, commentMetric],
   failurePolicy: commonFailurePolicy,
   ...safety({
     proofClaims: [
@@ -441,7 +472,7 @@ export const LIST_LABELER_MODERATION_LIST_REPUTATION_PROFILE = profile({
   proofVersion: 'v2',
   minDistinctSigners: 3,
   maxAgeSeconds: 300,
-  metrics: [rankMetric, reactionMetric],
+  metrics: [rankMetric, reactionMetric, commentMetric, quoteMetric, repostMetric, zapCountMetric],
   failurePolicy: commonFailurePolicy,
   ...safety({
     proofClaims: [
@@ -514,7 +545,7 @@ export const VENDOR_MARKETPLACE_SIGNALS_PROFILE = profile({
   proofVersion: 'v2',
   minDistinctSigners: 3,
   maxAgeSeconds: 300,
-  metrics: [rankMetric, reactionMetric],
+  metrics: [rankMetric, reactionMetric, commentMetric],
   failurePolicy: commonFailurePolicy,
   ...safety({
     proofClaims: [
@@ -2323,6 +2354,8 @@ export const RELAY_PROBE_COMMITTEES_PROFILE = profile({
       name: 'rank',
       meaning: 'Share of a probe\'s checks in the hour that the relay answered, under the check and timeout the committee publishes, in coarse steps because every reading is public: 100 every check, 75 at least three in four, 50 at least half, 25 at least one, 0 none. The published rank is the median of the readings.',
       direction: 'higher-is-better',
+      // Turnout is read from distinctSigners, so every key counted gave a reading
+      contribution: { required: true },
     },
   ],
   failurePolicy: [
@@ -2387,6 +2420,8 @@ export const EVALUATOR_PANELS_PROFILE = profile({
       name: 'rank',
       meaning: 'Judge score for the output the event carries, under the rubric the panel publishes, in coarse steps because every score is public: 100 meets the rubric, 75 minor faults, 50 major faults, 25 mostly wrong, 0 wrong or unusable. The published rank is the median of the scores.',
       direction: 'higher-is-better',
+      // Turnout is read from distinctSigners, so every key counted gave a score
+      contribution: { required: true },
     },
   ],
   failurePolicy: [
@@ -2695,7 +2730,7 @@ const roleOpinionControl = {
 /** Every contributed value is public, and the profile's bound checks only the range. */
 const roleMetricControl = {
   risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or a rank between the steps such as 37, can single out its author, and shows a subject that told a member which value to give whether they gave it.',
-  control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 50, or 100, and set rejectUnknownMetrics: true in the deployment policy with rank named in metricPolicies.',
+  control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 50, or 100, when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
 }
 
 /** The circle signs neither the time nor an expiration. */

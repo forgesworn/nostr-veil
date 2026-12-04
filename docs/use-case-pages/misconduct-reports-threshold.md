@@ -18,9 +18,10 @@ above that count and the collector cannot see who sent each report.
 - Metric: `reports_cnt_recd` as a report. A member who makes one contributes
   exactly 1, so the published value is the number of reports and equals
   `distinctSigners`. Every report has the same value, so no value of the
-  metric can single out a reporter. Refuse a contribution that carries any
-  other metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  metric can single out a reporter. Refuse a contribution that carries any other
+  metric when collecting. The profile verifier refuses an assertion that holds
+  one, as it refuses any signed metric the profile does not list unless the
+  deployment policy names it in `metricPolicies`.
 - Threshold: three distinct reporters, or four when the person reported is in
   the ring.
 

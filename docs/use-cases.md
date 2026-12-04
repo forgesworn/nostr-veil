@@ -277,8 +277,12 @@ companion evidence is
 
 - Use: kind 30382 user assertion.
 - Subject: the account pubkey in `d`, optionally mirrored in `p`.
-- Metrics: `rank`, and where useful NIP-85 user metrics such as
-  `reports_cnt_recd`.
+- Metrics: `rank`, which every assertion must carry from at least the signer
+  threshold of reviewers, and optionally `reports_cnt_recd` and
+  `reports_cnt_sent` alongside it. For a count of reports on its own, use a
+  count profile such as
+  [misconduct reports](./use-case-pages/misconduct-reports-threshold.md) or
+  [concerns about a maintainer or a key](./use-case-pages/maintainer-key-concerns.md).
 - Proof: proof v2 is supported, but v1 remains compatible.
 - Example subject: `npub...` decoded to a 64-char hex pubkey.
 
@@ -314,8 +318,8 @@ anonymous corroboration signal.
 - Use: kind 30383 event assertion.
 - Subject: the event id in `d` and `e`.
 - Helper: `contributeEventAssertion` and `aggregateEventContributions`.
-- Metrics: `rank`, `comment_cnt`, `quote_cnt`, `repost_cnt`, `reaction_cnt`,
-  `zap_cnt`, or `zap_amount`.
+- Metrics: `rank`, and optionally `comment_cnt`, `quote_cnt`, `repost_cnt`,
+  `reaction_cnt`, `zap_cnt`, or `zap_amount` alongside it.
 - Proof: proof v2 recommended.
 
 Fact-checkers, moderators, or review circles can score a specific note, claim,
@@ -333,8 +337,8 @@ nostr-veil binds the circle's assessment to a specific event id.
   `30023:<author-pubkey>:paper-1`.
 - Helper: `contributeAddressableAssertion` and
   `aggregateAddressableContributions`.
-- Metrics: `rank`, `comment_cnt`, `quote_cnt`, `repost_cnt`, `reaction_cnt`,
-  `zap_cnt`, or `zap_amount`.
+- Metrics: `rank`, and optionally `comment_cnt`, `quote_cnt`, `repost_cnt`,
+  `reaction_cnt`, `zap_cnt`, or `zap_amount` alongside it.
 - Proof: proof v2 recommended.
 
 This covers long-form notes, research artefacts, grant applications, and any
@@ -351,7 +355,7 @@ to the author, sponsor, or audience.
   `canonicalVendorSubject`.
 - Helper: `contributeIdentifierAssertion` and
   `aggregateIdentifierContributions`.
-- Metrics: `rank`, `comment_cnt`, or `reaction_cnt`.
+- Metrics: `rank`, and optionally `comment_cnt` or `reaction_cnt` alongside it.
 - Proof: proof v2 recommended.
 
 This lets clients compare relays, bots, moderation services, vendors, or
@@ -547,7 +551,8 @@ anonymous threshold legitimacy signal for the verifier subject.
   `30000:<pubkey>:mute-list`, or `labeler:https://labels.example.com/main`.
 - Helpers: `aggregateAddressableContributions`, `aggregateContributions`, or
   `aggregateIdentifierContributions` depending on the subject.
-- Metrics: `rank`, plus supported event/addressable count metrics.
+- Metrics: `rank`, and optionally the addressable count metrics `reaction_cnt`,
+  `comment_cnt`, `quote_cnt`, `repost_cnt`, or `zap_cnt` alongside it.
 - Proof: proof v2 recommended for typed helpers.
 
 Users can compare curation sources without creating a public graph of everyone
@@ -566,7 +571,12 @@ In production, require `companionEvidence` such as `list-revision-fetch`,
   aggregate each circle's event, then call `verifyFederation`.
 - Scope format: lowercase slug using letters, digits, dot, hyphen, or
   underscore, for example `moderation.federation.example`.
-- Metrics: whatever the underlying assertion kind supports.
+- Metrics: whatever the underlying assertion kind supports, for
+  `verifyFederation` alone. The built-in profile takes `rank`, given by at
+  least its threshold of distinct members across the circles, and optionally
+  `reports_cnt_recd` alongside it, and its verifier refuses an assertion that
+  holds any other signed metric unless the deployment policy names it in
+  `metricPolicies`.
 
 Federation is for "count distinct people across several circles". If one person
 belongs to three circles, their scoped key image is the same in all three, so
@@ -740,9 +750,11 @@ which is its promise, not the proof's, and it sees each flag as it arrives.
 Every flag but a hazard report is exactly 1 under `sum`, bounded with
 `{ min: 1, max: 1, integer: true, required: true }`, so the count equals
 `distinctSigners` and no value of the metric can single out a member; refuse
-a contribution that carries any other metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-with the profile's metric named in `metricPolicies`. A bound of 0 to 1
-would let a member who raised nothing count towards the threshold.
+a contribution that carries any other metric when collecting. The profile
+verifier refuses an assertion that holds one, as it refuses any signed metric
+the profile does not list unless the deployment policy names it in
+`metricPolicies`. A bound of 0 to 1 would let a member who raised nothing count
+towards the threshold.
 
 What a surfaced flag shows is that the threshold of distinct members raised it.
 It does not show the flag is right, that the members did not coordinate, or
@@ -1095,10 +1107,12 @@ distinct machines, models, operators, or sensors, so do not read a threshold
 as agreement between independent sources. Each profile still hides who gave
 which value only while the ring is well above the count and the collector
 cannot see who sent each contribution, and every value is public. Refuse a
-contribution that carries any metric but the profile's own, and set
-`rejectUnknownMetrics: true` in the deployment policy, with the profile's
-metric named in `metricPolicies`. The two score profiles do not check their
-coarse steps, so their collectors also refuse a value between the steps.
+contribution that carries any metric but the profile's own when collecting.
+The profile verifier refuses an assertion that holds one, as it refuses any
+signed metric the profile does not list unless the deployment policy names it in
+`metricPolicies`. The two score profiles do not check their coarse steps, so
+their collectors also refuse a value between the steps. Both profiles require a
+score of every key that signs, as each reads turnout from `distinctSigners`.
 
 ### Relay reachability probe committees
 
@@ -1256,11 +1270,12 @@ it does not look for the address's publisher among the ring keys, though the
 builders let that publisher score their own record. Either way, keep the
 subject out of the ring, and raise `minDistinctSigners` by one for each ring
 key that may be the subject's. Refuse a contribution that carries any metric
-but `rank`, and set `rejectUnknownMetrics: true` in the deployment policy with
-`rank` named in `metricPolicies`. The profiles keep the five-minute freshness
-window, so raise `maxAgeSeconds` where a score should stand, and name the
-publisher in `acceptedPublishers`, without which a NIP-40 `expiration` does not
-hold.
+but `rank` when collecting. The profile verifier refuses an assertion that holds
+one, as it refuses any signed metric the profile does not list unless the
+deployment policy names it in `metricPolicies`. The profiles keep the
+five-minute freshness window, so raise `maxAgeSeconds` where a score should
+stand, and name the publisher in `acceptedPublishers`, without which a NIP-40
+`expiration` does not hold.
 
 ### Community moderators and admins
 

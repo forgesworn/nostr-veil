@@ -115,6 +115,14 @@ export interface CreateDeploymentPolicyOptions {
    * `DEFAULT_MAX_FUTURE_SECONDS`.
    */
   maxFutureSeconds?: number
+  /**
+   * Bounds on the published aggregate, by metric name. A metric named here
+   * may be signed even where the profile does not list it: the profile
+   * verifier refuses an assertion holding any other signed metric the profile
+   * does not list. A name outside NIP-85's list for the kind still fails the
+   * syntax check. Naming a metric in `contributionBounds` bounds it without
+   * admitting it.
+   */
   metricPolicies?: Readonly<Record<string, DeploymentMetricPolicy>>
   minDistinctSigners?: number
   /**
@@ -123,6 +131,12 @@ export interface CreateDeploymentPolicyOptions {
    * historical verification.
    */
   now?: number
+  /**
+   * Refuse every published metric that `metricPolicies` does not name, the
+   * profile's own included, so name each metric the deployment accepts there.
+   * Default `false`. A signed metric the profile does not list is refused
+   * whether or not this is set, unless `metricPolicies` names it.
+   */
   rejectUnknownMetrics?: boolean
   requireNostrSignature?: boolean
 }
@@ -916,6 +930,8 @@ export function verifyDeploymentPolicy(
     ...(field(policy, 'contributionBounds') === undefined ? {} : { contributionBounds: field(policy, 'contributionBounds') }),
     expectedSubject: field(policy, 'expectedSubject'),
     expectedSubjectTagValue: field(policy, 'expectedSubjectTagValue'),
+    // A metric the policy names may be signed where the profile does not list it
+    knownMetrics: Object.keys(field(policy, 'metricPolicies')),
     maxAgeSeconds: field(policy, 'maxAgeSeconds'),
     // Passed as it stands: a policy inside a bundle arrives as JSON, and the
     // profile verifier rejects a value that is not a non-negative integer

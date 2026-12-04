@@ -21,8 +21,9 @@ see what first.
   systems contributes exactly 1, so the published value is the number of
   sightings and equals `distinctSigners`. Every sighting has the same value, so
   no value of the metric can single out a member. Refuse a contribution that
-  carries any other metric, and set `rejectUnknownMetrics: true` in the
-  deployment policy, with the profile's metric named in `metricPolicies`.
+  carries any other metric when collecting. The profile verifier refuses an
+  assertion that holds one, as it refuses any signed metric the profile does not
+  list unless the deployment policy names it in `metricPolicies`.
 - Threshold: three distinct members, read from `distinctSigners`.
 
 The `k` value is `1063`, NIP-94's kind for file metadata, which names a file by

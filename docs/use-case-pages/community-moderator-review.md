@@ -160,9 +160,11 @@ const policy = createDeploymentPolicy(COMMUNITY_MODERATOR_REVIEW_PROFILE, {
 const decision = verifyDeploymentPolicy(signedAssertion, policy, { now })
 ```
 
-`rejectUnknownMetrics: true` refuses every metric that `metricPolicies` does
-not name, so `rank` must be named there: set alone, it refuses the profile's
-own metric too. Each round uses fresh ring keys, so the next round's ring is a
+`rejectUnknownMetrics: true` refuses every metric that `metricPolicies` does not
+name, so `rank` must be named there: set alone, it refuses the profile's own
+metric too. The profile verifier refuses an assertion that holds a signed metric
+the profile does not list, unless `metricPolicies` names it, whether or not the
+switch is set. Each round uses fresh ring keys, so the next round's ring is a
 new circle: name it in `acceptedCircleIds` when its scores are published.
 
 ## What to verify
@@ -232,7 +234,7 @@ not about who scored.
 | A ring key is a receipt: it shows whether its holder scored and what they gave. Nobody can check that a key was destroyed, and a key derived from one the member keeps can be derived again. | Have each member score with a fresh random key for each round and destroy it once the scores are collected, which protects those who scored only while those who did not destroy theirs too. Form a new ring for the next round, name its circle in the deployment policy, and treat a demand to show a key as retaliation. |
 | The moderator may hold a key in the ring. | Keep moderators and admins out of the circle: with fresh random keys only the curator can. A ring of members' own keys cannot follow the key control, as an own key cannot be destroyed; where a curator admits own keys anyway, the profile sets one signature aside, so keep the ring at least three members above the threshold, and well above that. |
 | A moderator serves several communities. | Accept only the circle formed for the community in question, with the moderator's key as the expected subject. |
-| Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author. | Refuse any metric but `rank` and any rank but 0, 50, or 100, and set `rejectUnknownMetrics: true` with `rank` named in `metricPolicies`. |
+| Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author. | Refuse any metric but `rank` and any rank but 0, 50, or 100 when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless `metricPolicies` names it. |
 | A score goes stale five minutes after its `created_at`, and an expiration holds only while the publisher is pinned. | Raise `maxAgeSeconds`, and name the publisher in `acceptedPublishers`. |
 | A score from every member shows who took part, and a collector can see who sent each score. | Keep the ring well above the threshold, and collect scores over a channel that does not show the sender. |
 | A proof does not say which profile it was made for. | Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in `acceptedPublishers`. |

@@ -12,8 +12,8 @@ grant applications, proposals, and other NIP-33-style records.
 - Helpers: `contributeAddressableAssertion`,
   `aggregateAddressableContributions`.
 - Proof version: v2 recommended.
-- Useful metrics: `rank`, `comment_cnt`, `quote_cnt`, `repost_cnt`,
-  `reaction_cnt`, `zap_cnt`, `zap_amount`.
+- Useful metrics: `rank`, and optionally `comment_cnt`, `quote_cnt`,
+  `repost_cnt`, `reaction_cnt`, `zap_cnt` and `zap_amount` alongside it.
 
 ## Subject design
 

@@ -26,7 +26,11 @@ without recording which people vouched.
 - Design identifiers so they are stable inside the newsroom but do not reveal a
   real name, location, document title, or sensitive case note.
 - Keep source identity confidence, claim confidence, and publication readiness
-  as separate subjects or clearly defined metrics.
+  as separate subjects or clearly defined metrics. The profile lists only
+  `rank`, and its verifier refuses an assertion that holds any other signed
+  metric unless the deployment policy names it in `metricPolicies`. A metric
+  named there must still be one NIP-85 lists for the kind, or the syntax check
+  refuses it.
 
 ## What to publish
 

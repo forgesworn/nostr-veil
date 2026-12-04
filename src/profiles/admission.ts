@@ -98,7 +98,13 @@ export interface AdmissionRequestVerification {
    * name `rank`. Such a request is decided by this rank's band, the bands
    * checked from `admit` down, and no higher than `manual-review` where any
    * event gives no rank, so the decision can sit below the rank's own band.
-   * One with no rank is decided as `manual-review`. For a request that does
+   * One with no rank is decided as `manual-review`. Under a profile that
+   * lists `rank` first, as every built-in profile with a `rank` does, the
+   * profile verifier refuses a request whose events between them carry `rank`
+   * from fewer signers than the threshold, so there the cap applies only to a
+   * federation whose other events carry enough, and a request with no rank at
+   * all is denied; under a profile that lists another metric first, both apply
+   * as stated. For a request that does
    * not pass, the decision is `deny` or `revoke`, and `rank` may be `null` or
    * leave out an event that failed its own checks.
    */

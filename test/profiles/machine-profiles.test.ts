@@ -27,7 +27,7 @@ import {
 import type { EventTemplate, UseCaseProfile, VerifyUseCaseProfileOptions } from '../../src/index.js'
 
 const EXACTLY_ONE = { min: 1, max: 1, integer: true, required: true }
-const SCORE = [{ name: 'rank', direction: 'higher-is-better', contribution: null }]
+const SCORE = [{ name: 'rank', direction: 'higher-is-better', contribution: { required: true } }]
 const COUNT = [{ name: 'reaction_cnt', direction: 'count', contribution: EXACTLY_ONE }]
 
 // What a verifier relies on, for each profile added with the machines as

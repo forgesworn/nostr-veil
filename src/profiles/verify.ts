@@ -11,6 +11,7 @@ import { verifyFederation } from '../proof/federate.js'
 import { eventLimitExcess, limitExcessText, limitsProblem, resolveLimits } from '../proof/limits.js'
 import { DEFAULT_VERIFY_LIMITS, readAcceptedCircleIds, verifyProof } from '../proof/verify.js'
 import { circleNotAccepted } from '../proof/turned-away.js'
+import { parseSignatureTag, parseSignedMessage } from '../proof/veil-sig.js'
 import { isUnixSecondsTagValue } from '../nip85/tags.js'
 import { boundsAsRead } from './bounds-read.js'
 import { subjectMatchesAnyFormat } from './canonical.js'
@@ -19,6 +20,7 @@ import { profileFieldProblems } from './fields.js'
 import { NOW_INVALID, verificationTime } from './time.js'
 import type { EventTemplate } from '../nip85/types.js'
 import type { ProofErrorKind } from '../proof/error-kinds.js'
+import type { ResolvedLimits } from '../proof/limits.js'
 import type { ContributionBound, ContributionBounds, ProofVerification } from '../proof/types.js'
 import type { VerificationIssueCode } from './issues.js'
 import type {
@@ -234,6 +236,72 @@ function contributionBoundsFor(
   return Object.keys(bounds).length === 0 ? undefined : bounds
 }
 
+/** One signature of a proof that verified: its key image, and the metrics its member signed */
+interface SignedContribution {
+  keyImage: string
+  metrics: Readonly<Record<string, number>>
+}
+
+/** An event as the profile checks read it, with the signatures of a proof that verified */
+interface CheckedEvent {
+  verified: VerifiedProfileEvent
+  /** Empty where the proof did not verify */
+  signed: readonly SignedContribution[]
+}
+
+/**
+ * The signatures of a proof that verified, each with the metrics its member
+ * signed, read from its signed message as `verifyProof` reads it and under the
+ * same limits. The metric tags are the publisher's, and are not read. The
+ * proof verified, so every signature tag reads here as it read there.
+ */
+function signedContributions(event: EventTemplate, limits: ResolvedLimits): SignedContribution[] {
+  const ring = event.tags.find(tag => tag[0] === 'veil-ring')?.slice(1) ?? []
+  const signed: SignedContribution[] = []
+  const unread: string[] = []
+  event.tags.filter(tag => tag[0] === 'veil-sig').forEach((tag, index) => {
+    const parsed = parseSignatureTag(tag, ring, index, limits, unread)
+    if (parsed === null) return
+    try {
+      signed.push({ keyImage: parsed.keyImage, metrics: parseSignedMessage(parsed.fullSig.message, limits).metrics })
+    } catch {
+      // Not reached: verifyProof read this message under the same limits
+    }
+  })
+  return signed
+}
+
+/**
+ * The name of the profile's first-listed metric, which the signer threshold
+ * holds as it holds the signatures, or undefined where it lists none. The
+ * profile's fields have been checked, so each metric is an object with a name.
+ */
+function firstListedMetric(profile: UseCaseProfile): string | undefined {
+  const metrics = field(profile, 'metrics')
+  return metrics.length === 0 ? undefined : field(metrics[0], 'name')
+}
+
+/**
+ * The metric names a member may sign: those the profile lists, and those the
+ * caller names in `knownMetrics`, as the deployment policy names its
+ * `metricPolicies`. A `knownMetrics` that is not a list names none, so that
+ * more is refused, not less. It is the caller's own option, read as given.
+ */
+function knownMetricNames(profile: UseCaseProfile, options: VerifyUseCaseProfileOptions): ReadonlySet<string> {
+  const known = new Set(field(profile, 'metrics').map(metric => field(metric, 'name')))
+  const named: unknown = field(options, 'knownMetrics')
+  if (Array.isArray(named)) {
+    for (let index = 0; index < named.length; index++) {
+      // Only the list's own entries: a hole names nothing, and is not read
+      // through the prototypes, where a field added there would answer for it
+      if (!Object.hasOwn(named, index)) continue
+      const name: unknown = named[index]
+      if (typeof name === 'string') known.add(name)
+    }
+  }
+  return known
+}
+
 function verifyEvent(
   profile: UseCaseProfile,
   given: EventTemplate,
@@ -246,8 +314,10 @@ function verifyEvent(
   now: number | undefined,
   maxAgeSeconds: number | undefined,
   maxFutureSeconds: number | undefined,
+  limits: ResolvedLimits,
+  knownMetrics: ReadonlySet<string>,
   found: CodedErrors,
-): VerifiedProfileEvent {
+): CheckedEvent {
   const prefix = `event[${index}]`
   // Every error of this event opens with its place and is filed under it
   const raise = (code: VerificationIssueCode, text: string): void => found.add(code, `${prefix} ${text}`, prefix)
@@ -337,6 +407,43 @@ function verifyEvent(
       : `has fewer than ${minDistinctSigners} distinct signers`)
   }
 
+  // The profile's first-listed metric is held to the same threshold: a
+  // signature that leaves it out counts towards distinctSigners and gives it
+  // no value. Read only from a proof that verified, from what its members
+  // signed, with the same signature set aside, and only where the signers
+  // meet the threshold, as a proof below it has been reported above. A
+  // federation is counted across its circles below.
+  const signed = proof.valid ? signedContributions(event, limits) : []
+  const primary = firstListedMetric(profile)
+  if (
+    field(profile, 'federation') === undefined
+    && proof.valid
+    && minDistinctSigners !== undefined
+    && primary !== undefined
+    && (setAside ? proof.independentSigners : proof.distinctSigners) >= minDistinctSigners
+  ) {
+    const giving = signed.filter(item => Object.hasOwn(item.metrics, primary)).length
+    if ((setAside ? Math.max(0, giving - 1) : giving) < minDistinctSigners) {
+      raise('proof.threshold_not_met', setAside
+        ? `has fewer than ${minDistinctSigners} distinct signers giving "${primary}" once one is set aside, as the subject is a ring member and may have signed`
+        : `has fewer than ${minDistinctSigners} distinct signers giving "${primary}"`)
+    }
+  }
+
+  // A metric a member signed must be one the profile lists, or one the
+  // caller names, as the deployment policy names those in its metricPolicies.
+  // Read from what the members of a proof that verified signed, each name
+  // once. The proof verified, so each is published as a tag of its name.
+  for (const name of new Set(signed.flatMap(item => Object.keys(item.metrics)))) {
+    if (!knownMetrics.has(name)) {
+      found.add(
+        'metric.unknown',
+        `${prefix} metric "${name}" is not allowed: a member signed it, the profile does not list it, and the policy's metricPolicies (knownMetrics for a bare call) does not name it`,
+        `${prefix}.tags.${name}`,
+      )
+    }
+  }
+
   // The window and the allowance are undefined when malformed, and now is
   // undefined when it cannot be compared. Each is reported once for the run,
   // and nothing is compared against any of them.
@@ -381,11 +488,14 @@ function verifyEvent(
   }
 
   return {
-    circleId: circle?.id ?? null,
-    event: given,
-    proof,
-    subject,
-    syntax,
+    verified: {
+      circleId: circle?.id ?? null,
+      event: given,
+      proof,
+      subject,
+      syntax,
+    },
+    signed,
   }
 }
 
@@ -490,13 +600,14 @@ export function verifyUseCaseProfile(
   const minDistinctSigners = minDistinctSignersFrom(profile, options, found)
   const maxAgeSeconds = maxAgeSecondsFrom(profile, options, found)
   const maxFutureSeconds = maxFutureSecondsFrom(options, maxAgeSeconds, found)
-  const verifiedEvents = eventList.map((event, index) => {
-    if (limitsError !== undefined) return unreadEvent(event, options, limitsError)
+  const knownMetrics = knownMetricNames(profile, options)
+  const checkedEvents = eventList.map((event, index): CheckedEvent => {
+    if (limitsError !== undefined) return { verified: unreadEvent(event, options, limitsError), signed: [] }
     const excess = excesses[index]
     if (excess !== undefined) {
       const place = `event[${index}]`
       found.add('event.limit_exceeded', `${place} ${limitExcessText(excess)}`, place)
-      return unreadEvent(event, options, `Event ${limitExcessText(excess)}`)
+      return { verified: unreadEvent(event, options, `Event ${limitExcessText(excess)}`), signed: [] }
     }
     return verifyEvent(
       profile,
@@ -510,9 +621,12 @@ export function verifyUseCaseProfile(
       now,
       maxAgeSeconds,
       maxFutureSeconds,
+      limits,
+      knownMetrics,
       found,
     )
   })
+  const verifiedEvents = checkedEvents.map(item => item.verified)
 
   // The federation check verifies each proof again, under the same limits and
   // from the same circles. Under a limit that is not one there is nothing it
@@ -557,6 +671,28 @@ export function verifyUseCaseProfile(
       found.add('federation.threshold_not_met', setAside
         ? `federation has fewer than ${minDistinctSigners} distinct signers once one is set aside, as the subject is a ring member and may have signed`
         : `federation has fewer than ${minDistinctSigners} distinct signers`)
+    }
+    // The first-listed metric across the federation, counted by key image as
+    // distinctSigners is, so a member of two circles who gives it in either
+    // counts once. Only for a federation every check of which passed, and
+    // whose signers meet the threshold. One that passed turned no event away
+    // for its circle, as every event's proof verified.
+    const primary = firstListedMetric(profile)
+    if (
+      verified
+      && minDistinctSigners !== undefined
+      && primary !== undefined
+      && (setAside ? federation.independentSigners : federation.distinctSigners) >= minDistinctSigners
+    ) {
+      const giving = new Set(checkedEvents
+        .flatMap(item => item.signed)
+        .filter(item => Object.hasOwn(item.metrics, primary))
+        .map(item => item.keyImage))
+      if ((setAside ? Math.max(0, giving.size - 1) : giving.size) < minDistinctSigners) {
+        found.add('federation.threshold_not_met', setAside
+          ? `federation has fewer than ${minDistinctSigners} distinct signers giving "${primary}" once one is set aside, as the subject is a ring member and may have signed`
+          : `federation has fewer than ${minDistinctSigners} distinct signers giving "${primary}"`)
+      }
     }
   }
 

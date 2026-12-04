@@ -20,9 +20,10 @@ sent each one.
 - Metric: `rank` as potential severity on the rank scale, where lower is worse:
   75 minor injury or damage, 50 an injury needing treatment, 25 a serious
   injury, 0 a death or a life-changing injury. A report is never above 75, as
-  100 would mean no hazard. Refuse a contribution that carries any other
-  metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  100 would mean no hazard. Refuse a contribution that carries any other metric
+  when collecting. The profile verifier refuses an assertion that holds one, as
+  it refuses any signed metric the profile does not list unless the deployment
+  policy names it in `metricPolicies`.
 - Threshold: three distinct reporters, read from `distinctSigners`.
 
 This profile publishes a median, not a count, because the response depends on

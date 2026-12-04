@@ -22,8 +22,9 @@ sent each report.
   hazard contributes exactly 1, so the published value is the number of reports
   and equals `distinctSigners`. Every report has the same value, so no value of
   the metric can single out a reporter. Refuse a contribution that carries any
-  other metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  other metric when collecting. The profile verifier refuses an assertion that
+  holds one, as it refuses any signed metric the profile does not list unless
+  the deployment policy names it in `metricPolicies`.
 - Threshold: three distinct keys, read from `distinctSigners`.
 
 The `k` value is `40003`, a nostr-veil profile namespace from its block of

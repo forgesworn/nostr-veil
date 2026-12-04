@@ -90,9 +90,14 @@ event that another client, relay, or community can use as an input to policy.
 - Fall back to manual review when independent circles disagree. That check is
   your own. Under a federation profile, `verifyAdmissionRequest` decides a
   request that passes from the lowest rank among the events it is given, and
-  an event that gives no rank caps the decision at `manual-review`. To go no
-  higher than manual review whenever circles' bands differ, compare the ranks
-  in the result's `deployment.deployment.metrics` yourself.
+  an event that gives no rank caps the decision at `manual-review`. Under a
+  profile that lists `rank` first, as every built-in profile with a `rank` does,
+  the profile verifier refuses a request whose events between them carry `rank`
+  from fewer signers than the threshold, so there the cap applies only to a
+  federation whose other events carry enough, and a request with no rank at all
+  is denied; under a profile that lists another metric first, the cap applies as
+  stated. To go no higher than manual review whenever circles' bands differ,
+  compare the ranks in the result's `deployment.deployment.metrics` yourself.
 
 ## Operational requirements
 

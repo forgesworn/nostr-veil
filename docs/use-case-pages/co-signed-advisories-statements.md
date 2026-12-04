@@ -16,9 +16,10 @@ co-signed.
 - Proof version: v2.
 - Metric: `rank` as a co-signature. A member who co-signs contributes exactly 1,
   so the published `rank` is the number of co-signers and equals
-  `distinctSigners`. The quorum is the signer threshold. Refuse a contribution that carries any other
-  metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  `distinctSigners`. The quorum is the signer threshold. Refuse a contribution
+  that carries any other metric when collecting. The profile verifier refuses an
+  assertion that holds one, as it refuses any signed metric the profile does not
+  list unless the deployment policy names it in `metricPolicies`.
 
 This differs from a petition in who signs and what the count is for. A
 [petition](./petitions-open-letters.md) counts supporters from a whole roster.

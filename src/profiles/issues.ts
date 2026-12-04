@@ -302,7 +302,7 @@ const VERIFICATION_ISSUE_EXPLANATION_INPUTS = {
     'Ensure all events share the expected subject and scope, come from as many distinct accepted circles as the profile requires, and are complete, then verify them again.',
   ),
   'federation.threshold_not_met': explanation(
-    'The federation has fewer distinct signers than the deployment requires. Where the federation verifies and the subject is a member of a ring, one signature is set aside, as it may be the subject\'s own.',
+    'The federation has fewer distinct signers than the deployment requires, or fewer of them give the profile\'s first-listed metric. Where the federation verifies and the subject is a member of a ring, one signature is set aside, as it may be the subject\'s own.',
     'Collect more valid assertions from accepted circles or lower the threshold only through an explicit policy change.',
     'manual-review',
   ),
@@ -331,8 +331,8 @@ const VERIFICATION_ISSUE_EXPLANATION_INPUTS = {
     'manual-review',
   ),
   'metric.unknown': explanation(
-    'The assertion contains a metric not allowed by the deployment policy.',
-    'Reject unknown metrics or update the policy after reviewing the metric meaning and bounds.',
+    'The assertion contains a metric the deployment does not allow: one a member signed that the profile does not list and the deployment policy does not name in metricPolicies (or a bare verifyUseCaseProfile call in knownMetrics), or, where the policy sets rejectUnknownMetrics, one metricPolicies does not name.',
+    'Reject unknown metrics, or name the metric in the policy\'s metricPolicies after reviewing its meaning and bounds, and reissue the bundle. A name outside NIP-85\'s list for the kind still fails the syntax check.',
     'manual-review',
   ),
   'nip85.syntax_invalid': explanation(
@@ -414,7 +414,7 @@ const VERIFICATION_ISSUE_EXPLANATION_INPUTS = {
     'Reject the assertion; collect a new aggregate from the circle rather than trying to repair proof tags.',
   ),
   'proof.threshold_not_met': explanation(
-    'The proof has fewer distinct signers than the deployment requires. Where the proof verifies and the subject is a ring member, one signature is set aside, as it may be the subject\'s own.',
+    'The proof has fewer distinct signers than the deployment requires, or fewer of them give the profile\'s first-listed metric. Where the proof verifies and the subject is a ring member, one signature is set aside, as it may be the subject\'s own.',
     'Collect more valid contributions from the circle or change the threshold only through explicit governance.',
     'manual-review',
   ),
@@ -496,6 +496,7 @@ const FIELD_MESSAGES: ReadonlyArray<[RegExp, VerificationIssueCode]> = [
   [/^profile\.federation\.requireScope must be true or false$/u, 'profile.field_invalid'],
   [/^profile\.subjectFormats must be a list of strings$/u, 'profile.field_invalid'],
   [/^profile\.metrics must be a list$/u, 'profile.field_invalid'],
+  [/^profile\.metrics must contain at least one metric$/u, 'profile.field_invalid'],
   [/^profile\.metrics\[\d+\] must be an object$/u, 'profile.field_invalid'],
   [/^profile\.metrics\[\d+\]\.name must be a string$/u, 'profile.field_invalid'],
   [/^profile\.federation must be an object$/u, 'profile.field_invalid'],

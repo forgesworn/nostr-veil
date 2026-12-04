@@ -13,7 +13,11 @@ publishing a graph of everyone who reviews labelers, lists, or filter feeds.
 - Helpers: `aggregateAddressableContributions`, `aggregateContributions`, or
   `aggregateIdentifierContributions` depending on the subject.
 - Proof version: v2 recommended for typed helper workflows.
-- Useful metrics: `rank`, and supported event/addressable count metrics.
+- Useful metrics: `rank`, and optionally the addressable count metrics
+  `reaction_cnt`, `comment_cnt`, `quote_cnt`, `repost_cnt` and `zap_cnt`
+  alongside it. The profile lists these, and its verifier refuses an assertion
+  that holds any other signed metric unless the deployment policy names it in
+  `metricPolicies`.
 
 ## Subject design
 

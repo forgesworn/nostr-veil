@@ -96,7 +96,7 @@ Seven questions. A strong fit answers yes to all of them.
 | `min` | A veto or weakest link: one low value wins. | Any one signer, by design. |
 | `max` | An alarm: one high value wins. | Any one signer, by design. |
 | Custom function | A trimmed mean and the like. | Depends on the function. The verifier must be given the same one. |
-| Ignore the metric and read `distinctSigners` | A head-count: a quorum, a petition, a co-signature. | Nobody. It is the count of distinct key images. |
+| Ignore the metric and read `distinctSigners` | A head-count: a quorum, a petition, a co-signature. | Nobody. It is the count of distinct key images. Under a profile, at least the threshold of them must still sign its first-listed metric. |
 | One signer | "A member of this ring stands behind this." | Not applicable. |
 
 The publisher picks the function, not the circle. A verifier has to pin it
@@ -468,8 +468,9 @@ Limits 6 and 8 bite hardest here.
 ### P7. Count distinct supporters
 
 The metric is ignored and `distinctSigners` is the message: N distinct members
-put their names to this, without the names. Settings: any route, count, circle
-or shared scope.
+put their names to this, without the names. Under a profile, at least the
+threshold of them must still sign its first-listed metric, so have each
+supporter give it. Settings: any route, count, circle or shared scope.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |

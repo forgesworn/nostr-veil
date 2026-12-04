@@ -14,7 +14,8 @@ algorithm provider, or other service endpoint rather than a Nostr account.
 - Helpers: `contributeIdentifierAssertion`,
   `aggregateIdentifierContributions`.
 - Proof version: v2 recommended.
-- Useful metrics: `rank`, `comment_cnt`, `reaction_cnt`.
+- Useful metrics: `rank`, and optionally `comment_cnt` and `reaction_cnt`
+  alongside it.
 
 The `k` value here is a nostr-veil profile namespace, not a NIP-73 type: NIP-73
 has no type for relays or service endpoints. The built-in profile uses `10002`
