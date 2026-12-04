@@ -13,6 +13,19 @@ export function hostReadsBack(protocol: string, host: string): boolean {
 }
 
 /**
+ * What the URL parser makes of the URL as it is written: none where it reads
+ * it back with the same host, or the error it gives, a `TypeError` where it
+ * reads the URL back with another host.
+ */
+export function readBackError(url: URL): unknown {
+  try {
+    return new URL(url.href).hostname === url.hostname ? undefined : new TypeError('Invalid URL')
+  } catch (error) {
+    return error
+  }
+}
+
+/**
  * The host a parsed URL would hold with its hostname set to the value, a
  * hostname with no port, user name or path: the value as the URL parser
  * writes it in a URL of the same scheme, or the host it holds already where

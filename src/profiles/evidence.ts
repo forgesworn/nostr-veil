@@ -7,7 +7,10 @@ import {
   canonicalPackageDigestSubject,
 } from './canonical.js'
 import { withoutTrailingSlashes } from './trim.js'
-import { hostReadsBack, withQueryParameter } from './url.js'
+import { hostReadsBack, readBackError, withQueryParameter } from './url.js'
+import { fetchFollowingRedirects } from './redirects.js'
+import type { PlatformFetch } from './redirects.js'
+import { hostsMayNotReadBack } from './readback.js'
 import { field, optionalField } from '../field.js'
 import type { EventTemplate } from '../nip85/types.js'
 import type { SignedEvent } from '../signing.js'
@@ -57,6 +60,25 @@ export interface EvidenceFetchResponse {
   text(): Promise<string>
 }
 
+/**
+ * A fetch the caller gives the evidence helpers, which decides what it does
+ * with a redirect. Where none is given, the helpers use the global fetch as
+ * the library's own. On a platform whose URL parser may write a host in a
+ * form it cannot read back, it is called with `redirect: 'manual'` and the
+ * library follows each redirect itself, as the Fetch standard and the
+ * platform's fetch follow one: twenty at most, with the method and body the
+ * standard keeps, the body of each redirect it follows let go of. A redirect
+ * whose Location is not a valid header value or does not parse, or that names
+ * a scheme other than http or https, a URL with a user name or password, or a
+ * host the URL parser does not give back as written fails the fetch, as a
+ * twenty-first redirect does. A global fetch there that keeps a redirect from
+ * its caller, as a browser's does, follows none: the redirect is read as a
+ * failed answer, with status 0. A browser page given a Node `process`, as an
+ * Electron or NW.js renderer can be, may be such a platform: give the page's
+ * fetch as the fetch there to have it used as given, following redirects
+ * itself. Elsewhere the global fetch is called as before and follows a
+ * redirect itself.
+ */
 export type EvidenceFetch = (input: string | URL, init?: EvidenceFetchInit) => Promise<EvidenceFetchResponse>
 
 export interface NpmPackageVersionEvidence {
@@ -348,14 +370,23 @@ function requirement(id: string, label: string, subject: string, options: Compan
 /** The fetch functions the library makes of the global one, for where no fetch is given */
 const ownFetches = new WeakSet<object>()
 
+/**
+ * The library's own fetch: the global fetch, called as it is given the
+ * request. On a platform whose URL parser may write a host it cannot read
+ * back, it is not left to follow a redirect, which the library follows
+ * itself, as the platform's fetch does.
+ */
 function defaultFetch(): EvidenceFetch {
   const candidate = field(globalThis, 'fetch') as EvidenceFetch | undefined
   if (typeof candidate !== 'function') {
     throw new Error('fetch is not available; pass an EvidenceFetch implementation')
   }
+  const platform: PlatformFetch = (input, init) => Reflect.apply(candidate, globalThis, [input, init]) as Promise<unknown>
   // A function the library makes itself, so no function of the caller's can
   // be the one marked as its own
-  const own: EvidenceFetch = (input, init) => Reflect.apply(candidate, globalThis, [input, init]) as ReturnType<EvidenceFetch>
+  const own: EvidenceFetch = hostsMayNotReadBack()
+    ? (input, init) => fetchFollowingRedirects(platform, input, init, true) as ReturnType<EvidenceFetch>
+    : (input, init) => Reflect.apply(candidate, globalThis, [input, init]) as ReturnType<EvidenceFetch>
   ownFetches.add(own)
   return own
 }
@@ -1437,19 +1468,82 @@ function signedEventFromRelay(value: unknown): SignedEvent | undefined {
   }
 }
 
+/**
+ * The relay URL as the platform's socket reads one: a string, read once, or
+ * the value as given where it cannot be read as one, which the socket then
+ * turns away as before.
+ */
+function relayUrlText(value: unknown): unknown {
+  if (typeof value === 'string') return value
+  try {
+    return `${value as string}`
+  } catch {
+    return value
+  }
+}
+
+/**
+ * The origin the platform's socket resolves a relative relay URL against,
+ * where one is set for the platform's fetch and socket, or none
+ */
+function socketOrigin(): unknown {
+  try {
+    return (globalThis as Record<symbol, unknown>)[Symbol.for('undici.globalOrigin.1')]
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The error for a relay URL whose host the platform's socket would go on to
+ * use where the URL parser does not give that host back as written: the
+ * parser's own where it cannot read the URL back, and a TypeError where it
+ * reads back another host. None for any other relay URL. The URL is read as
+ * the socket reads it, against the origin it resolves a relative URL against.
+ * The socket reads an http or https URL as ws or wss, and turns away any other
+ * scheme, a ws or wss URL with a fragment, and a URL that does not parse,
+ * before it uses the host: those are left to it, as before.
+ */
+function unreadRelayUrl(value: unknown): unknown {
+  if (typeof value !== 'string') return undefined
+  let parsed: URL
+  try {
+    parsed = new URL(value, socketOrigin() as string | URL | undefined)
+  } catch {
+    return undefined
+  }
+  const scheme = parsed.protocol
+  const fragment = parsed.hash !== '' || parsed.href.endsWith('#')
+  const usesHost = scheme === 'http:' || scheme === 'https:' || ((scheme === 'ws:' || scheme === 'wss:') && !fragment)
+  return usesHost ? readBackError(parsed) : undefined
+}
+
 export async function fetchAddressableEventFromRelay(
   options: FetchAddressableEventFromRelayOptions,
 ): Promise<SignedEvent | undefined> {
   const subject = parseAddressSubject(field(options, 'subject') as string)
-  const WebSocketImpl = field(options, 'WebSocket') as NostrRelayWebSocketConstructor | undefined ?? defaultWebSocket()
+  const givenSocket = field(options, 'WebSocket') as NostrRelayWebSocketConstructor | undefined ?? undefined
+  const WebSocketImpl = givenSocket ?? defaultWebSocket()
   const deadline = deadlineFrom(field(options, 'timeoutMs'), RELAY_TIMEOUT_MS)
   if (field(deadline, 'problem') !== undefined) throw new Error(field(deadline, 'problem') as string)
   const subscriptionId = relaySubscriptionId()
+  // Where the platform's URL parser may write a host it cannot read back, its
+  // own socket is handed the relay URL read once as a string, so the URL
+  // checked is the one the socket reads, and one whose host the parser does
+  // not give back as written is turned away before any socket is made: with
+  // the parser's own error where it cannot read the URL back, and a TypeError
+  // where it reads back another host. Elsewhere, and for a socket the caller gives, the
+  // relay URL is handed over as given, read where it always was
+  const checked = givenSocket === undefined && hostsMayNotReadBack()
+  const checkedUrl = checked ? relayUrlText(field(options, 'relayUrl')) : undefined
+  const unread = checked ? unreadRelayUrl(checkedUrl) : undefined
+  if (unread !== undefined) throw unread
+  const relayUrl = (): unknown => (checked ? checkedUrl : field(options, 'relayUrl'))
 
   return new Promise((resolve, reject) => {
     let settled = false
     let latest: SignedEvent | undefined
-    const ws = new WebSocketImpl(field(options, 'relayUrl') as string)
+    const ws = new WebSocketImpl(relayUrl() as string)
     let timeout: ReturnType<typeof setTimeout> | undefined
     const finish = (value: SignedEvent | undefined) => {
       if (settled) return
@@ -1511,7 +1605,7 @@ export async function fetchAddressableEventFromRelay(
         settled = true
         if (timeout !== undefined) clearTimeout(timeout)
         closeQuietly(ws)
-        reject(new Error(`WebSocket error while fetching ${field(options, 'subject') as string} from ${field(options, 'relayUrl') as string}`))
+        reject(new Error(`WebSocket error while fetching ${field(options, 'subject') as string} from ${relayUrl() as string}`))
       })
 
       ws.addEventListener('close', () => finish(latest))
