@@ -307,6 +307,36 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'exchange-custodian-review',
+    file: 'exchange-custodian-review.md',
+    group: 'Providers, places, and papers',
+    status: 'Supported today',
+  },
+  {
+    slug: 'hardware-hosting-vpn-provider-review',
+    file: 'hardware-hosting-vpn-provider-review.md',
+    group: 'Providers, places, and papers',
+    status: 'Supported today',
+  },
+  {
+    slug: 'funder-grant-programme-review',
+    file: 'funder-grant-programme-review.md',
+    group: 'Providers, places, and papers',
+    status: 'Supported today',
+  },
+  {
+    slug: 'venue-safety-access-review',
+    file: 'venue-safety-access-review.md',
+    group: 'Providers, places, and papers',
+    status: 'Supported today',
+  },
+  {
+    slug: 'research-paper-review',
+    file: 'research-paper-review.md',
+    group: 'Providers, places, and papers',
+    status: 'Supported today',
+  },
+  {
     slug: 'anonymous-credential-attestation-cosigning',
     file: 'anonymous-credential-attestation-cosigning.md',
     group: 'Future profiles',

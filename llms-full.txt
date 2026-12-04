@@ -128,7 +128,11 @@ The shipped primitives cover these concrete shapes:
   readings from probe committees, road hazard reports from vehicles and
   sensors, threat-intelligence sightings of a file by SHA-256, employers and letting
   agents, landlord businesses, and contractors by the domains they trade under,
-  and other external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
+  exchanges, custodians, and trading platforms, hardware, hosting, and VPN
+  providers, and investors, funders, and grant programmes by their domains,
+  venues by the NIP-73 geohash of the cell that holds their entrance
+  (`geo:<geohash>`), one version of a research paper by its DOI
+  (`doi:<DOI name>`), and other external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
   `isbn`, `podcast:guid` and so on); the built-in profiles use decimal `k`
   namespaces for subjects NIP-73 has no type for: `0` for application-private
   identifiers, `10002` for relays and services, `38172` for Cashu mints,
@@ -136,8 +140,15 @@ The shipped primitives cover these concrete shapes:
   reports, `30166` for relay sightings, `10166` for relay probe committees,
   `1063` for threat-intelligence sightings, `40000` for agent tools, `40001`
   for rebuild confirmations, `40002` for sign-offs, `40003` for road hazard
-  reports, `40004` for employers, and `40005` for letting businesses. The counterfeit and product-safety profile uses `web`, because its
-  subject is a plain URL. Proof v2 binds `k`, so a score cannot be moved to
+  reports, `40004` for employers, `40005` for letting businesses, `40006` for
+  trading platforms, `40007` for hardware, hosting, and VPN providers, and
+  `40008` for funders. The counterfeit and product-safety profile uses `web`, because its
+  subject is a plain URL, the venue profile `geo` and the research paper
+  profile `doi`, because their subjects are a geohash and a DOI. Build those
+  two with `canonicalGeoSubject` and `canonicalDoiSubject`, which write them as
+  NIP-73 does and throw, rather than guess, on input they cannot take as one;
+  the DOI helper writes only the letters A to Z in lower case, as the DOI
+  Handbook makes DOI names case-insensitive for those letters only. Proof v2 binds `k`, so a score cannot be moved to
   another namespace, and new built-in identifier profiles get a namespace of
   their own wherever their subjects overlap another profile's.
 - Flags and warnings: the misconduct, scam payee, counterfeit, and censorship
@@ -189,6 +200,30 @@ The shipped primitives cover these concrete shapes:
   subject in the ring; for a domain or an address, keep the subject out of the
   ring or raise `minDistinctSigners` by one for each ring key that may be the
   subject's.
+- Providers, places, and papers: members' scores of an exchange, custodian, or
+  trading platform, a hardware, hosting, or VPN provider, and an investor,
+  funder, or grant programme by domain (kind 30385, `k` `40006`, `40007`, and
+  `40008`), of a venue open to the public by the geohash of the cell that holds
+  its entrance (`k` `geo`), and of one version of a research paper by a DOI that
+  names that version (`k` `doi`), each the median of coarse steps under the
+  same bound and collection rules as the people in roles profiles. Each takes
+  one ring from a wider group that scores many subjects, such as a whole guild,
+  panel, association, local group, or society, as a ring formed for one
+  subject's customers, applicants, or visitors would show that each of its
+  members dealt with it; each member scores only the subjects they dealt with,
+  which the verifier cannot check. The party scored can often tell who dealt
+  with it, so publish only once well more members have dealt with it than the
+  threshold, and a venue score shows that the group's members know the place.
+  A geohash names a cell, not a venue, and a DOI can name every version of a
+  work, so the venue profile scores the cell a published list gives for a
+  venue's entrance, never a private home, and the paper profile only a DOI that
+  names one version, checking its status for a retraction or a correction
+  before showing a score. Kind 30385 carries one score, so a group that scores
+  a venue against two checklists, or a panel that scores two classes of
+  product, scores each from a ring of its own, with keys used in that ring
+  only, under a publisher key of its own: one ring that scores a subject twice
+  gives each member the same key image both times, which ties their two scores
+  together.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles.
 

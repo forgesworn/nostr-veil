@@ -185,8 +185,11 @@ outage sightings, `k = 10166` for relay reachability probe committees,
 `k = 1063` for threat-intelligence sightings, `k = 40000` for MCP servers,
 agent tools, and skills, `k = 40001` for reproducible-build confirmations,
 `k = 40002` for release and merge sign-offs, `k = 40003` for road hazard
-reports from vehicles and sensors, `k = 40004` for employers, and `k = 40005`
-for letting agents, landlord businesses, and contractors). That is a nostr-veil profile convention
+reports from vehicles and sensors, `k = 40004` for employers, `k = 40005`
+for letting agents, landlord businesses, and contractors, `k = 40006` for
+exchanges, custodians, and trading platforms, `k = 40007` for hardware,
+hosting, and VPN providers, and `k = 40008` for investors, funders, and grant
+programmes). That is a nostr-veil profile convention
 for subjects NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide
 registry. Proof
 v2 binds `k`, so new built-in identifier profiles get a namespace of their own
@@ -197,13 +200,17 @@ an event's relay address, which is its kind, author, and `d` tag, so one
 publisher's assertions about the same subject under two namespaces replace one
 another on relays: publish each profile under a key of its own. A profile for a
 subject NIP-73 does have a type for names that type: the counterfeit and
-product-safety profile uses `web`, because its subject is a plain URL, and a
-custom profile can use, for example, `subjectTagValue: 'doi'`.
+product-safety profile uses `web`, because its subject is a plain URL, the
+venue profile uses `geo`, because its subject is a geohash, and the research
+paper profile uses `doi`, because its subject is a DOI.
 
 Use the canonical subject helpers from `nostr-veil/profiles` where one exists.
 They keep package, repository, maintainer, service, NIP-05, LNURLp, NIP-96,
-relay, domain, vendor, source, and credential-verifier identifiers in one
-verifier-compatible form before reviewers sign.
+relay, domain, vendor, source, credential-verifier, DOI, and geohash
+identifiers in one verifier-compatible form before reviewers sign.
+`canonicalDoiSubject` and `canonicalGeoSubject` write a subject as NIP-73 does,
+`doi:<DOI name>` and `geo:<geohash>`, and throw, rather than guess, on input
+they cannot take as one, such as a URL or a percent-encoded DOI.
 
 ## Detailed pages
 
@@ -261,6 +268,11 @@ security boundary, and policy choices for one use case:
 | Letting agents, landlord businesses, and contractors | Supported today | [letting agents, landlord businesses, and contractors](./use-case-pages/letting-agent-contractor-review.md) |
 | Courses and teachers | Supported today | [courses and teachers](./use-case-pages/course-run-review.md) |
 | Events and talks | Supported today | [events and talks](./use-case-pages/event-talk-review.md) |
+| Exchanges, custodians, and trading platforms | Supported today | [exchanges, custodians, and trading platforms](./use-case-pages/exchange-custodian-review.md) |
+| Hardware, hosting, and VPN providers | Supported today | [hardware, hosting, and VPN providers](./use-case-pages/hardware-hosting-vpn-provider-review.md) |
+| Investors, funders, and grant programmes | Supported today | [investors, funders, and grant programmes](./use-case-pages/funder-grant-programme-review.md) |
+| Venues and places | Supported today | [venues and places](./use-case-pages/venue-safety-access-review.md) |
+| Research papers | Supported today | [research papers](./use-case-pages/research-paper-review.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -1381,6 +1393,173 @@ organiser's record of the session.
 
 Boundary: the organiser knows who bought tickets, and a speaker can know a
 small audience. See [events and talks](./use-case-pages/event-talk-review.md).
+
+### Providers, places, and papers
+
+The next five profiles let a circle score an organisation by the domain it
+trades under, a venue by the NIP-73 geohash of the cell that holds its
+entrance, or one version of a paper by its DOI. Each publishes the median of
+coarse steps in `rank`, bounds every contribution to a `rank` from 0 to 100 and
+requires it, so aggregate with the same bound, and the collector refuses any
+rank but 0, 50, or 100 and any other metric: every value is public, and a value
+between the steps can single out its author. The profile verifier refuses an
+assertion that holds a signed metric the profile does not list, unless the
+deployment policy names it in `metricPolicies`.
+
+The party scored can often tell who dealt with it: a platform or a provider
+knows its customers, a funder knows who applied, a venue's staff know its
+regulars, and the authors of a paper can know who in their field read it. So a
+ring of the few who dealt with a subject exposes them, coarse steps hide a value
+only from those who do not know the facts behind it, and a score is published
+only once well more members have dealt with the subject than the threshold. A
+ring formed from one subject's customers, applicants, or visitors would show
+that each of its members dealt with it, so each profile takes one ring from a
+wider group that scores many subjects, such as a whole guild, panel,
+association, local group, or society, and each member scores only the subjects
+they dealt with. Membership of that group still shows something, such as that
+a member trades, or lives near the venues a local group scores, and a venue
+score shows that the group's members know the place.
+
+The ring is public, so a score from every member shows that each took part,
+and a collector that sees who sends each score knows who gave it. A ring key
+is a receipt: have each member score with a fresh random key for each round,
+not one derived from a key they keep, and destroy it once the scores are
+collected, which protects those who scored only while those who did not score
+destroy theirs too. A score is the circle's opinion, not a finding: keep the
+evidence behind it and any appeal in a governed process, publish on public
+relays only where that process decides to, and give whoever runs or wrote the
+subject a route to respond. The verifier sets no signature aside for a domain,
+a cell, or a DOI, so keep whoever runs or wrote the subject out of the ring,
+and raise `minDistinctSigners` by one for each ring key that may be theirs. The
+profiles keep the five-minute freshness window, so raise `maxAgeSeconds` where
+a score should stand, and name the publisher in `acceptedPublishers`, without
+which a NIP-40 `expiration` does not hold.
+
+### Exchanges, custodians, and trading platforms
+
+- Use: kind 30385 identifier assertion, with `k = 40006`.
+- Subject: the domain the platform trades under, such as
+  `domain:exchange.example`.
+- Canonical helper: `canonicalDomainSubject`, given the bare host, in its
+  `xn--` form where it is in another script.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` in coarse steps: 100 the platform kept to what it told the
+  member about their funds and trades, 50 kept to it late or only after a
+  complaint, 0 did not keep to it.
+- Proof: proof v2.
+
+A traders' guild scores the business that holds members' funds or runs their
+trades, from one ring for the whole guild. A platform that trades under several
+domains is several subjects. Ecash mints and Lightning providers are scored by
+their endpoints on their own pages.
+
+Boundary: the platform knows its customers and how it dealt with each of them,
+and a low score of a platform that holds funds can lead its customers to
+withdraw at once. See
+[exchanges, custodians, and trading platforms](./use-case-pages/exchange-custodian-review.md).
+
+### Hardware, hosting, and VPN providers
+
+- Use: kind 30385 identifier assertion, with `k = 40007`.
+- Subject: the domain the provider sells under, such as
+  `domain:provider.example`.
+- Canonical helper: `canonicalDomainSubject`, given the bare host, in its
+  `xn--` form where it is in another script.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` in coarse steps, against the checklist the panel publishes for
+  the provider's class of product: 100 meets it, 50 falls short in places, 0
+  does not meet it.
+- Proof: proof v2.
+
+A panel of security reviewers scores a provider as an organisation, not one
+endpoint or one file. The proof does not say which checklist was used, so name
+it in the circle manifest, and score each class of product from a ring of its
+own, under a publisher key of its own: one ring that scores a domain twice
+gives each member the same key image in both, which ties their two scores
+together, and one publisher's score of a domain replaces its last one on
+relays.
+
+Boundary: the provider knows its customers, and a reviewer who tested it as a
+customer is one of them. See
+[hardware, hosting, and VPN providers](./use-case-pages/hardware-hosting-vpn-provider-review.md).
+
+### Investors, funders, and grant programmes
+
+- Use: kind 30385 identifier assertion, with `k = 40008`.
+- Subject: the domain the funder runs its programmes from, such as
+  `domain:funder.example`.
+- Canonical helper: `canonicalDomainSubject`, given the bare host, in its
+  `xn--` form where it is in another script.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` in coarse steps: 100 the funder handled the member's
+  application as it publishes its criteria, timing, and terms, 50 late or in
+  part, 0 not as published.
+- Proof: proof v2.
+
+Applicants score the funder, the reverse of grant and proposal review, once it
+has decided their applications, from one ring for a whole association of
+applicants. A score of a domain covers every programme run from it, so score a
+programme on its own only where it runs on a host of its own.
+
+Boundary: the funder knows who applied and whom it turned down, and can turn a
+member's next application down. See
+[investors, funders, and grant programmes](./use-case-pages/funder-grant-programme-review.md).
+
+### Venues and places
+
+- Use: kind 30385 identifier assertion, with `k = geo`.
+- Subject: the NIP-73 geohash of the cell, at precision 8, that holds the
+  venue's main public entrance, such as `geo:1r23bn78`, taken from the list of
+  venues the circle publishes. A precision 8 cell is about 38 m by 19 m at the
+  equator, narrower east to west away from it.
+- Canonical helper: `canonicalGeoSubject`.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` in coarse steps, against one checklist the circle publishes,
+  such as for safety at night or for step-free access: 100 meets it, 50 meets
+  it in part, 0 does not meet it.
+- Proof: proof v2.
+
+A local group scores venues open to the public. A geohash names a cell, not a
+venue: two venues in one cell each get the precision 9 cell that holds their
+own entrance, and two that precision 9 does not separate are not scored by
+cell. Kind 30385 carries one score, so a group that scores both safety and
+access scores each checklist from a ring of its own, under a publisher key of
+its own.
+
+Boundary: a score shows that the group's members know the place, and a venue's
+staff can know its regulars. Never score a private home, a place whose
+location is kept from the public, or anywhere a score would locate a private
+person. See [venues and places](./use-case-pages/venue-safety-access-review.md).
+
+### Research papers
+
+- Use: kind 30385 identifier assertion, with `k = doi`.
+- Subject: a DOI that names one version of the paper, such as
+  `doi:10.88888/veil-example-4k7q2`.
+- Canonical helper: `canonicalDoiSubject`, which writes the letters A to Z in
+  lower case and keeps every other character as written, as the DOI Handbook
+  makes DOI names case-insensitive for those letters only.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions`.
+- Metric: `rank` in coarse steps, under the review criteria the circle
+  publishes: 100 the version supports its conclusions with its methods and
+  evidence, 50 supports them in part, 0 does not support them.
+- Proof: proof v2.
+
+Members of a learned society, or an editorial board, score one version of a
+paper published outside Nostr. A DOI that names every version of a work
+carries a score to versions the members never read, so score only a DOI that
+names one version. A new version is a new subject, and a retraction or a
+correction does not change a score, so check the version's status before
+showing one. Data sets are scored by their files on the model, data set, and
+firmware page.
+
+Boundary: the authors can know who in their field read the paper and who
+objects to it. See [research papers](./use-case-pages/research-paper-review.md).
 
 ## Future profiles
 

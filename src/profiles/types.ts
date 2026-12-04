@@ -32,6 +32,8 @@ export type SubjectFormat =
   | 'vendor'
   | 'verifier'
   | 'source'
+  | 'doi'
+  | 'geo'
 
 export interface MetricProfile {
   name: string

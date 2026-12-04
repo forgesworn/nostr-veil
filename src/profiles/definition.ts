@@ -32,6 +32,8 @@ const SUBJECT_FORMATS = new Set<SubjectFormat>([
   'vendor',
   'verifier',
   'source',
+  'doi',
+  'geo',
 ])
 
 const ROUTES = new Map<number, { subjectTag: 'p' | 'e' | 'a' | 'k'; subjectFormats: ReadonlySet<SubjectFormat> }>([
@@ -57,6 +59,8 @@ const ROUTES = new Map<number, { subjectTag: 'p' | 'e' | 'a' | 'k'; subjectForma
         'vendor',
         'verifier',
         'source',
+        'doi',
+        'geo',
       ]),
     },
   ],
