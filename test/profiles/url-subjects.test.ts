@@ -22,7 +22,7 @@ import {
   verifyUseCaseProfile,
 } from '../../src/index.js'
 import type { EventTemplate, SubjectFormat, UseCaseProfile } from '../../src/index.js'
-import { hostnameSetTo, withQueryParameter } from '../../src/profiles/url.js'
+import { hostnameSetTo, readBackError, withQueryParameter } from '../../src/profiles/url.js'
 
 // The parts of a URL a caller can set, and the URLSearchParams methods that change a query
 const URL_PARTS = ['href', 'protocol', 'username', 'password', 'host', 'hostname', 'port', 'pathname', 'search', 'hash'] as const
@@ -321,5 +321,25 @@ describe('a URL written from its parts', () => {
     set.hostname = value
 
     expect(hostnameSetTo(new URL(href), value)).toBe(set.hostname)
+  })
+})
+
+describe('a URL read back as it is written', () => {
+  it('reads back a URL the parser gives back with the same host', () => {
+    expect(readBackError(new URL('https://example.com/path?q#f'))).toBeUndefined()
+  })
+
+  it('gives the parser\'s own error for a URL whose written form does not parse', () => {
+    const error = readBackError({ href: 'https://[written/', hostname: 'written' } as unknown as URL)
+
+    expect(error).toBeInstanceOf(TypeError)
+    expect((error as Error).message).toBe('Invalid URL')
+  })
+
+  it('gives a TypeError for a URL whose written form reads back with another host', () => {
+    const error = readBackError({ href: 'https://other.example/', hostname: 'one.example' } as unknown as URL)
+
+    expect(error).toBeInstanceOf(TypeError)
+    expect((error as Error).message).toBe('Invalid URL')
   })
 })

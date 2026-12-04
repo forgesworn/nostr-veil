@@ -268,6 +268,24 @@ request is made with the global `fetch` and is the library's own, and it is
 aborted through the same signal once the helper settles, which lets go of a
 body it did not read. That holds for a global `fetch` your code has replaced,
 such as a cache: give it as `fetch` to have it treated as a `fetch` given.
+On a platform whose URL parser may write a host in a form it cannot read back,
+that fetch, a replaced one included, is called with `redirect: 'manual'`, and
+the library follows each redirect it returns itself, as the Fetch standard and
+the platform's fetch do: twenty at most, with a POST after a 301 or a 302, and
+anything but a GET or a HEAD after a 303, sent on as a GET without its body,
+and the body of each redirect it follows let go of. A redirect whose Location
+is not a valid header value or does not parse, or that names a scheme other
+than `http` or `https`, a URL with a user name or password, or a host the URL
+parser does not give back as written fails the fetch (`fetch failed`), as a
+twenty-first one does, and once the helper has settled and aborted the request
+no further redirect is followed. A `fetch` there that keeps a redirect from
+its caller, as a browser's does, follows none: the redirect is read as a
+failed answer, with `HTTP 0`. A browser page given a Node `process`, as an
+Electron or NW.js renderer can be, may be such a platform: give the page's
+`fetch` as `fetch` there to have it used as given, following redirects itself.
+Elsewhere that fetch is called as before and follows a redirect itself. A
+`fetch` given, the platform's own included, is used as given and never put
+under the library's redirect handling: it follows a redirect, or not, itself.
 Aborting a request whose body is still arriving closes its connection, so the
 next request to that server opens a new one, and under a global dispatcher
 that pipelines requests, those already sent behind it on that connection are
@@ -293,6 +311,16 @@ longer than a timer can hold, about 24.86 days, is held at that. Any other
 included, fails the fetch, or all of a collector's evidence, before anything
 is fetched. An `osv` object's own `timeoutMs` is used for the OSV fetch, and
 one that is not a deadline fails the vulnerability evidence alone.
+Where no `WebSocket` is given and the platform's URL parser may write a host
+in a form it cannot read back, `fetchAddressableEventFromRelay` reads the
+relay URL once as a string, as the platform's socket does, and turns away one
+whose host the URL parser does not give back as written before that socket is
+made, with the parser's own error where it cannot read the URL back and a
+`TypeError` (`Invalid URL`) where it reads back another host, wherever the
+socket would go on to use the host; anything else is left to the socket, as
+before. Elsewhere, and where a `WebSocket` is given, the platform's own
+included, the socket is handed the relay URL as given and the URL is not
+checked.
 `fetchAddressableEventFromRelay` settles at its deadline with what the relay
 has sent, even where the socket's `close` throws. Node's built-in `WebSocket`
 then waits for the relay to answer the close, so a relay that never does
