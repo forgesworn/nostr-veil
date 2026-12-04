@@ -951,10 +951,14 @@ built-in profile pins
 `aggregate`: `median`, and `sum` for `anonymous-group-decisions`, whose `rank`
 metric also carries `contribution: { min: 0, max: 1, integer: true, required: true }`
 (`required` rejects a signer who left the ballot out), and for the profiles that count signers
-(the rebuild, sign-off and concern counts, the four flag counts, and the five
-statement counts), whose count metric carries `{ min: 1, max: 1, integer: true, required: true }`. The
+(the rebuild, sign-off and concern counts, the four flag counts, the three
+machine-member counts, and the five statement counts), whose count metric carries `{ min: 1, max: 1, integer: true, required: true }`. The
 median `hazard-near-miss-reports` profile bounds each `rank` to 0 to 75,
-required, so every signer it counts reported a hazard. An event
+required, so every signer it counts reported a hazard, and the
+`relay-probe-committees` and `evaluator-panels` profiles require a `rank` of
+every signer, as they read turnout from `distinctSigners`. The five
+people-in-roles profiles bound each `rank` to a whole number from 0 to 100,
+required. An event
 published under another function fails with issue code
 `proof.aggregate_mismatch`; a contribution outside the bounds fails with
 `proof.contribution_out_of_bounds`. Options `aggregate` and
@@ -982,8 +986,26 @@ for a single assertion and for a federation; read as it stands it would let a
 single signer through. `minDistinctSigners` is held to `independentSigners`
 for a proof that verifies: where the subject is a ring member, one signature is
 set aside, as it may be the subject's own, so a proof about a member needs one
-signer more than the threshold. A
-`metricPolicies` `min` or `max` that is not a finite number, or a `min` above
+signer more than the threshold. The profile's first-listed metric is held to
+the same threshold: at least that many distinct signers must have signed it,
+read from what each member of a proof that verified signed, with the same
+signature set aside, and counted by key image across a federation, so a member
+of two circles counts once. A signature that leaves the metric out still counts
+towards `distinctSigners`, and not towards this count. Short of it, the proof
+fails as `proof.threshold_not_met` (`federation.threshold_not_met`), naming the
+metric; a proof whose signers are below the threshold fails for that alone, and
+is reported once. List a custom profile's primary metric first: three signers
+who give only the metric listed second fail. A metric listed after the first
+can rest on fewer values unless its bound sets `required: true`, and a
+deployment's own `contributionBounds` entry replaces the profile's bound whole,
+`required` included. A profile that lists no metric is refused as
+`profile.field_invalid`. An assertion holding a metric a member signed that the
+profile does not list fails as `metric.unknown`, with the path
+`event[i].tags.<name>`, unless the caller names it in `knownMetrics`:
+`verifyDeploymentPolicy` passes the names in the policy's `metricPolicies`. A
+name admitted so must still be one NIP-85 lists for the kind, or the syntax
+check refuses it. A `metricPolicies` `min` or `max` that is not a finite
+number, or a `min` above
 its `max`, fails with `policy.metric_policy_invalid`, once for the run, by the
 same check `createDeploymentPolicy` applies; read as it stands it would let
 any value through that bound.
@@ -1012,8 +1034,21 @@ bound the published aggregate, and every tag of a metric's name is held to
 them, wherever it is placed. A value that is missing, blank or not a finite
 number fails with `metric.invalid_value`. The value of a tag that cannot be
 read is not read, and the report fails its metric control for such an
-assertion. `rejectUnknownMetrics` reports an unknown name whether or not its
-tag has a value. The result's `metrics`, which the report and the admission
+assertion. `rejectUnknownMetrics` refuses every published metric
+`metricPolicies` does not name, the profile's own included, and reports an
+unknown name whether or not its tag has a value. So under it `metricPolicies`
+must name at least the profile's first-listed metric, which every accepted
+assertion carries, or no assertion passes. Without it, the profile verifier
+still refuses an assertion holding a signed metric the profile does not list,
+unless `metricPolicies` names it; with it, where the proof verifies, such a
+metric is reported twice, as `metric.unknown` with the same path, once by the
+profile verifier and once by the switch. Naming a metric in
+`contributionBounds` bounds it without admitting it. A signed bundle carries
+the profile it was issued with, bounds included. A metric added to a built-in
+profile later is refused under an earlier bundle unless its `metricPolicies`
+names it; reissue the bundle to take it up. A bound added later, such as
+`required: true` on the probe committee and evaluator panel profiles, does not
+reach an earlier bundle either. The result's `metrics`, which the report and the admission
 `rank` read, hold a metric's value for an event only where the event gives it
 once, as a number. `aggregate` replaces the aggregate function the
 profile pins, and `contributionBounds` (`{ [metric]: { min?, max?, integer?, required? } }`)
@@ -1268,7 +1303,12 @@ bands are checked from `admit` down: `admit` where the rank is at or above
 `manualReviewRank` (0), and otherwise `deny`. Where any event gives no rank
 once as a number, the decision goes no higher than `manual-review`. Where no
 event gives one, or the policy's `metricPolicies` do not name `rank`, `rank`
-is `null`, and such a request is decided as `manual-review`. It does not grant relay
+is `null`, and such a request is decided as `manual-review`. Under a profile
+that lists `rank` first, as every built-in profile with a `rank` does, the
+profile verifier refuses a request whose events between them carry `rank` from
+fewer signers than the threshold, so there the cap applies only to a federation
+whose other events carry enough, and a request with no rank at all is denied;
+under a profile that lists another metric first, both apply as stated. It does not grant relay
 access by itself; relay policy, sessions, revocation, logging, and transport
 privacy remain application controls. Each `revokedApplicantPubkeys` entry is
 read trimmed and in lower case, so a key written in any case revokes. An entry

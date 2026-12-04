@@ -10,8 +10,8 @@ report, moderation item, or fact-check target.
 - Subject: event id in both `d` and `e`.
 - Helpers: `contributeEventAssertion`, `aggregateEventContributions`.
 - Proof version: v2 recommended.
-- Useful metrics: `rank`, `comment_cnt`, `quote_cnt`, `repost_cnt`,
-  `reaction_cnt`, `zap_cnt`, `zap_amount`.
+- Useful metrics: `rank`, and optionally `comment_cnt`, `quote_cnt`,
+  `repost_cnt`, `reaction_cnt`, `zap_cnt` and `zap_amount` alongside it.
 
 ## Subject design
 

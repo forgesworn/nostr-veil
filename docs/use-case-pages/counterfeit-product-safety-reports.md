@@ -20,9 +20,10 @@ the collector cannot see who sent each report.
 - Metric: `reaction_cnt` as a report. A member who reports the batch
   contributes exactly 1, so the published value is the number of reports and
   equals `distinctSigners`. Every report has the same value, so no value of the
-  metric can single out a reporter. Refuse a contribution that carries any
-  other metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  metric can single out a reporter. Refuse a contribution that carries any other
+  metric when collecting. The profile verifier refuses an assertion that holds
+  one, as it refuses any signed metric the profile does not list unless the
+  deployment policy names it in `metricPolicies`.
 
 The `k` value is `web`, the NIP-73 type for a URL, and the subject is a plain
 URL. No other built-in profile uses `web`, and proof v2 binds `k`.

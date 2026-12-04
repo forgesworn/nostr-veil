@@ -344,7 +344,9 @@ describe('a policy field of the wrong type', () => {
     expect(decide(patched(POLICIES.superseding, ['allowSupersededCircleIds'], ABSENT), good).decision).toBe('reject')
     expect(decide(patched(POLICIES.superseding, ['allowSupersededCircleIds'], true), good).decision).toBe('accept')
 
-    const extra = signed(proofFor({ extra: { followers: 5 } }))
+    // A metric the profile lists and metricPolicies does not name: the profile
+    // verifier refuses one the profile does not list whatever the switch says
+    const extra = signed(proofFor({ extra: { reports_cnt_recd: 5 } }))
     expect(decide(patched(POLICIES.rejectUnknown, ['rejectUnknownMetrics'], ABSENT), extra).decision).toBe('accept')
     expect(codes(POLICIES.rejectUnknown, extra)).toContain('metric.unknown')
 
@@ -369,10 +371,12 @@ describe('a policy field of the wrong type', () => {
     }
   })
 
-  // A guard, which holds on the parent too
+  // A guard, which holds on the parent too. A profile's metrics are the
+  // exception: the first one listed is held to the signer threshold, so an
+  // empty list is refused (first-metric-signers.test.ts)
   it('treats an empty list as a list', () => {
     for (const [policy, path] of [
-      [POLICIES.base, ['circleManifests']], [POLICIES.base, ['acceptedCircleIds']], [tally, ['profile', 'metrics']],
+      [POLICIES.base, ['circleManifests']], [POLICIES.base, ['acceptedCircleIds']],
     ] as Array<[unknown, Array<string | number>]>) {
       const result = verifyDeploymentPolicy(good, patched(policy, path, []) as never, { now: NOW })
       expect((result.issues ?? []).filter(issue => FIELD_CODES.has(issue.code)), path.join('.')).toEqual([])

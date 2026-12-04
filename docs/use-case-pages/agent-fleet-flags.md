@@ -23,8 +23,9 @@ operator's own statement: the operator provisions every key in the ring.
   rules contributes exactly 1, so the published value is the number of flags
   and equals `distinctSigners`. Every flag has the same value, so no value of
   the metric can single out an instance. Refuse a contribution that carries any
-  other metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  other metric when collecting. The profile verifier refuses an assertion that
+  holds one, as it refuses any signed metric the profile does not list unless
+  the deployment policy names it in `metricPolicies`.
 - Threshold: three distinct keys, read from `distinctSigners`.
 
 A circle of agent keys proves nothing about Sybil resistance, and this one is

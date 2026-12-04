@@ -16,9 +16,10 @@ monitors were there.
 - Proof version: v2.
 - Metric: `rank` as a confirmation. A monitor who saw the incident contributes
   exactly 1, so the published `rank` is the number of confirmations and equals
-  `distinctSigners`. Refuse a contribution that carries any other
-  metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  `distinctSigners`. Refuse a contribution that carries any other metric when
+  collecting. The profile verifier refuses an assertion that holds one, as it
+  refuses any signed metric the profile does not list unless the deployment
+  policy names it in `metricPolicies`.
 
 Here the monitors were there and confirm a report of what happened. In
 [multi-source confirmation](./multi-source-confirmation.md), insiders confirm a

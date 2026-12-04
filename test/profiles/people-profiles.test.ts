@@ -71,7 +71,7 @@ const ROLE_CONTROLS = [
   },
   {
     risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or a rank between the steps such as 37, can single out its author, and shows a subject that told a member which value to give whether they gave it.',
-    control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 50, or 100, and set rejectUnknownMetrics: true in the deployment policy with rank named in metricPolicies.',
+    control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 50, or 100, when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
   },
   {
     risk: 'Under the profile\'s 300-second window a score goes stale five minutes after its created_at, and a NIP-40 expiration bounds its life only while the publisher is pinned, as the circle does not sign the tag.',

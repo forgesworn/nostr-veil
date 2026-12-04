@@ -13,7 +13,8 @@ marketplace counterparties, or recurring scam patterns.
 - Helpers: `aggregateContributions` for pubkeys,
   `aggregateIdentifierContributions` for external identifiers.
 - Proof version: v2 recommended.
-- Useful metrics: `rank`, `comment_cnt`, `reaction_cnt`.
+- Useful metrics: `rank`, and optionally `comment_cnt` and `reaction_cnt`
+  alongside it.
 
 ## Subject design
 

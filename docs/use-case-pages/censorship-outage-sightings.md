@@ -22,8 +22,9 @@ the collector cannot see who sent each sighting.
   relay contributes exactly 1, so the published value is the number of
   sightings and equals `distinctSigners`. Every sighting has the same value, so
   no value of the metric can single out a volunteer. Refuse a contribution that
-  carries any other metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  carries any other metric when collecting. The profile verifier refuses an
+  assertion that holds one, as it refuses any signed metric the profile does not
+  list unless the deployment policy names it in `metricPolicies`.
 
 The `k` value is `30166`, NIP-66's kind for relay discovery, which relay
 monitors publish to say whether a relay answers. Here it is a nostr-veil

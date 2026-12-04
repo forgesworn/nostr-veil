@@ -10,15 +10,22 @@ trust or abuse-risk signal without exposing which members contributed.
 - Subject: account pubkey in the `d` tag, optionally mirrored in `p`.
 - Helpers: `contributeAssertion`, `aggregateContributions`.
 - Proof version: v2 recommended for new deployments, v1 remains compatible.
-- Useful metrics: `rank`, `reports_cnt_recd`, `reports_cnt_sent`, and other
-  supported user metrics.
+- Useful metrics: `rank`, `reports_cnt_recd`, `reports_cnt_sent`. The profile
+  lists these three, and its verifier refuses an assertion that holds any other
+  signed metric unless the deployment policy names it in `metricPolicies`.
 
 Define metric direction before publishing. A practical profile is:
 
 - high `rank`: trusted or low risk;
 - low `rank`: low trust or higher concern;
 - `reports_cnt_recd`: number of report-like contributions represented by the
-  anonymous reviewers.
+  anonymous reviewers;
+- `reports_cnt_sent`: number of reports the subject has sent, as the reviewers
+  record it.
+
+Every assertion must carry `rank` from at least the signer threshold of distinct
+reviewers, as the profile verifier requires of the first metric the profile
+lists. The two report counts are optional alongside it.
 
 ## Subject design
 
@@ -26,16 +33,20 @@ Define metric direction before publishing. A practical profile is:
 - Put the same pubkey in `d` and `p`; proof v2 binds the signed contribution to
   that user-assertion subject.
 - Do not mix identity confidence, abuse severity, and report volume into one
-  undocumented number. If clients need all three, publish separate assertions
-  or define a profile that explains the weighting.
+  undocumented number. Publish `rank` with the report counts beside it, or
+  define a profile that explains the weighting. For a count of reports on its
+  own, use a count profile such as
+  [misconduct reports](./misconduct-reports-threshold.md) or
+  [concerns about a maintainer or a key](./maintainer-key-concerns.md).
 - Treat the public `veil-ring` as the reviewer cover set. It should be large
   enough that membership does not identify victims, witnesses, or moderators.
 
 ## What to publish
 
 - A kind 30382 assertion created with `aggregateContributions`.
-- Metric tags whose direction is documented before collection, usually `rank`
-  and optionally `reports_cnt_recd`.
+- Metric tags whose direction is documented before collection: `rank`, given by
+  at least the signer threshold of reviewers, and optionally `reports_cnt_recd`
+  or `reports_cnt_sent` alongside it.
 - `veil-ring`, `veil-threshold`, `veil-agg`, `veil-version`, and `veil-sig`
   tags from the aggregator.
 - A separate policy page or provider profile that tells clients which circle,
@@ -70,6 +81,9 @@ signed it; they cannot see which members signed.
   known, and the assertion is fresh enough for the action being taken.
 - `proof.subjectInRing` is false, or compare `proof.independentSigners` against
   the threshold.
+- At least the threshold of those signers gave `rank`, one more where the subject
+  is in the ring, and no signer gave a metric the profile does not list unless
+  the deployment policy names it. The profile verifier checks both.
 
 ## What this proves
 

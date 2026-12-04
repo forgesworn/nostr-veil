@@ -166,9 +166,11 @@ const policy = createDeploymentPolicy(EVENT_TALK_REVIEW_PROFILE, {
 const decision = verifyDeploymentPolicy(signedAssertion, policy, { now })
 ```
 
-`rejectUnknownMetrics: true` refuses every metric that `metricPolicies` does
-not name, so `rank` must be named there: set alone, it refuses the profile's
-own metric too. Each round uses fresh ring keys, so the next round's ring is a
+`rejectUnknownMetrics: true` refuses every metric that `metricPolicies` does not
+name, so `rank` must be named there: set alone, it refuses the profile's own
+metric too. The profile verifier refuses an assertion that holds a signed metric
+the profile does not list, unless `metricPolicies` names it, whether or not the
+switch is set. Each round uses fresh ring keys, so the next round's ring is a
 new circle: name it in `acceptedCircleIds` when its scores are published.
 
 ## What to verify
@@ -243,7 +245,7 @@ matter for its code of conduct, not for this score: see
 | A ring formed for one event lists the ticket holders who enrolled. | Accept only the circle formed for this event or talk, with keys used in that ring only. |
 | The verifier sets no signature aside for an address subject: it does not look for the calendar event's publisher in the ring, and cannot tell the key of anyone else who ran the event. | Have a curator other than the organiser admit keys, keep the organiser, its crew, and a talk's speaker out, and raise `minDistinctSigners` by one for each ring key that may be theirs. |
 | The calendar event can change after it is scored, and the address format accepts any kind. | Pin the exact 31922 or 31923 address, record the revision scored, keep a copy, ask more than one relay for the current one, and treat a later revision as unscored. |
-| Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author. | Refuse any metric but `rank` and any rank but 0, 50, or 100, and set `rejectUnknownMetrics: true` with `rank` named in `metricPolicies`. |
+| Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author. | Refuse any metric but `rank` and any rank but 0, 50, or 100 when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless `metricPolicies` names it. |
 | A score goes stale five minutes after its `created_at`, and an expiration holds only while the publisher is pinned. | Raise `maxAgeSeconds`, and name the publisher in `acceptedPublishers`. |
 | A score from every member shows who took part, and a collector can see who sent each score. | Keep the ring well above the threshold, and collect scores over a channel that does not show the sender. |
 | A proof does not say which profile it was made for. | Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in `acceptedPublishers`. |

@@ -41,6 +41,13 @@ export interface MetricProfile {
    * Bounds every single contribution's value must satisfy. Set this whenever
    * the profile's aggregate is not `median`: under `sum`, `mean`, `min` or
    * `max` one member's value can move the published result.
+   *
+   * A signature that leaves the metric out still counts towards
+   * `distinctSigners` unless the bound sets `required: true`, which fails the
+   * proof instead. Without it, the profile verifier holds only the profile's
+   * first-listed metric to the signer threshold: at least that many distinct
+   * signers must give it. A metric listed after it can rest on fewer values
+   * than the threshold, down to one.
    */
   contribution?: ContributionBound
 }
@@ -74,6 +81,16 @@ export interface UseCaseProfile {
    * republished as a `max` or a `min`. Every built-in profile sets it.
    */
   aggregate?: AggregateTagValue
+  /**
+   * The metrics a member may sign, at least one. The profile verifier
+   * refuses an assertion holding a signed metric not listed here, as
+   * `metric.unknown`, unless the deployment policy names it in
+   * `metricPolicies` (or a bare call in `knownMetrics`). List the primary
+   * metric first: the profile verifier requires at least the signer threshold
+   * of distinct signers to give the first-listed metric, with one set aside
+   * where the subject is a ring member, and across a federation counts each
+   * member once.
+   */
   metrics: MetricProfile[]
   federation?: FederationProfile
   failurePolicy: string[]
@@ -100,6 +117,16 @@ export interface VerifyUseCaseProfileOptions {
   expectedSubject?: string
   expectedSubjectTagValue?: string
   /**
+   * Metric names a member may sign beside those the profile lists. A signed
+   * metric that is neither is refused as `metric.unknown`.
+   * `verifyDeploymentPolicy` passes the names in the policy's
+   * `metricPolicies`. A value that is not a list names none, and an entry
+   * that is not a string, or a hole, names nothing. It is the caller's own
+   * option, read as given like the verifier's other options: a getter or a
+   * proxy that throws while it is read makes the verifier throw.
+   */
+  knownMetrics?: readonly string[]
+  /**
    * Limits on what the verifier reads, over the defaults in
    * `DEFAULT_VERIFY_LIMITS`, as `verifyProof` takes them. An event with more
    * tags than `maxTagCount`, a tag name longer than any proof tag or signed
@@ -124,9 +151,10 @@ export interface VerifyUseCaseProfileOptions {
    */
   maxFutureSeconds?: number
   /**
-   * Distinct signers required, in place of the profile's. A value that is not
-   * a positive integer is an error: read as it stands, a word or 0 would let a
-   * single signer through.
+   * Distinct signers required, in place of the profile's. As many must give
+   * the profile's first-listed metric. A value that is not a positive integer
+   * is an error: read as it stands, a word or 0 would let a single signer
+   * through.
    */
   minDistinctSigners?: number
   now?: number

@@ -17,9 +17,10 @@ prove what they signed.
 - Proof version: v2.
 - Metric: `rank` as a signature. Each signer contributes exactly 1, so the
   published `rank` is the number of ring keys that signed and equals
-  `distinctSigners`. Refuse a contribution that carries any other
-  metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  `distinctSigners`. Refuse a contribution that carries any other metric when
+  collecting. The profile verifier refuses an assertion that holds one, as it
+  refuses any signed metric the profile does not list unless the deployment
+  policy names it in `metricPolicies`.
 - Threshold: three signatures, the least any built-in profile asks for. A lone
   source's signature verifies the same way under a deployment policy that sets
   `minDistinctSigners: 1`, and a reader should be told when that is so: one

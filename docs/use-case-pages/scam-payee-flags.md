@@ -20,9 +20,10 @@ collector cannot see who sent each flag.
 - Metric: `reaction_cnt` as a flag. A member who flags the address contributes
   exactly 1, so the published value is the number of flags and equals
   `distinctSigners`. `rank` would read the wrong way round: a client that reads
-  `rank` as trust would take more flags as a better score. Refuse a contribution that carries any other
-  metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  `rank` as trust would take more flags as a better score. Refuse a contribution
+  that carries any other metric when collecting. The profile verifier refuses an
+  assertion that holds one, as it refuses any signed metric the profile does not
+  list unless the deployment policy names it in `metricPolicies`.
 
 The `k` value is `9734`, NIP-57's kind for a zap request, the event a Nostr
 client signs to pay a Lightning address. Here it is a nostr-veil profile

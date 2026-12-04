@@ -161,11 +161,13 @@ const policy = createDeploymentPolicy(EMPLOYER_STAFF_REVIEW_PROFILE, {
 const decision = verifyDeploymentPolicy(signedAssertion, policy, { now })
 ```
 
-`rejectUnknownMetrics: true` refuses every metric that `metricPolicies` does
-not name, so `rank` must be named there: set alone, it refuses the profile's
-own metric too. The policy reads `k` from the profile. The worked example has
-three signers, so it would fail this policy's threshold of five. Each round
-uses fresh ring keys, so the next round's ring is a new circle: name it in
+`rejectUnknownMetrics: true` refuses every metric that `metricPolicies` does not
+name, so `rank` must be named there: set alone, it refuses the profile's own
+metric too. The profile verifier refuses an assertion that holds a signed metric
+the profile does not list, unless `metricPolicies` names it, whether or not the
+switch is set. The policy reads `k` from the profile. The worked example has
+three signers, so it would fail this policy's threshold of five. Each round uses
+fresh ring keys, so the next round's ring is a new circle: name it in
 `acceptedCircleIds` when its scores are published.
 
 ## What to verify
@@ -237,7 +239,7 @@ about who scored.
 | The subject is a domain, so the verifier sets no signature aside for an owner or a manager in the ring. | Have a curator the staff trust admit keys, keep owners and those who decide pay, hiring, or discipline out, and raise `minDistinctSigners` by one for each ring key that may be theirs. |
 | A score of an employer can be read as a score of its managers. | Name no person in the subject, the scale, or the assertion. |
 | A domain can change hands, and the helper keeps `www.`. | Pass the bare host, check over HTTPS that it is still the employer's, and score each domain as a subject of its own. |
-| Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author. | Refuse any metric but `rank` and any rank but 0, 50, or 100, and set `rejectUnknownMetrics: true` with `rank` named in `metricPolicies`. |
+| Every value is public, and the bound checks only the range, so a second metric or a rank between the steps can single out its author. | Refuse any metric but `rank` and any rank but 0, 50, or 100 when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless `metricPolicies` names it. |
 | A score goes stale five minutes after its `created_at`, and an expiration holds only while the publisher is pinned. | Raise `maxAgeSeconds`, and name the publisher in `acceptedPublishers`. |
 | A score from every member shows who took part, and a collector can see who sent each score. | Keep the ring well above the threshold, and collect scores over a channel that does not show the sender. |
 | A proof does not say which profile it was made for. | Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in `acceptedPublishers`. |

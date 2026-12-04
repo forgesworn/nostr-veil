@@ -16,9 +16,10 @@ nobody who chose not to sign.
 - Proof version: v2.
 - Metric: `rank` as a signature. A member who signs contributes exactly 1, so
   the published `rank` is the number of signatures and equals
-  `distinctSigners`. Refuse a contribution that carries any other
-  metric, and set `rejectUnknownMetrics: true` in the deployment policy,
-  with the profile's metric named in `metricPolicies`.
+  `distinctSigners`. Refuse a contribution that carries any other metric when
+  collecting. The profile verifier refuses an assertion that holds one, as it
+  refuses any signed metric the profile does not list unless the deployment
+  policy names it in `metricPolicies`.
 
 A petition counts supporters only. There is no signature against, and a member
 who did not sign is not counted as an opponent. For a motion with ayes and

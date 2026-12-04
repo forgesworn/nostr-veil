@@ -203,6 +203,9 @@ export function profileFieldProblems(profile: unknown, at = 'profile'): FieldPro
   const found = [...problems.found]
   const metrics = field(profile, 'metrics')
   if (isList(metrics)) {
+    // The verifier holds the first-listed metric to the signer threshold, so
+    // a profile that lists none would switch that check off
+    if (metrics.length === 0) found.push({ path: `${at}.metrics`, message: `${at}.metrics must contain at least one metric` })
     for (let index = 0; index < metrics.length; index++) {
       const metric = metrics[index]
       if (!isObject(metric)) continue

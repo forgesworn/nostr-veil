@@ -20,10 +20,17 @@ out in other ways, as the next sections explain.
   meets the rubric, 75 minor faults, 50 major faults, 25 mostly wrong, 0 wrong
   or unusable. The profile does not check the steps, so the collector refuses
   any other value, and with an even number of scores the median can fall
-  between two steps: 100, 100, 75 and 75 publish 88. Refuse a contribution
-  that carries any other metric, and set `rejectUnknownMetrics: true` in the
-  deployment policy, with the profile's metric named in `metricPolicies`.
-- Threshold: three distinct judge keys, read from `distinctSigners`.
+  between two steps: 100, 100, 75 and 75 publish 88. Refuse a contribution that
+  carries any other metric when collecting. The profile verifier refuses an
+  assertion that holds one, as it refuses any signed metric the profile does not
+  list unless the deployment policy names it in `metricPolicies`.
+- Threshold: three distinct judge keys, read from `distinctSigners`. The profile
+  requires `rank` of every contribution, so each key counted gave a score, and a
+  key that gives none fails the proof. That holds under a bundle whose stored
+  profile requires `rank`, as a bundle keeps the profile it was issued with, so
+  reissue one signed before the profile required it. A deployment that sets its
+  own `contributionBounds` entry for `rank` must keep `required: true` in it, as
+  the entry replaces the profile's bound.
 
 Judges are machines, so the panel is only as good as the rule that admits
 their keys. A judge key costs nothing to mint, and distinct keys are not
