@@ -3,7 +3,8 @@
  * with the global fetch where the caller gives none. On a platform whose URL
  * parser may write a host it cannot read back, the platform is not left to
  * follow a redirect: the library follows each one itself, as the Fetch
- * standard and the platform's fetch follow one.
+ * standard and the platform's fetch follow one. A fetch that follows none
+ * asks the platform not to, and reads a redirect it is handed as the answer.
  */
 import { optionalField } from '../field.js'
 import { readBackError } from './url.js'

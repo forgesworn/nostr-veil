@@ -349,9 +349,15 @@ its caller, as a browser's does, follows none: the redirect is read as a
 failed answer, with `HTTP 0`. A browser page given a Node `process`, as an
 Electron or NW.js renderer can be, may be such a platform: give the page's
 `fetch` as `fetch` there to have it used as given, following redirects itself.
-Elsewhere that fetch is called as before and follows a redirect itself. A
-`fetch` given, the platform's own included, is used as given and never put
-under the library's redirect handling: it follows a redirect, or not, itself.
+Elsewhere that fetch is called as before and follows a redirect itself. The
+NIP-05 document fetch, where no `fetch` is given, asks for
+`redirect: 'manual'` on every platform and follows no redirect it is handed:
+it reads one as a failed answer, `NIP-05 document returned HTTP 302` where the
+platform hands the redirect back, and `HTTP 0` in a browser, which keeps a
+redirect from its caller. The HTTPS probe of a NIP-05 subject follows a
+redirect as any other fetch does. A `fetch` given, the platform's own
+included, is used as given and never put under the library's redirect
+handling: it follows a redirect, or not, itself.
 Aborting a request whose body is still arriving closes its connection, so the
 next request to that server opens a new one, and under a global dispatcher
 that pipelines requests, those already sent behind it on that connection are
