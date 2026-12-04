@@ -69,6 +69,14 @@ function rewrittenKeyImage(contribution: Contribution): Contribution {
 
 /** A build of one input, with these options beside its own */
 type Build = (extra: object) => EventTemplate
+/** The contributions each build hands the aggregator, in the order it hands them */
+const handedBy = new Map<Build, Contribution[]>()
+/** A build that hands the aggregator these contributions */
+function handing(contributions: Contribution[], aggregate: (handed: Contribution[], extra: object) => EventTemplate): Build {
+  const build: Build = extra => aggregate(contributions, extra)
+  handedBy.set(build, contributions)
+  return build
+}
 /** What a build gives, as JSON, or the message it throws */
 type Outcome = { gives: string } | { throws: string }
 
@@ -99,19 +107,19 @@ const typed = {
 }
 
 // Two of the three members contribute to each input
-const sound: Build = extra => aggregateContributions(circle, subject, v2.slice(0, 2), { ...extra })
-const overName: Build = extra => aggregateContributions(circle, subject, [signed.longName, v2[1]], { ...extra })
+const sound = handing(v2.slice(0, 2), (handed, extra) => aggregateContributions(circle, subject, handed, { ...extra }))
+const overName = handing([signed.longName, v2[1]], (handed, extra) => aggregateContributions(circle, subject, handed, { ...extra }))
 
 /** Inputs that each verify with every limit lifted, through every aggregator */
 const inputs: Array<[string, Build]> = [
-  ['aggregateContributions, v2, with expiration and alt, its members signing different metric names', extra => aggregateContributions(circle, subject, signed.differentNames, { expiration: 1_900_000_000, alt: 'An anonymous score', ...extra })],
-  ['aggregateContributions, v1, in a scoped circle, under sum', extra => aggregateContributions(scoped, subject, signed.inScope, { aggregate: 'sum' as AggregateName, ...extra })],
+  ['aggregateContributions, v2, with expiration and alt, its members signing different metric names', handing(signed.differentNames, (handed, extra) => aggregateContributions(circle, subject, handed, { expiration: 1_900_000_000, alt: 'An anonymous score', ...extra }))],
+  ['aggregateContributions, v1, in a scoped circle, under sum', handing(signed.inScope, (handed, extra) => aggregateContributions(scoped, subject, handed, { aggregate: 'sum' as AggregateName, ...extra }))],
   ['aggregateContributions, a 65-character metric name', overName],
-  ['aggregateContributions, 129 metrics from one member', extra => aggregateContributions(circle, subject, [signed.manyMetrics, v2[1]], { ...extra })],
-  ['aggregateContributions, a metric name over the default payload and message sizes', extra => aggregateContributions(circle, subject, [signed.hugeName, v2[1]], { ...extra })],
-  ['aggregateEventContributions, with expiration', extra => aggregateEventContributions(circle, eventId, typed.event.slice(0, 2), { expiration: 1_900_000_000, ...extra })],
-  ['aggregateAddressableContributions, with alt', extra => aggregateAddressableContributions(circle, address, typed.addressable.slice(0, 2), { alt: 'An anonymous score', ...extra })],
-  ['aggregateIdentifierContributions, about a 320-character identifier', extra => aggregateIdentifierContributions(circle, identifier, 'web', typed.identifier.slice(0, 2), { ...extra })],
+  ['aggregateContributions, 129 metrics from one member', handing([signed.manyMetrics, v2[1]], (handed, extra) => aggregateContributions(circle, subject, handed, { ...extra }))],
+  ['aggregateContributions, a metric name over the default payload and message sizes', handing([signed.hugeName, v2[1]], (handed, extra) => aggregateContributions(circle, subject, handed, { ...extra }))],
+  ['aggregateEventContributions, with expiration', handing(typed.event.slice(0, 2), (handed, extra) => aggregateEventContributions(circle, eventId, handed, { expiration: 1_900_000_000, ...extra }))],
+  ['aggregateAddressableContributions, with alt', handing(typed.addressable.slice(0, 2), (handed, extra) => aggregateAddressableContributions(circle, address, handed, { alt: 'An anonymous score', ...extra }))],
+  ['aggregateIdentifierContributions, about a 320-character identifier', handing(typed.identifier.slice(0, 2), (handed, extra) => aggregateIdentifierContributions(circle, identifier, 'web', handed, { ...extra }))],
 ]
 
 /** Each build's event without limits, built once */
@@ -155,16 +163,23 @@ function liftedBefore(text: string): Partial<VerifyLimits> {
   return {}
 }
 
+/** Where each contribution handed to the aggregator sits among the event's signatures, which are in key-image order */
+function placesIn(event: EventTemplate, handed: Contribution[]): (index: number) => number {
+  const images = event.tags.filter(tag => tag[0] === 'veil-sig').map(tag => tag[2])
+  return index => images.indexOf(handed[index].keyImage)
+}
+
 /**
  * The aggregator's error names a fault verifyProof finds, in verifyProof's own
- * words: a signature at the same index, or the event as a whole. Where
- * verifyProof stopped at the event before the check the aggregator names, it
- * names the same fault once the limits it read before that check are lifted.
+ * words: the signature of the contribution it names by the index it was
+ * handed at, or the event as a whole. Where verifyProof stopped at the event
+ * before the check the aggregator names, it names the same fault once the
+ * limits it read before that check are lifted.
  */
-function expectSameFault(thrown: string, errors: string[], recheck: (lifted: Partial<VerifyLimits>) => ProofVerification): void {
+function expectSameFault(thrown: string, errors: string[], recheck: (lifted: Partial<VerifyLimits>) => ProofVerification, placeOf: (index: number) => number): void {
   const signature = /^Contribution index (\d+) would fail verifyProof: (.+)$/s.exec(thrown)
   if (signature !== null) {
-    if (!stoppedAtEvent(errors)) expect(errors).toContain(`Signature at index ${signature[1]} ${signature[2]}`)
+    if (!stoppedAtEvent(errors)) expect(errors).toContain(`Signature at index ${placeOf(Number(signature[1]))} ${signature[2]}`)
     return
   }
   expect(thrown).toMatch(/^The aggregated event would fail verifyProof: /)
@@ -179,14 +194,14 @@ function expectSameFault(thrown: string, errors: string[], recheck: (lifted: Par
  * turns away the event built without them, and otherwise returns that event.
  */
 function expectAsVerifyProof(build: Build, limits: unknown, event: EventTemplate, verdict: ProofVerification): void {
-  expectOutcomeAsVerdict(outcome(() => build({ limits })), event, verdict, limits)
+  expectOutcomeAsVerdict(outcome(() => build({ limits })), event, verdict, limits, handedBy.get(build)!)
 }
 
 /**
  * What the aggregator gave, given `limits`, held to verifyProof's verdict on
  * the event built without them
  */
-function expectOutcomeAsVerdict(got: Outcome, event: EventTemplate, verdict: ProofVerification, limits: unknown): void {
+function expectOutcomeAsVerdict(got: Outcome, event: EventTemplate, verdict: ProofVerification, limits: unknown, handed: Contribution[]): void {
   if (verdict.valid) {
     expect(got).toEqual({ gives: JSON.stringify(event) })
     return
@@ -198,7 +213,7 @@ function expectOutcomeAsVerdict(got: Outcome, event: EventTemplate, verdict: Pro
     return
   }
   // The limits as verifyProof resolves them, which reads only their own enumerable fields, with the lifted ones over them
-  expectSameFault(thrown, verdict.errors, lifted => verifyProof(event, { limits: { ...(limits as object), ...lifted } }))
+  expectSameFault(thrown, verdict.errors, lifted => verifyProof(event, { limits: { ...(limits as object), ...lifted } }), placesIn(event, handed))
 }
 
 type OracleRow = [string, Partial<VerifyLimits>, Build, EventTemplate, ProofVerification]
@@ -317,6 +332,13 @@ const aggregators: Array<[string, (options?: object) => EventTemplate]> = [
 ]
 /** Each aggregator's event built without limits */
 const events = new Map(aggregators.map(([name, build]) => [name, build()]))
+/** The contributions each aggregator is handed, in the order it is handed them */
+const handedTo = new Map<string, Contribution[]>([
+  ['aggregateContributions', v2.slice(0, 2)],
+  ['aggregateEventContributions', typed.event.slice(0, 2)],
+  ['aggregateAddressableContributions', typed.addressable.slice(0, 2)],
+  ['aggregateIdentifierContributions', typed.identifier.slice(0, 2)],
+])
 
 describe('limits held other than as an own enumerable field of the options', () => {
   // Each aggregator with one member's contribution twice, which it refuses without limits
@@ -340,7 +362,7 @@ describe('limits held other than as an own enumerable field of the options', () 
 
   it.each(rows)('%s, limits held %s, %o: throws where verifyProof reading the same options turns the event away, and returns the same template where it does not', (name, _shape, limits, build, hold) => {
     const event = events.get(name)!
-    expectOutcomeAsVerdict(outcome(() => build(hold(limits))), event, verifyProof(event, hold(limits) as VerifyOptions), limits)
+    expectOutcomeAsVerdict(outcome(() => build(hold(limits))), event, verifyProof(event, hold(limits) as VerifyOptions), limits, handedTo.get(name)!)
   })
 
   it.each(aggregators)('%s reads limits held through an inherited getter, which throws', (_name, build) => {
@@ -383,7 +405,7 @@ describe('limits read through a getter of the options', () => {
 
   it.each(rows)('%s, limits given by %s on its first read only, %o: throws where verifyProof reading the same options fresh turns the event away', (name, _shape, limits, build, hold) => {
     const event = events.get(name)!
-    expectOutcomeAsVerdict(outcome(() => build(hold(limits))), event, verifyProof(event, hold(limits) as VerifyOptions), limits)
+    expectOutcomeAsVerdict(outcome(() => build(hold(limits))), event, verifyProof(event, hold(limits) as VerifyOptions), limits, handedTo.get(name)!)
   })
 
   /** Options holding `limits` of {} in each way, calling `count` on each read */

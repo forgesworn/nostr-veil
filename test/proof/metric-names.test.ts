@@ -255,7 +255,7 @@ describe('verifyProof subject binding and malformed tags', () => {
     const sig = lsagSign(message, circle.members, indexOf(1), privKeys[1], electionIdV2(circle.circleId, id, context))
     const forged: Contribution = { signature: sig, keyImage: sig.keyImage, metrics: { expiration: 1700000000, rank: 50 } }
     const sigTags = good.tags.filter(t => t[0] === 'veil-sig')
-    sigTags[1] = veilSigTag(forged)
+    sigTags[sigTags.findIndex(t => t[2] === forged.keyImage)] = veilSigTag(forged)
     const tags = good.tags.filter(t => t[0] !== 'veil-sig')
     tags.splice(tags.findIndex(t => t[0] === 'veil-ring'), 0, ['expiration', '1700000000'])
     const result = verifyProof({ ...good, tags: [...tags, ...sigTags] })
