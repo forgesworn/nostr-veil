@@ -211,13 +211,13 @@ fresh ring keys, so the next round's ring is a new circle: name it in
 
 ## Personal data and appeal
 
-A score names an organisation and can read as an accusation. Where the
-employer is one person, or a few, a score about it is personal data. Keep the
-evidence behind a score, and any appeal, in the union's or staff association's
-own process, give the employer a route to answer a score there, and publish on
-public relays only where that process decides to. Nobody can open a signature
-to find who gave a score, so an appeal is about the employer's conduct, not
-about who scored.
+A score names an organisation, can read as an accusation against whoever runs
+it, and is personal data where that is an identifiable person, such as a sole
+trader. Keep the evidence behind a score, and any appeal, in the union's or
+staff association's own process, give the employer a route to answer a score
+there, and publish on public relays only where that process decides to. Nobody
+can open a signature to find who gave a score, so an appeal is about the
+employer's conduct, not about who scored.
 
 ## Failure handling
 
@@ -232,7 +232,7 @@ about who scored.
 
 | Risk to handle | Required control |
 | --- | --- |
-| A score names an organisation, can read as an accusation, and can be personal data where the employer is one person. | Present it as the circle's opinion, keep evidence and appeal in a governed process, publish on public relays only where that process decides to, and give the employer a route to respond. |
+| A score names an organisation, can read as an accusation against whoever runs it, and is personal data where that is an identifiable person, such as a sole trader. | Present it as the circle's opinion, keep evidence and appeal in a governed process, publish on public relays only where that process decides to, and give the employer a route to respond. |
 | The employer knows its staff, and how it treated each of them. | Publish only once the ring is well above the threshold, and treat every value as visible to the employer. |
 | A ring key is a receipt: it shows whether its holder scored and what they gave. Nobody can check that a key was destroyed, and a key derived from one the member keeps can be derived again. | Have each member score with a fresh random key for each round and destroy it once the scores are collected, which protects those who scored only while those who did not destroy theirs too. Form a new ring for the next round, name its circle in the deployment policy, and treat a demand to show a key as retaliation. |
 | A ring formed for one employer lists the staff who enrolled. | Accept only the circle formed for this employer, with keys used in that ring only. |

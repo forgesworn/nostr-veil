@@ -106,6 +106,9 @@ function exampleKey(byte: string): ExampleKey {
   return { priv, pub: bytesToHex(schnorr.getPublicKey(hexToBytes(priv))) }
 }
 
+/** The tests that run every identifier example under every identifier profile grow with the atlas. */
+const EVERY_IDENTIFIER_TIMEOUT = Math.max(60_000, USE_CASE_PROFILES.length * 1_500)
+
 describe('flag profile settings', () => {
   it('pins the kind, k, subject formats, aggregate, bounds, threshold and freshness window of each flag profile', () => {
     const pinned = [
@@ -149,7 +152,7 @@ describe('flag profile namespaces', () => {
     }
   })
 
-  it('accepts each flag example under its own profile and no other identifier profile', () => {
+  it('accepts each flag example under its own profile and no other identifier profile', { timeout: EVERY_IDENTIFIER_TIMEOUT }, () => {
     const identifierProfiles = USE_CASE_PROFILES.filter(profile => profile.kind === NIP85_KINDS.IDENTIFIER)
 
     for (const [event, own] of IDENTIFIER_FLAGS) {
@@ -159,7 +162,7 @@ describe('flag profile namespaces', () => {
     }
   })
 
-  it('accepts no other identifier example under a flag profile', () => {
+  it('accepts no other identifier example under a flag profile', { timeout: EVERY_IDENTIFIER_TIMEOUT }, () => {
     const flagIds = new Set<string>(IDENTIFIER_FLAGS.map(([, profile]) => profile.id))
     const others = useCaseResults.flatMap(result =>
       'assertion' in result && result.assertion.kind === NIP85_KINDS.IDENTIFIER && !flagIds.has(result.slug)

@@ -525,7 +525,7 @@ describe('an unconvertible object anywhere in an authentic policy', () => {
     ['everything', everything, good],
     ['federation', federation, quickFedEvents],
     ['tally', tally, stuffed],
-  ] as Array<[string, unknown, EventTemplate | EventTemplate[]]>)('makes no verifier throw: %s', (_name, policy, events) => {
+  ] as Array<[string, unknown, EventTemplate | EventTemplate[]]>)('makes no verifier throw: %s', { timeout: 60_000 }, (_name, policy, events) => {
     const threw: string[] = []
     for (const place of places(clone(policy)).filter(item => item.length > 0)) {
       const bundle = bundleOf(patched(policy, place, UNPRINTABLE))

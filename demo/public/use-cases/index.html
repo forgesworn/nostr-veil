@@ -645,7 +645,7 @@
           <article class="route-card">
             <span class="kind">30385</span>
             <h3>NIP-73/external identifier assertion</h3>
-            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, employers and letting businesses by their domains, flagged payees, product batches, hazards, relay sightings, relay probe readings, road hazard reports, and file sightings.</p>
+            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, employers, letting businesses, trading platforms, providers, and funders by their domains, venues by geohash cell, papers by DOI, flagged payees, product batches, hazards, relay sightings, relay probe readings, road hazard reports, and file sightings.</p>
             <p><code>aggregateIdentifierContributions</code></p>
           </article>
         </div>
@@ -747,6 +747,7 @@
             <a href="#governance">Governance</a>
             <a href="#statements">Statements</a>
             <a href="#machines">Machines</a>
+            <a href="#providers">Providers</a>
             <a href="#future">Future profiles</a>
           </nav>
 
@@ -1664,6 +1665,99 @@
                   <div class="requirement">Requires one key per member held in its sharing gateway, files by hash only and none that names or singles out one member, counts kept on the group's own relay, and a ring well above the threshold.</div>
                   <div class="case-links">
                     <a href="./threat-intel-sightings/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="providers" class="case-group">
+              <div class="group-head">
+                <h3>Providers, places, and papers</h3>
+                <p>A guild, a panel, an association, a local group, or a society scores an organisation by its domain, a venue by the NIP-73 geohash of its cell, or one version of a paper by its DOI. Each ring is formed from a wider group that scores many subjects, so membership does not show which platform, provider, funder, or venue a member deals with, or which paper a member reads. The party scored can often tell who dealt with it, so a score is the circle's opinion, published only once well more members have dealt with the party than the threshold.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Exchanges</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Exchanges, custodians, and trading platforms</h4>
+                  <p>A traders' guild scores how a platform kept to what it told members about their funds and trades, by the domain it trades under, from one ring for the whole guild.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / platform domain, k 40006</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires one ring for the whole guild, platform owners and staff kept out of it, well more members who dealt with the platform than the threshold, coarse scores, collection that does not show the sender, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./exchange-custodian-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Providers</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Hardware, hosting, and VPN providers</h4>
+                  <p>A panel of security reviewers scores a provider against a published checklist for its class of product, by the domain it sells under, without showing which reviewer gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / provider domain, k 40007</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a published checklist named in the circle manifest, a ring and a publisher key for each class of product, drawn from the whole panel, coarse scores, collection that does not show the sender, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./hardware-hosting-vpn-provider-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Funders</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Investors, funders, and grant programmes</h4>
+                  <p>Applicants score how a funder handled their applications against what it publishes, by the domain it runs its programmes from, once each application is decided.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / funder domain, k 40008</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires one ring for a whole association of applicants, scores collected only after decisions, staff and assessors kept out of the ring, coarse scores, collection that does not show the sender, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./funder-grant-programme-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Venues</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Venues and places</h4>
+                  <p>A local group scores venues open to the public against one checklist, such as for safety or step-free access, by the geohash of the cell that holds each entrance. A score shows that members know the place.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / geohash cell, k geo</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a published list of venues by cell, a ring and a publisher key for each checklist, no private homes or places whose location is kept from the public, venues left off where being known to go there could harm a member, coarse scores, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./venue-safety-access-review/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Papers</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Research papers</h4>
+                  <p>Members of a learned society, or an editorial board, score one version of a paper by a DOI that names that version, without showing which member gave which score.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / version DOI, k doi</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a DOI that names one version, the version's status checked before a score is shown, authors and conflicts kept out of the ring, coarse scores, collection that does not show the sender, and a governed process with a route to respond.</div>
+                  <div class="case-links">
+                    <a href="./research-paper-review/">Worked example</a>
                   </div>
                 </article>
               </div>

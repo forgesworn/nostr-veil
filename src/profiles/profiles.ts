@@ -3089,6 +3089,429 @@ export const EVENT_TALK_REVIEW_PROFILE = profile({
   }),
 })
 
+/** A score of an organisation, a venue, or a paper names whoever runs or wrote it. */
+const subjectOpinionControl = {
+  risk: 'A score names an organisation, a venue, or a paper, can read as an accusation against whoever runs or wrote it, and is personal data where that is an identifiable person, such as a sole trader or an author.',
+  control: 'Present the score as the circle\'s opinion, not a finding. Keep the evidence behind it and any appeal in a governed process, publish on public relays only where that process decides to, and give whoever runs or wrote the subject a route to respond.',
+}
+
+/**
+ * A ring formed from those who dealt with one subject lists them, so these
+ * profiles take one ring from a wider group that scores many subjects.
+ */
+const widerRingControl = {
+  risk: 'A ring formed from those who dealt with one subject shows that each of its members did: that they trade on a platform, use a provider, applied to a funder, go to a venue, or read a paper.',
+  control: 'Form the ring from a wider group that scores many subjects, such as a whole guild, panel, association, or society, say what membership of that group shows, and have each member score only the subjects they dealt with.',
+}
+
+/**
+ * A ring key is a receipt, which whoever is scored, or anyone else with power
+ * over a member, can demand to see. Nobody can check that a key was destroyed,
+ * and a key derived from one the member keeps can be derived again.
+ */
+const scorerKeyControl = {
+  risk: 'A ring key is a receipt: it shows whether its holder scored and what they gave, so whoever is scored, or anyone else with power over the members, can press each of them to show theirs. Nobody can check that a key was destroyed, and one derived from a key the member keeps can be derived again.',
+  control: 'Have each member score with a fresh random key for each round, not one derived from a key they keep, and destroy it once the scores are collected. Destroying keys protects those who scored only while those who did not destroy theirs too, as a member who keeps one can clear themselves and narrow down the rest. Form a new ring for the next round, name its circle in the deployment policy, and treat a demand to show a ring key as retaliation.',
+}
+
+/**
+ * Every contributed value is public, and the profile's bound checks only the
+ * range. The profile verifier refuses an assertion that holds a signed metric
+ * the profile does not list, unless the deployment policy names it in
+ * metricPolicies.
+ */
+const stepsMetricControl = {
+  risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or a rank between the steps such as 37, can single out its author, and shows whoever told a member which value to give whether they gave it.',
+  control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 50, or 100, when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
+}
+
+/**
+ * A traders' guild scores an exchange, a custodian, or a trading platform, an
+ * organisation named by the domain it trades under, from one ring formed for
+ * the whole guild. The platform knows its customers, and how it dealt with
+ * each of them.
+ */
+export const EXCHANGE_CUSTODIAN_REVIEW_PROFILE = profile({
+  id: 'exchange-custodian-review',
+  title: 'Exchanges, custodians, and trading platforms',
+  group: 'Providers, places, and papers',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // A domain subject, as for NIP-05 and domain trust, employers, and letting
+  // businesses, so these platforms get a namespace of their own. No kind in
+  // the NIPs registry names an exchange or a custodian: kind 38383 is one
+  // peer-to-peer order.
+  subjectTagValue: '40006',
+  subjectFormats: ['domain'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the platform kept to what it told the member about their funds and trades, such as deposits, withdrawals, and orders, from the member\'s own dealings with it, in coarse steps because every contributed value is public: 100 kept to it, 50 kept to it late or only after a complaint, 0 did not keep to it.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a low score as a reason to check how the platform holds funds and pays out, not as a finding that it is insolvent or broke the law.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted guild circle scored the same platform domain, under the profile\'s k namespace.',
+    ],
+    proofLimitations: [
+      'It does not show the platform holds the funds it owes, or that it broke a promise or the law: the score is the circle\'s opinion.',
+      'It does not show the members who scored dealt with the platform: that rests on the guild\'s rule that members score only platforms they dealt with.',
+      'It does not hide who scored from the platform where few members trade on it, or a low score from it at all: it knows its customers and how it dealt with each of them.',
+      'It does not set a signature aside for the platform\'s owners or staff: the subject is a domain, so the verifier cannot tell when one of them holds a ring key.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where traders choose where to hold funds or trade, beside the platform\'s answer to it, and not as a finding about its solvency.',
+    ],
+    requiredControls: [
+      subjectOpinionControl,
+      {
+        risk: 'A platform knows its customers and how it dealt with each of them, so a score from the few members who trade on it points at those few, and it can match a low value to whoever it held funds back from.',
+        control: 'Publish a score only once well more members have dealt with the platform than the threshold, and treat every value as visible to it: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      scorerKeyControl,
+      widerRingControl,
+      {
+        risk: 'The subject is a domain, so the verifier cannot tell when a ring key belongs to the platform\'s owners or staff, and sets no signature aside.',
+        control: 'Keep the owners and staff of a platform out of the ring that scores it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'A domain can change hands, and a platform can trade under several domains, each of which may be a separate business that holds funds under its own terms.',
+        control: 'Pass canonicalDomainSubject the bare host the platform uses for its website and customer accounts, in its xn-- form where it is in another script, score each domain it trades under as a subject of its own, and check over HTTPS that the domain is still the platform\'s before acting.',
+      },
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * A panel of security reviewers scores a provider of hosting, a VPN, or a
+ * hardware device, an organisation named by the domain it sells under,
+ * against a checklist the panel publishes for that class of product. A
+ * reviewer who tested the provider as a customer is one of the customers it
+ * knows.
+ */
+export const HARDWARE_HOSTING_VPN_PROVIDER_REVIEW_PROFILE = profile({
+  id: 'hardware-hosting-vpn-provider-review',
+  title: 'Hardware, hosting, and VPN providers',
+  group: 'Providers, places, and papers',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // A domain subject, as for NIP-05 and domain trust, so these providers get a
+  // namespace of their own. No kind in the NIPs registry names a hosting, VPN,
+  // or hardware provider.
+  subjectTagValue: '40007',
+  subjectFormats: ['domain'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the provider meets the security checklist the circle publishes for its class of product, such as hosting, a VPN, or a hardware device, from the reviewer\'s own testing or audit, in coarse steps because every contributed value is public: 100 meets it, 50 falls short in places, 0 does not meet it.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a low score as a reason to check the provider against the checklist, not as a finding that its product is unsafe or that it broke its own terms.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted reviewer circle scored the same provider domain, under the profile\'s k namespace.',
+    ],
+    proofLimitations: [
+      'It does not show the provider is secure, keeps to its own terms, or keeps no more data than it says: the score is the circle\'s opinion against its checklist.',
+      'It does not say which checklist or which class of product the circle scored: that rests on the circle manifest\'s purpose and on the publisher the verifier names.',
+      'It does not hide who scored from the provider where few reviewers tested it, or a low score from it at all: it knows its customers, and a reviewer who tested it as a customer is one of them.',
+      'It does not set a signature aside for the provider\'s owners, staff, or anyone it pays: the subject is a domain, so the verifier cannot tell when one of them holds a ring key.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people choose a provider, beside the checklist it was scored against and the provider\'s answer to it.',
+    ],
+    requiredControls: [
+      subjectOpinionControl,
+      {
+        risk: 'A provider knows its customers, and a reviewer who tested it as a customer is one of them, so a score from the few reviewers who tested it points at those few, and it can match a low value to whichever of them reported a fault to it.',
+        control: 'Publish a score only once well more reviewers have tested the provider than the threshold, and treat every value as visible to it: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      scorerKeyControl,
+      widerRingControl,
+      {
+        risk: 'One publisher\'s score of a domain replaces its last one on relays, the proof does not say which checklist the circle used, and one ring that scores a domain twice gives each member the same key image in both, which ties their two scores together.',
+        control: 'Name the class of product and the checklist in the circle manifest\'s purpose before anyone scores, score each class from a ring of its own, with keys used in that ring only, and publish its scores under a publisher key of its own, named in acceptedPublishers.',
+      },
+      {
+        risk: 'The subject is a domain, so the verifier cannot tell when a ring key belongs to the provider\'s owners or staff, or to anyone it pays, and sets no signature aside.',
+        control: 'Keep the owners and staff of a provider, and anyone it pays, out of the ring that scores it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'A domain can change hands, and a provider can sell under several brands, each with a domain of its own.',
+        control: 'Pass canonicalDomainSubject the bare host the provider sells under, in its xn-- form where it is in another script, score each brand\'s domain as a subject of its own, and check over HTTPS that the domain is still the provider\'s before acting.',
+      },
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Applicants score how an investor, a funder, or a grant programme handled
+ * their applications, by the domain it runs its programmes from, from one
+ * ring formed for an association of applicants. The funder knows who applied
+ * to it, and can turn a member's next application down.
+ */
+export const FUNDER_GRANT_PROGRAMME_REVIEW_PROFILE = profile({
+  id: 'funder-grant-programme-review',
+  title: 'Investors, funders, and grant programmes',
+  group: 'Providers, places, and papers',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // A domain subject, as for NIP-05 and domain trust, so funders get a
+  // namespace of their own. No kind in the NIPs registry names a funder: kind
+  // 9041 is a goal set by whoever is raising money.
+  subjectTagValue: '40008',
+  subjectFormats: ['domain'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the funder handled the member\'s application against what it publishes about its criteria, its timing, and its terms, from the member\'s own application, in coarse steps because every contributed value is public: 100 as published, 50 late or in part, 0 not as published.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as how the funder ran its process, not as a finding about any decision it made, or about anyone who works for it.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted applicants\' circle scored the same funder domain, under the profile\'s k namespace.',
+    ],
+    proofLimitations: [
+      'It does not show the funder decided any application wrongly or broke its terms: the score is the circle\'s opinion of how it ran its process.',
+      'It does not show the members who scored applied to the funder: that rests on the circle\'s rule that members score only funders they applied to.',
+      'It does not tell apart programmes run from one domain: a score of the domain covers every programme the members applied to there.',
+      'It does not hide who scored from the funder where few members applied, or a low score from it at all: it knows who applied, whom it turned down, and how it dealt with each of them.',
+      'It does not set a signature aside for the funder\'s staff or assessors: the subject is a domain, so the verifier cannot tell when one of them holds a ring key.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people decide whether to apply, beside the funder\'s answer to it and the programmes the members applied to.',
+    ],
+    requiredControls: [
+      subjectOpinionControl,
+      {
+        risk: 'A funder knows who applied to it, whom it turned down, and how it dealt with each of them, and can turn a member\'s next application down, so a score from the few members who applied points at those few, and it can match a low value to an applicant it refused.',
+        control: 'Collect a member\'s score only once the funder has decided the member\'s application, publish a score only once well more members have applied than the threshold, and treat every value as visible to the funder: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      scorerKeyControl,
+      widerRingControl,
+      {
+        risk: 'One domain can run several programmes with their own criteria and terms, and a score of the domain reads as a score of all of them.',
+        control: 'Score a programme on its own only where it runs on a host of its own, such as a subdomain; otherwise score the funder by the domain it runs its programmes from, and name the programmes the members applied to beside the score.',
+      },
+      {
+        risk: 'The subject is a domain, so the verifier cannot tell when a ring key belongs to the funder\'s staff or assessors, and sets no signature aside.',
+        control: 'Keep the funder\'s staff and assessors out of the ring that scores it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'A domain can change hands, and a funder can run programmes under several domains.',
+        control: 'Pass canonicalDomainSubject the bare host the funder runs its programmes from, in its xn-- form where it is in another script, score each domain as a subject of its own, and check over HTTPS that the domain is still the funder\'s before acting.',
+      },
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * A local community group scores a venue open to the public against a
+ * checklist it publishes, such as for safety or for access, by the NIP-73
+ * geohash of the cell that holds the venue's main public entrance. A geohash
+ * names a cell, not a venue, and a score shows that the group's members know
+ * the place.
+ */
+export const VENUE_SAFETY_ACCESS_REVIEW_PROFILE = profile({
+  id: 'venue-safety-access-review',
+  title: 'Venues and places',
+  group: 'Providers, places, and papers',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // The NIP-73 type for a geohash, which is what the subject is. No kind in
+  // the NIPs registry names a venue. NIP-73 also names OpenStreetMap objects,
+  // which name a mapped venue rather than a cell, but anyone can edit, merge,
+  // or delete one, and many venues have none, so this profile scores the cell
+  // from the circle's published list.
+  subjectTagValue: 'geo',
+  subjectFormats: ['geo'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How the venue meets the checklist the circle publishes for it, such as for safety at night or for step-free access, from the member\'s own visits, in coarse steps because every contributed value is public: 100 meets it, 50 meets it in part, 0 does not meet it.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat a low score as a reason to check the venue against the checklist, not as a finding that it is unsafe or breaks the law.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted local circle scored the same geohash cell, under the NIP-73 geo type.',
+    ],
+    proofLimitations: [
+      'It does not show the venue meets or fails the checklist: the score is the circle\'s opinion.',
+      'It does not name a venue: a geohash names a cell, which can hold more than one venue and stays the same when the venue in it changes.',
+      'It does not say which checklist the circle scored against: that rests on the circle manifest\'s purpose and on the publisher the verifier names.',
+      'It does not hide that the circle\'s members know the place: a score from a local group shows that its members go there.',
+      'It does not hide who scored from the venue where few members go there, or a low score from it at all: its staff can know its regulars and what each of them found.',
+      'It does not set a signature aside for the venue\'s owners or staff: the subject is a cell, so the verifier cannot tell when one of them holds a ring key.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score where people plan a visit, beside the checklist it was scored against, the venue the circle\'s list names for the cell, and the venue\'s answer to it.',
+    ],
+    requiredControls: [
+      subjectOpinionControl,
+      {
+        risk: 'A geohash locates whatever is in its cell, so a score of a private home, or of a place whose location is kept from the public, such as a refuge, would locate the people there.',
+        control: 'Score only a venue open to the public whose location is already public. Never score a private home, a place whose location is kept from the public, or anywhere else a score would locate a private person.',
+      },
+      {
+        risk: 'A score from a local group shows that its members know the place, and a venue\'s staff can know its regulars and what each of them found, so a score from the few members who go there points at those few.',
+        control: 'Score only venues where being known to go there puts no member at risk, publish a score only once well more members have visited the venue than the threshold, and treat every value as visible to the venue.',
+      },
+      scorerKeyControl,
+      widerRingControl,
+      {
+        risk: 'A geohash names a cell, not a venue: two venues can share a cell, and members who work out a cell from where they stand can write different ones.',
+        control: 'Publish, before anyone scores, the list of venues the circle scores, each with the precision 8 cell that holds its main public entrance. Give two listed venues that share a cell the precision 9 cells that hold their entrances, and score neither by cell where precision 9 does not separate them. Members take each subject from the list, never from their own position, and the verifier pins it as the expected subject.',
+      },
+      {
+        risk: 'One publisher\'s score of a cell replaces its last one on relays, the proof does not say which checklist the circle used, and one ring that scores a cell twice gives each member the same key image in both, which ties their two scores together.',
+        control: 'Name the checklist in the circle manifest\'s purpose before anyone scores, score each checklist from a ring of its own, with keys used in that ring only, and publish its scores under a publisher key of its own, named in acceptedPublishers.',
+      },
+      {
+        risk: 'The subject is a cell, so the verifier cannot tell when a ring key belongs to the venue\'s owners or staff, and sets no signature aside.',
+        control: 'Keep the owners and staff of a venue out of the ring that scores it. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      {
+        risk: 'A cell stays the same when the venue in it closes, moves, or changes hands, so an old score can be read as a score of whatever is there now.',
+        control: 'Name the venue beside its cell in the circle\'s list, raise maxAgeSeconds only as far as the venue is likely to stay as it was scored, and score a new venue in the cell in a new round.',
+      },
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Members of a learned society, or an editorial board, score one version of a
+ * research paper by its NIP-73 DOI. A DOI can name every version of a work or
+ * one version, and the verifier cannot tell which. The authors can know who
+ * in their field read the paper and who objects to it.
+ */
+export const RESEARCH_PAPER_REVIEW_PROFILE = profile({
+  id: 'research-paper-review',
+  title: 'Research papers',
+  group: 'Providers, places, and papers',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // The NIP-73 type for a DOI, which is what the subject is. No kind in the
+  // NIPs registry names a paper published outside Nostr.
+  subjectTagValue: 'doi',
+  subjectFormats: ['doi'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'How well one version of the paper supports its conclusions with its methods and evidence, under the review criteria the circle publishes, from the member\'s own reading, in coarse steps because every contributed value is public: 100 supports them, 50 supports them in part, 0 does not support them.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the score as the circle\'s opinion of one version, not of another version, of its authors, or of where it was published, and not as a finding of misconduct.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted circle scored the same DOI, under the NIP-73 doi type.',
+    ],
+    proofLimitations: [
+      'It does not show the paper is right or wrong, or that its authors did anything wrong: the score is the circle\'s opinion under its criteria.',
+      'It does not show the DOI names one version: a DOI can name every version of a work, and the verifier cannot tell which kind it has.',
+      'It does not follow a retraction, a correction, or a new version: the score stays a score of the version the members read.',
+      'It does not hide who scored from an author where few members work in the paper\'s field, or a low score from an author who knows who in the field objects to the paper.',
+      'It does not set a signature aside for an author: the subject is a DOI, so the verifier cannot tell when an author or anyone else with a conflict holds a ring key.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Show the score beside the version it is for, the circle\'s criteria, the version\'s current status with its registration agency, and the authors\' answer to it.',
+    ],
+    requiredControls: [
+      subjectOpinionControl,
+      {
+        risk: 'A society knows its members and an editorial board is named, and the authors of a paper can know who in their field read it and who objects to it, so a score from the few members in its field points at those few, and a senior author can act against a junior one.',
+        control: 'Publish a score only once well more members have read the paper than the threshold, and treat every value as visible to the authors: coarse steps hide a value only from those who do not know the facts behind it.',
+      },
+      scorerKeyControl,
+      widerRingControl,
+      {
+        risk: 'A DOI can name every version of a work, resolving to the latest, or one version, and the verifier cannot tell which, so a score of a DOI that names every version carries to versions the members never read.',
+        control: 'Score only a DOI that names one version, such as the version DOI a repository registers beside a DOI for every version, and pin it as the expected subject.',
+      },
+      {
+        risk: 'A paper can be retracted, corrected, or replaced by a new version after it is scored, and the score does not change; one ring that scores the same DOI again gives each member the same key image both times, which ties their two scores together.',
+        control: 'Check the version\'s current status with its registration agency before showing a score, show a retraction or a correction in place of the score, treat a new version as a new subject that stays unscored until the circle scores it, and score a version again only in a new round, from a new ring.',
+      },
+      {
+        risk: 'The subject is a DOI, so the verifier cannot tell when a ring key belongs to an author or to anyone else with a conflict, and sets no signature aside.',
+        control: 'Form the ring for each round from members who declare no conflict with the papers scored in it, leaving the authors out. Where one of them may hold a ring key, raise minDistinctSigners by one for each such key.',
+      },
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -3142,6 +3565,11 @@ export const USE_CASE_PROFILES = [
   LETTING_AGENT_CONTRACTOR_REVIEW_PROFILE,
   COURSE_RUN_REVIEW_PROFILE,
   EVENT_TALK_REVIEW_PROFILE,
+  EXCHANGE_CUSTODIAN_REVIEW_PROFILE,
+  HARDWARE_HOSTING_VPN_PROVIDER_REVIEW_PROFILE,
+  FUNDER_GRANT_PROGRAMME_REVIEW_PROFILE,
+  VENUE_SAFETY_ACCESS_REVIEW_PROFILE,
+  RESEARCH_PAPER_REVIEW_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

@@ -9,6 +9,19 @@ const DECIMAL_KIND_RE = /^(0|[1-9]\d*)$/
 const PACKAGE_RE = /^npm:(?:@[a-z0-9_.-]+\/)?[a-z0-9_.-]+@[^@\s]+$/
 const SLUG_RE = /^[a-z0-9._-]+$/
 const HEX_DIGEST_RE = /^[0-9a-f]+$/
+/** The DOI directory indicator 10, then a registrant code: groups of digits separated by full stops (DOI Handbook, "DOI Prefix") */
+const DOI_PREFIX_RE = /^10\.\d+(?:\.\d+)*$/
+/** Letters, marks, numbers, punctuation, and symbols: the code points a DOI name may hold, less spaces (DOI Handbook, "Syntax of the DOI Name") */
+const DOI_SUFFIX_RE = /^[\p{L}\p{M}\p{N}\p{P}\p{S}]+$/u
+const PERCENT_ENCODED_RE = /%[0-9A-Fa-f]{2}/
+/** The geohash alphabet: the digits, and the lower-case letters but a, i, l, and o */
+const GEOHASH_RE = /^[0-9b-hjkmnp-z]{1,12}$/
+const ASCII_UPPER_RE = /[A-Z]/g
+
+/** Writes the letters A to Z in lower case and leaves every other character as it is. */
+function lowerAscii(value: string): string {
+  return value.replace(ASCII_UPPER_RE, letter => letter.toLowerCase())
+}
 
 function trimRequired(value: string, label: string): string {
   const trimmed = value.trim()
@@ -307,6 +320,53 @@ export function canonicalVerifierSubject(credentialClass: string, method: string
   return `verifier:${normaliseSlug(credentialClass, 'credential class')}:${normaliseSlug(method, 'verification method')}:${normaliseSlug(verifierId, 'verifier id')}`
 }
 
+/**
+ * Canonical NIP-73 paper subject: `doi:<DOI name>`. Takes a DOI name such as
+ * `10.1000/182`, with or without `doi:`, and writes the letters A to Z in it
+ * in lower case. The DOI Handbook ("Case Insensitivity of the DOI Name", 2025
+ * edition) makes DOI names case-insensitive for those letters only, so a
+ * letter in another script is kept as written, and nothing is normalised.
+ *
+ * Throws, rather than guess, on anything that is not a DOI name, such as a URL
+ * or a URN, and on three kinds of name it does not take as written: one whose
+ * directory indicator is not 10; one with whitespace in it, which is refused
+ * rather than trimmed, as the Handbook lets a DOI suffix hold a space; and one
+ * whose suffix holds `%` and two hex digits, as that may be a percent-encoded
+ * name, though such a suffix can be a valid DOI name as written.
+ */
+export function canonicalDoiSubject(doi: string): string {
+  const name = stripPrefix(doi, 'doi:')
+  if (name === '') throw new Error('DOI must be non-empty')
+  if (/\s/u.test(name)) throw new Error('DOI must not contain whitespace')
+  const separator = name.indexOf('/')
+  const prefix = separator === -1 ? name : name.slice(0, separator)
+  const suffix = separator === -1 ? '' : name.slice(separator + 1)
+  if (!DOI_PREFIX_RE.test(prefix) || suffix === '') {
+    throw new Error('DOI must be a DOI name: 10., a registrant code, /, and a suffix, such as 10.1000/182')
+  }
+  if (!DOI_SUFFIX_RE.test(suffix)) {
+    throw new Error('DOI suffix must hold only letters, marks, numbers, punctuation, and symbols')
+  }
+  if (PERCENT_ENCODED_RE.test(suffix)) {
+    throw new Error('DOI must be written as its name, not percent-encoded')
+  }
+  return `doi:${prefix}/${lowerAscii(suffix)}`
+}
+
+/**
+ * Canonical NIP-73 geohash subject: `geo:<geohash>`, in lower case, as NIP-73
+ * requires. Takes a geohash of 1 to 12 characters, with or without `geo:`,
+ * and throws on anything else, such as a letter outside the geohash alphabet
+ * or a pair of coordinates. A geohash names a cell, not a point or a place.
+ */
+export function canonicalGeoSubject(geohash: string): string {
+  const cell = lowerAscii(stripPrefix(trimRequired(geohash, 'geohash'), 'geo:'))
+  if (!GEOHASH_RE.test(cell)) {
+    throw new Error('geohash must be 1 to 12 characters from 0 to 9 and the letters b to z but i, l, and o')
+  }
+  return `geo:${cell}`
+}
+
 function canonicalNpmPackageSubjectFromSubject(subject: string): string {
   if (!subject.startsWith('npm:')) throw new Error('npm package subject must start with npm:')
   const spec = subject.slice('npm:'.length)
@@ -429,6 +489,10 @@ export function subjectMatchesFormat(subject: string, format: SubjectFormat): bo
       return matchesCanonical(subject, canonicalVerifierSubjectFromSubject)
     case 'source':
       return matchesCanonical(subject, canonicalSourceSubjectFromSubject)
+    case 'doi':
+      return matchesCanonical(subject, canonicalDoiSubject)
+    case 'geo':
+      return matchesCanonical(subject, canonicalGeoSubject)
   }
 }
 

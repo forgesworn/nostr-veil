@@ -266,8 +266,11 @@ reports, counterfeit and product-safety reports on GS1 batch URIs, censorship
 and outage sightings of relays, relay reachability readings from probe
 committees, road hazard reports from vehicles and sensors, threat-intelligence
 sightings of a file by SHA-256, employers and letting agents, landlord businesses,
-and contractors by the domains they trade under, and other external
-identifiers. The
+and contractors by the domains they trade under, exchanges, custodians, and
+trading platforms, hardware, hosting, and VPN providers, and investors,
+funders, and grant programmes by their domains, venues by the NIP-73 geohash
+of the cell that holds their entrance, one version of a research paper by its
+DOI, and other external identifiers. The
 confirmation, sign-off, concern, flag, report, sighting, and statement count
 profiles pin `sum` and bound each contribution to exactly 1
 (`{ min: 1, max: 1, integer: true, required: true }`), so the published count
@@ -283,9 +286,13 @@ for (`0` for application-private identifiers, `10002` for relays and services,
 payees, `1984` for hazard reports, `30166` for relay sightings, `10166` for
 relay probe committees, `1063` for threat-intelligence sightings, `40000` for
 agent tools, `40001` for rebuild confirmations, `40002` for sign-offs,
-`40003` for road hazard reports, `40004` for employers, and `40005` for
-letting businesses); the counterfeit and product-safety profile
-uses `web`, because its subject is a plain URL. Proof v2 binds `k`, so new
+`40003` for road hazard reports, `40004` for employers, `40005` for
+letting businesses, `40006` for trading platforms, `40007` for hardware,
+hosting, and VPN providers, and `40008` for funders); the counterfeit and
+product-safety profile uses `web`, because its subject is a plain URL, the
+venue profile `geo`, because its subject is a geohash, and the research paper
+profile `doi`, because its subject is a DOI (build them with
+`canonicalGeoSubject` and `canonicalDoiSubject`). Proof v2 binds `k`, so new
 built-in identifier profiles get a namespace of their own wherever their
 subjects overlap another profile's. The machine profiles (probe committees,
 evaluator panels, agent fleet flags, road hazard reports, and
