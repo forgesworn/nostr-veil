@@ -13,12 +13,14 @@ import { result as courseRunReview } from './course-run-review.js'
 import { result as dvmPaidApiReputation } from './dvm-paid-api-reputation.js'
 import { result as ecashMintReliability } from './ecash-mint-reliability.js'
 import { result as employerStaffReview } from './employer-staff-review.js'
+import { result as estimationRounds } from './estimation-rounds.js'
 import { result as evaluatorPanels } from './evaluator-panels.js'
 import { result as eventClaimVerification } from './event-claim-verification.js'
 import { result as eventTalkReview } from './event-talk-review.js'
 import { result as exchangeCustodianReview } from './exchange-custodian-review.js'
 import { result as federatedModeration } from './federated-moderation.js'
 import { result as fieldIncidentConfirmations } from './field-incident-confirmations.js'
+import { result as forecastingDelphiPanels } from './forecasting-delphi-panels.js'
 import { result as funderGrantProgrammeReview } from './funder-grant-programme-review.js'
 import { result as grantFundingProposalReview } from './grant-funding-proposal-review.js'
 import { result as hardwareHostingVpnProviderReview } from './hardware-hosting-vpn-provider-review.js'
@@ -30,11 +32,13 @@ import { result as lightningServiceProvidersWalletBackends } from './lightning-s
 import { result as listLabelerModerationListReputation } from './list-labeler-moderation-list-reputation.js'
 import { result as maintainerKeyConcerns } from './maintainer-key-concerns.js'
 import { result as mcpAgentToolSkillReview } from './mcp-agent-tool-skill-review.js'
+import { result as memberSurveys } from './member-surveys.js'
 import { result as misconductReportsThreshold } from './misconduct-reports-threshold.js'
 import { result as modelDatasetFirmwareReview } from './model-dataset-firmware-review.js'
 import { result as moderatedCommunityReview } from './moderated-community-review.js'
 import { result as multiSourceConfirmation } from './multi-source-confirmation.js'
 import { result as nip05DomainServiceProviderTrust } from './nip05-domain-service-provider-trust.js'
+import { result as peerBonusScores } from './peer-bonus-scores.js'
 import { result as petitionsOpenLetters } from './petitions-open-letters.js'
 import { result as privacyPreservingOnboarding } from './privacy-preserving-onboarding.js'
 import { result as protocolProposalReview } from './protocol-proposal-review.js'
@@ -47,6 +51,7 @@ import { result as reproducibleBuildConfirmations } from './reproducible-build-c
 import { result as researchPaperReview } from './research-paper-review.js'
 import { result as scamPayeeFlags } from './scam-payee-flags.js'
 import { result as sourceCorroboration } from './source-corroboration.js'
+import { result as teamPulses } from './team-pulses.js'
 import { result as threatIntelSightings } from './threat-intel-sightings.js'
 import { result as userReputationAbuseReporting } from './user-reputation-abuse-reporting.js'
 import { result as vehicleSensorHazardReports } from './vehicle-sensor-hazard-reports.js'
@@ -114,4 +119,9 @@ export const useCaseResults = [
   funderGrantProgrammeReview,
   venueSafetyAccessReview,
   researchPaperReview,
+  teamPulses,
+  forecastingDelphiPanels,
+  estimationRounds,
+  peerBonusScores,
+  memberSurveys,
 ]

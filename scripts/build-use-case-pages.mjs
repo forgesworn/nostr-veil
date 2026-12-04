@@ -337,6 +337,36 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'team-pulses',
+    file: 'team-pulses.md',
+    group: 'Measurement and pulses',
+    status: 'Supported today',
+  },
+  {
+    slug: 'forecasting-delphi-panels',
+    file: 'forecasting-delphi-panels.md',
+    group: 'Measurement and pulses',
+    status: 'Supported today',
+  },
+  {
+    slug: 'estimation-rounds',
+    file: 'estimation-rounds.md',
+    group: 'Measurement and pulses',
+    status: 'Supported today',
+  },
+  {
+    slug: 'peer-bonus-scores',
+    file: 'peer-bonus-scores.md',
+    group: 'Measurement and pulses',
+    status: 'Supported today',
+  },
+  {
+    slug: 'member-surveys',
+    file: 'member-surveys.md',
+    group: 'Measurement and pulses',
+    status: 'Supported today',
+  },
+  {
     slug: 'anonymous-credential-attestation-cosigning',
     file: 'anonymous-credential-attestation-cosigning.md',
     group: 'Future profiles',

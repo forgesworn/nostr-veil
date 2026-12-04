@@ -627,7 +627,7 @@
           <article class="route-card">
             <span class="kind">30382</span>
             <h3>User assertion</h3>
-            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, pubkey-backed sources, DVMs or paid services with a Nostr key, people reported for misconduct, and clients who post jobs and bounties.</p>
+            <p>Accounts, onboarding candidates, moderators, vendors with a Nostr identity, pubkey-backed sources, DVMs or paid services with a Nostr key, people reported for misconduct, clients who post jobs and bounties, and teammates scored for a peer bonus by their round keys.</p>
             <p><code>aggregateContributions</code></p>
           </article>
           <article class="route-card">
@@ -645,7 +645,7 @@
           <article class="route-card">
             <span class="kind">30385</span>
             <h3>NIP-73/external identifier assertion</h3>
-            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, employers, letting businesses, trading platforms, providers, and funders by their domains, venues by geohash cell, papers by DOI, flagged payees, product batches, hazards, relay sightings, relay probe readings, road hazard reports, and file sightings.</p>
+            <p>Relays, services, domains, NIP-05 names, packages, releases, maintainers, verifier subjects, marketplace identities, ecash mints, Lightning providers, agent tools, employers, letting businesses, trading platforms, providers, and funders by their domains, venues by geohash cell, papers by DOI, flagged payees, product batches, hazards, relay sightings, relay probe readings, road hazard reports, file sightings, and the questions of team pulses, forecasting panels, estimation rounds, and member surveys.</p>
             <p><code>aggregateIdentifierContributions</code></p>
           </article>
         </div>
@@ -748,6 +748,7 @@
             <a href="#statements">Statements</a>
             <a href="#machines">Machines</a>
             <a href="#providers">Providers</a>
+            <a href="#measurement">Measurement</a>
             <a href="#future">Future profiles</a>
           </nav>
 
@@ -1758,6 +1759,99 @@
                   <div class="requirement">Requires a DOI that names one version, the version's status checked before a score is shown, authors and conflicts kept out of the ring, coarse scores, collection that does not show the sender, and a governed process with a route to respond.</div>
                   <div class="case-links">
                     <a href="./research-paper-review/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="measurement" class="case-group">
+              <div class="group-head">
+                <h3>Measurement and pulses</h3>
+                <p>A team, a panel, or a roster reports a value and the median is published: answers to a monthly pulse, probabilities by round, estimates of an item of work, scores for a peer bonus, and responses to a survey. Teams and panels are small and their leads know their members, so every value stays visible to whoever knows the facts behind it, and a median is published only once well more members have taken part than the threshold.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Pulses</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Morale, safety-culture, and satisfaction pulses</h4>
+                  <p>A team answers the same few statements each month, such as whether its members could raise a safety concern without fear, and each statement's median is read as a trend.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / team, statement, and month, k 1068</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a subject for each statement and month, published for members to copy, the lead kept out of the ring and the collector role, well more answers than the threshold, coarse answers, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./team-pulses/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Forecasts</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Forecasting and Delphi panels</h4>
+                  <p>A panel of experts gives the probability that a published question resolves yes, round by round, without showing which expert gave which value.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / panel, question, and round, k 40009</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires each question published with its resolution criteria, a subject and a ring for each round, reasons kept out of the assertion, probabilities in steps of 10, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./forecasting-delphi-panels/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Estimates</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Estimation rounds</h4>
+                  <p>A team estimates an item of work, every member at once so that no estimate anchors the others, and publishes each round's median without the proof showing who gave which estimate.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / team, item, and round, k 1621</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a collector the team trusts that shows no estimate before the round closes, a new subject for each round, a fixed deck of points, and the median used to plan, not to judge.</div>
+                  <div class="case-links">
+                    <a href="./estimation-rounds/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Peer bonus</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Peer bonus scores</h4>
+                  <p>Teammates score how each of the others contributed in a bonus round, by the fresh key each enrolled in the ring, so one signature is set aside and a score needs four signers.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30382 / teammate's round key</span>
+                    <span>Helper: aggregateContributions</span>
+                  </div>
+                  <div class="requirement">Requires a ring of at least six round keys, a curator's list of whose key is whose kept within the team, each score collected on its own, coarse scores, and a bonus process that hears the teammate and never decides on the score alone.</div>
+                  <div class="case-links">
+                    <a href="./peer-bonus-scores/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Surveys</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Member surveys</h4>
+                  <p>Members of a roster respond to a survey, with one response per member to each question, and each question's median and number of responses are published.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / roster, survey, and question, k 40010</span>
+                    <span>Helper: aggregateIdentifierContributions</span>
+                  </div>
+                  <div class="requirement">Requires a subject for each question, published for members to copy, the first response kept for each key image, a roster small enough for one event, coarse responses, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./member-surveys/">Worked example</a>
                   </div>
                 </article>
               </div>
