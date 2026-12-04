@@ -1,3 +1,11 @@
+## 0.56.0 (2026-12-04)
+
+### Features
+
+- add five provider, place and paper use cases to the atlas (#115)
+
+
+
 ## 0.55.0 (2026-12-04)
 
 ### Features
