@@ -1,3 +1,11 @@
+## 0.54.5 (2026-12-04)
+
+### Bug Fixes
+
+- publish contributions in key-image order and metric tags in name order (#113)
+
+
+
 ## 0.54.4 (2026-12-04)
 
 ### Bug Fixes
