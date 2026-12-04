@@ -1,3 +1,11 @@
+## 0.57.0 (2026-12-04)
+
+### Features
+
+- add five measurement and pulse use cases to the atlas (#116)
+
+
+
 ## 0.56.0 (2026-12-04)
 
 ### Features
