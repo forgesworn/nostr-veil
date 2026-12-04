@@ -1,3 +1,11 @@
+## 0.57.1 (2026-12-04)
+
+### Bug Fixes
+
+- follow no redirect on the library's own NIP-05 document fetch (#117)
+
+
+
 ## 0.57.0 (2026-12-04)
 
 ### Features
