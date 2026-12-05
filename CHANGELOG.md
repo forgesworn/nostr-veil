@@ -1,3 +1,11 @@
+## 0.59.0 (2026-12-05)
+
+### Features
+
+- let a deployment require named circles and per-circle signers
+
+
+
 ## 0.58.0 (2026-12-05)
 
 ### Features
