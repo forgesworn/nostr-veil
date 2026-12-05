@@ -290,6 +290,38 @@ The shipped primitives cover these concrete shapes:
   members signed, not that no order was served; a count below the size of
   the ring shows that someone did not sign; and a confidence renewal counts
   renewals only, so withdrawal and absence read the same.
+- Judging and assessment: the medians of a contest's judges' scores of an
+  entry, by the id of the event the organiser publishes for it when a round's
+  judging opens (kind 30383), and of markers' marks of a submission under a
+  candidate number, by the id of the event the school publishes for it when a
+  round of marking opens (kind 30383), each in steps of 25; the median of the
+  answers of referees a candidate nominated, by the candidate's key outside
+  the ring (kind 30382), in steps of 50; and counts, each contribution bounded
+  to exactly 1 under `sum`, of the keys of a round's reviewer pool that stand
+  behind a referee report, and of entrant keys that stand behind a submission
+  judged without its author's name (kind 30383). A trimmed mean is a custom
+  aggregate every verifier must be given as code, so the contest profile pins
+  the median, which depends on the middle scores after sorting. One score
+  can move it. A contribution signs no time. The organiser or school keeps
+  the opening event private until judging or marking opens. Each round has
+  a new event and a new ring of fresh keys.
+  Double marking has two markers, below the threshold of three, so at least
+  three mark each submission, and in peer assessment each group of a cohort
+  marks only other groups' work. For reports assigned to one reviewer and
+  entries eligible to be solo, set and disclose a threshold of one before
+  checking the proof. A panel is small and often known, so every value stays
+  visible to whoever knows it, and the ring cannot show that a member with a
+  conflict stayed out. An author claims an anonymous entry by signing the same
+  subject again with the same ring key, from a circle of that key and the key
+  they claim under, formed with the scope of the entrants' circle, and
+  publishing it under the key they named: the claim's key image matches the
+  entry's. A claim reveals the entry-signing ring key that named the
+  claimant. Different named keys for the same entry and key image are
+  disputed. Co-authors can claim under different images. A claim can be
+  compelled, needs the ring key, and can help identify other authors when
+  combined with outside information. The
+  referees' ring is formed for one check, without the candidate's key, so
+  check that `proof.subjectInRing` is false.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles. A federation is checked
   over the events it is given: set the profile's `federation.minCircles` to

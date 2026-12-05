@@ -288,6 +288,11 @@ security boundary, and policy choices for one use case:
 | Circle liveness | Supported today | [circle liveness](./use-case-pages/circle-liveness.md) |
 | Confidence renewals | Supported today | [confidence renewals](./use-case-pages/confidence-renewals.md) |
 | Emergency pause calls | Supported today | [emergency pause calls](./use-case-pages/emergency-pause-calls.md) |
+| Competition and hackathon entries | Supported today | [competition and hackathon entries](./use-case-pages/competition-hackathon-entries.md) |
+| Blind marking and peer assessment | Supported today | [blind marking and peer assessment](./use-case-pages/blind-marking-peer-assessment.md) |
+| Referee reports with a proven reviewer pool | Supported today | [referee reports with a proven reviewer pool](./use-case-pages/referee-reports-reviewer-pool.md) |
+| Reference checks | Supported today | [reference checks](./use-case-pages/reference-checks.md) |
+| Anonymous entries, claimable later | Supported today | [anonymous entries, claimable later](./use-case-pages/claimable-anonymous-entries.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -1899,6 +1904,158 @@ Boundary: the council's cover holds only among the members who could have
 signed when the call opened, and a count published the moment it reaches the
 threshold shows when the last of them called. See
 [emergency pause calls](./use-case-pages/emergency-pause-calls.md).
+
+### Judging and assessment
+
+The next five profiles cover work that a small panel judges: contest judges
+scoring an entry, markers marking a submission, a reviewer standing behind a
+referee report, referees answering for a candidate, and entrants standing
+behind a submission they may claim later. The scores publish the median of
+coarse steps in `rank`, bound every contribution to a `rank` from 0 to 100 and
+require it, so aggregate with the same bound; the collector refuses any value
+off the steps. The report and entry profiles count signatures instead: each
+pins `sum` and bounds every contribution to exactly 1, so the count equals
+`distinctSigners`. Refuse a contribution that carries any other metric when
+collecting. The profile verifier refuses an assertion that holds a signed
+metric the profile does not list, unless the deployment policy names it in
+`metricPolicies`.
+
+A panel of judges, markers, or referees is small and often published, so a
+median over a few scores can be matched to its authors by anyone who knows the
+panel, and every value is public: coarse steps hide a value only from those
+who do not know the facts behind it. Publish a score only once well more
+members have scored than the threshold, and keep the ring larger than the
+number who score. The ring hides which member gave which score, a member with
+a conflict of interest included, so the proof cannot show that a member
+recused: take declared conflicts before scoring opens, and record recusals
+outside the proof. A score of a piece of work, or of a person, is the panel's
+opinion, not a finding, and personal data where whoever it is about can be
+identified. A ring key is a receipt: have each member use a fresh random key
+for each round, and destroy it once the values are collected, which protects
+those who took part only while those who did not destroy theirs too. Each
+round of judging, marking, or reviewing scores new events, so it is a new
+subject, and each round or check has a new ring of fresh keys.
+
+### Competition and hackathon entries
+
+- Use: kind 30383 event assertion.
+- Subject: the id of the event the organiser publishes for one entry when a
+  round's judging opens, naming the entry and holding a value drawn at random.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions`.
+- Metric: `rank` as a judge's score under the contest's criteria, in steps of
+  25, the median of the scores.
+- Proof: proof v2.
+
+A contest's judges score each entry, and the median is published. Contests
+often take a trimmed mean, which is a custom aggregate every verifier must be
+given as code. The profile pins the median, which depends on the middle
+scores after sorting. One judge can move it by changing which scores sit in
+the middle. A contribution signs no time, so judges score an
+event the organiser releases only when judging opens. The page's deployment
+raises the threshold to five.
+
+Boundary: an entrant who knows the panel, and how each judge sees its work,
+can match a value to a judge where few scored. See
+[competition and hackathon entries](./use-case-pages/competition-hackathon-entries.md).
+
+### Blind marking and peer assessment
+
+- Use: kind 30383 event assertion.
+- Subject: the id of the event the school publishes for one submission when a
+  round of marking opens, with its candidate number and the file's hash, and
+  no name.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions`.
+- Metric: `rank` as the band under the marking scheme, in steps of 25, the
+  median of the marks.
+- Proof: proof v2.
+
+Double marking has two markers, below the threshold of three, and each of two
+markers can read the other's mark, so at least three mark each submission:
+half as much marking again. A staff panel's ring is all the assessment's
+markers. In peer assessment the cohort is split into groups, and each group's
+ring marks only other groups' work, so no student marks their own. The page's
+deployment, for a group of a cohort, raises the threshold to five.
+
+Boundary: a mark is personal data about the student, so keep it with the
+school, and the proof cannot show who gave a mark, so a marker cannot be asked
+to explain theirs unless they choose to say. See
+[blind marking and peer assessment](./use-case-pages/blind-marking-peer-assessment.md).
+
+### Referee reports with a proven reviewer pool
+
+- Use: kind 30383 event assertion.
+- Subject: the report's event id.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`.
+- Metric: `rank` as a signature, exactly 1 per pool key that stands behind the
+  report.
+- Proof: proof v2.
+
+A reviewer signs their report from a ring of the round's whole reviewer pool,
+so readers can check that it came from the pool. The proof leaves the signing
+key anonymous within the pool. Set a threshold of one for a report the chair
+assigned to one reviewer. Set the threshold before checking the proof and
+publish it beside the report. A joint report has the profile's threshold of
+three.
+
+Boundary: the chair, which assigned the paper, knows who wrote each report,
+and anyone who knows which reviewers had a paper can narrow its reports to
+them. See
+[referee reports with a proven reviewer pool](./use-case-pages/referee-reports-reviewer-pool.md).
+
+### Reference checks
+
+- Use: kind 30382 user assertion.
+- Subject: the candidate's own key, outside the ring.
+- Canonical helper: `canonicalPubkeySubject`.
+- Helper: `contributeAssertion` and `aggregateContributions`.
+- Metric: `rank` as whether the referee would recommend the candidate for the
+  role, in steps of 50, the median of the answers.
+- Proof: proof v2.
+
+Referees the candidate nominated answer for a prospective employer, from a
+ring formed for the check of fresh keys the employer took from each referee.
+The page asks for at least five referees and raises the threshold to four, and
+the verifier checks that `proof.subjectInRing` is false.
+
+Boundary: the candidate nominated every referee, so every value is visible to
+it and hides only among the people it named. See
+[reference checks](./use-case-pages/reference-checks.md).
+
+### Anonymous entries, claimable later
+
+- Use: kind 30383 event assertion.
+- Subject: the submission's event id, posted under a throwaway key.
+- Canonical helper: `canonicalEventSubject`.
+- Helper: `contributeEventAssertion` and `aggregateEventContributions` with
+  `{ aggregate: 'sum' }`, from a circle created with the contest's own
+  `scope`.
+- Metric: `rank` as a signature, exactly 1 per entrant key that stands behind
+  the submission.
+- Proof: proof v2.
+
+Entrants stand behind their submissions from a ring of the entrants, so the
+work is judged without a name. To claim an entry later, its author signs the
+same subject again with the same ring key, from a circle of that key and the
+key they claim under, with the same scope, and publishes it under the key they
+named: the claim's key image matches the one the entry holds. The page's claim
+check accepts a claim only where both verify, the claim's ring is two keys, one
+from the entry's ring and the other its publisher, outside that ring, and its
+one signature's key image is in the entry. Set the threshold to one for
+submissions eligible to be solo under the contest rules before checking the
+proof.
+
+Boundary: a claim is a choice the author makes, and it can be compelled; a lost
+ring key can never claim, and a shared or stolen one can claim for someone
+else. A claim reveals the entry-signing ring key that named the claimant.
+Group valid claims by the accepted entry's id and key image, and resolve
+different named keys within a group under the contest rules. Co-authors can
+claim separately. Claims can help identify authors of unclaimed work when
+combined with other information. See
+[anonymous entries, claimable later](./use-case-pages/claimable-anonymous-entries.md).
 
 ## Future profiles
 
