@@ -296,8 +296,6 @@ function validateFederation(profile: UseCaseProfile, errors: string[]): void {
   if (field(profile, 'federation') === undefined) return
   if (!isPositiveInteger(field(field(profile, 'federation')!, 'minCircles'))) {
     errors.push('profile.federation.minCircles must be a positive integer')
-  } else if (field(field(profile, 'federation')!, 'minCircles') < 2) {
-    errors.push('profile.federation.minCircles must be at least 2 for a federation profile')
   }
   if (typeof field(field(profile, 'federation')!, 'requireScope') !== 'boolean') {
     errors.push('profile.federation.requireScope must be boolean')

@@ -19,8 +19,8 @@ interface ScopedEvent {
 
 /**
  * Verify a federation of Veil-enhanced NIP-85 events: several assertions about
- * the same subject, produced by different trust circles that share a federation
- * `scope`.
+ * the same subject, produced by one or more trust circles that share a
+ * federation `scope`.
  *
  * Each event is verified independently with {@link verifyProof}. A shared scope
  * makes one contributor's LSAG key image identical in every circle they belong
@@ -41,8 +41,8 @@ interface ScopedEvent {
  * and to the circles a policy names in `requiredCircleIds`.
  *
  * `verifyFederation` runs {@link verifyProof} on every event, so cost grows with
- * the event count and with each circle's ring size. A very large federation is
- * best verified in batches rather than in a single call.
+ * the event count and with each circle's ring size. For a distinct total, pass
+ * every assertion contributing to that total together.
  *
  * @param events - Aggregated Veil events ({@link aggregateContributions} output), signed or not
  * @param options - Forwarded to every {@link verifyProof} call: an aggregate function (needed only for events whose `veil-agg` tag is `custom`), or options such as `expectedKind`, which v1 proofs need since their signatures are not bound to the kind, and `rejectSubjectInRing`, which fails the federation when the subject is a member of any event's ring
@@ -51,7 +51,7 @@ interface ScopedEvent {
  * @example
  * const result = verifyFederation([circleAEvent, circleBEvent])
  * if (result.valid) {
- *   // distinct people, without double-counting anyone in both circles
+ *   // Distinct keys, with each key counted once across the two circles.
  *   console.log(`${result.distinctSigners} of ${result.totalSignatures} signatures are distinct`)
  * }
  */

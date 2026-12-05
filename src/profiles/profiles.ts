@@ -170,6 +170,100 @@ export const USER_REPUTATION_ABUSE_REPORTING_PROFILE = profile({
   }),
 })
 
+export const SHARDED_COUNTS_PROFILE = profile({
+  id: 'sharded-counts',
+  title: 'Sharded counts',
+  group: 'Governance',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 5,
+  maxAgeSeconds: 300,
+  aggregate: 'sum',
+  metrics: [{
+    name: 'rank',
+    meaning: 'Number of participating keys in this shard. Each contribution is exactly 1. The combined count is the federation’s distinct signer count.',
+    direction: 'count',
+    contribution: yesOnly,
+  }],
+  federation: {
+    minCircles: 1,
+    requireScope: true,
+    minSignersPerCircle: 2,
+  },
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Require one signed assertion per appointed shard publisher, for one circle, the expected count subject and its scope.',
+  ],
+  ...safety({
+    proofClaims: [
+      'Each shard verifies independently with its full roster. The shared scope lets the verifier count each signing key once across the supplied shards.',
+    ],
+    proofLimitations: [
+      'The count covers the assertions supplied. A publisher can omit a contribution, and repeated key images show signing overlap between shards.',
+      'Splitting the transport does not reduce the total signature verification work or hide the roster.',
+    ],
+    recommendedActions: [
+      'Show the verified distinct signer count only after all appointed publishers’ assertions verify. Save their event ids with the result.',
+    ],
+    requiredControls: [
+      {
+        risk: 'A missing shard, a replacement under the same event address, or an event larger than a relay will accept.',
+        control: 'Use one publisher per shard, pin the roster and complete publisher set, enforce the relay byte limit, and keep the accepted final event ids.',
+      },
+    ],
+  }),
+})
+
+export const ROLLING_ROSTERS_PROFILE = profile({
+  id: 'rolling-rosters',
+  title: 'Rolling rosters',
+  group: 'Governance',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 5,
+  maxAgeSeconds: 900,
+  aggregate: 'sum',
+  metrics: [{
+    name: 'rank',
+    meaning: 'Number of participating keys in one authorised roster snapshot. Each contribution is exactly 1. The round’s count is the federation’s distinct signer count.',
+    direction: 'count',
+    contribution: yesOnly,
+  }],
+  federation: {
+    minCircles: 2,
+    requireScope: true,
+    minSignersPerCircle: 2,
+  },
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Require a final assertion from each authorised roster snapshot and its appointed publisher for this round.',
+  ],
+  ...safety({
+    proofClaims: [
+      'The accepted roster snapshots contributed to one round. A key retained across snapshots counts once when it signs in both under the round’s shared scope.',
+    ],
+    proofLimitations: [
+      'The result counts participation across authorised snapshots. Present-day eligibility and any removal or revocation depend on the roster operator.',
+      'Public rings expose roster changes, and repeated key images expose overlap in signing. Small intersections can identify a signer.',
+    ],
+    recommendedActions: [
+      'Keep both approved snapshots and their final event ids with the round total. Use a new round when an earlier roster can no longer be accepted.',
+    ],
+    requiredControls: [
+      {
+        risk: 'An unapproved snapshot, removed key, or replacement assertion changes what the total means.',
+        control: 'Approve each roster and publisher for the round, require every named snapshot, and close and reissue the round under a new subject and scope if prior eligibility is withdrawn.',
+      },
+    ],
+  }),
+})
+
 export const PRIVACY_PRESERVING_ONBOARDING_PROFILE = profile({
   id: 'privacy-preserving-onboarding',
   title: 'Privacy-preserving onboarding',
@@ -4988,6 +5082,8 @@ export const USE_CASE_PROFILES = [
   REFERENCE_CHECKS_PROFILE,
   CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE,
   COALITION_HEAD_COUNTS_PROFILE,
+  SHARDED_COUNTS_PROFILE,
+  ROLLING_ROSTERS_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

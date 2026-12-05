@@ -55,6 +55,7 @@ export interface MetricProfile {
 }
 
 export interface FederationProfile {
+  /** The number of distinct circles required. Use 1 to combine assertions from one circle. */
   minCircles: number
   requireScope: boolean
   /**

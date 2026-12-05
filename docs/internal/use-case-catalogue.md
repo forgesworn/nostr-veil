@@ -538,8 +538,8 @@ see that one contributor signed in several circles.
 | Coalition head-counts | The rosters of several organisations | Atlas: scoped count of keys confirming participation in a signed roll call, with required rosters, a minimum per circle, and dedicated publishers | Overlap is visible and small roster intersections can identify signers |
 | Chapters or regions voting on one motion | One circle per chapter | Ready | bounds |
 | Cross-faction agreement: a threshold from each of two or more circles that usually disagree | One circle per viewpoint | Ready. Verify each circle's event alone, then require all of them. No shared scope is needed unless overlap matters | curation: who defines the factions |
-| Rolling rosters: members join and the one-per-member rule survives | Successive rosters under one scope | Ready (run) | Old and new rosters are both public |
-| Sharded counts: several events, each under the relay limit | One scoped circle with several publishers | Ready (run) | size: total verification time is unchanged. Splitting into sub-circles instead shrinks the anonymity set to the shard |
+| Rolling rosters: members join and the one-per-member rule survives | Successive rosters under one scope | Atlas: [rolling rosters](../use-case-pages/rolling-rosters.md) requires both approved snapshots and their assigned publishers | Old and new rosters are both public |
+| Sharded counts: several events, each under the relay limit | One scoped circle with several publishers | Atlas: [sharded counts](../use-case-pages/sharded-counts.md) checks the whole publisher set and counts distinct keys across events from the same full ring | size: verification still reads every signature and every assertion repeats the full ring |
 | Self-published contributions: each member publishes a one-signer event and there is no aggregator | One scoped circle | Ready for counting (run). Extension to combine the values | Each event repeats the ring, so the total size grows. Nobody chooses what to include, which removes that part of limit 5; anyone can still republish an event under a new timestamp |
 
 ### P11. Periodic liveness and canaries

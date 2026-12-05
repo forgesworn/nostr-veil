@@ -235,6 +235,18 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'sharded-counts',
+    file: 'sharded-counts.md',
+    group: 'Governance',
+    status: 'Supported today',
+  },
+  {
+    slug: 'rolling-rosters',
+    file: 'rolling-rosters.md',
+    group: 'Governance',
+    status: 'Supported today',
+  },
+  {
     slug: 'grant-funding-proposal-review',
     file: 'grant-funding-proposal-review.md',
     group: 'Governance',
@@ -946,8 +958,9 @@ function renderRelayEvidence(useCase, relayReport) {
   const relayCheck = useCase.relayCheck
   if (relayReport === undefined || relayCheck === undefined) return ''
 
+  const { circleCount } = relayCheck.proof
   const proofDetails = relayCheck.proof.threshold === undefined
-    ? `${relayCheck.proof.distinctSigners} distinct signers across ${relayCheck.proof.circleCount} circles`
+    ? `${relayCheck.proof.distinctSigners} distinct signers across ${circleCount} ${circleCount === 1 ? 'circle' : 'circles'}`
     : `${relayCheck.proof.distinctSigners}/${relayCheck.proof.threshold} threshold from a ${relayCheck.proof.circleSize}-member ring`
   const checks = [
     ['Canonical example passes locally', relayCheck.checks.localExample],
