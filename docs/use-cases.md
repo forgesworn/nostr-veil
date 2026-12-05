@@ -604,6 +604,13 @@ In production, require `companionEvidence` such as `list-revision-fetch`,
   `reports_cnt_recd` alongside it, and its verifier refuses an assertion that
   holds any other signed metric unless the deployment policy names it in
   `metricPolicies`.
+- Circles: a federation is checked over the assertions it is given. Where every
+  circle the policy accepts must take part, set the profile's
+  `federation.minCircles` to the number of circles it accepts. To require
+  named circles, list them in the policy's `requiredCircleIds`, with their
+  publishers in `acceptedPublishers`, so that only the named publishers'
+  assertions count. To hold each circle to its own number of signers, set
+  `federation.minSignersPerCircle` in the profile.
 
 Federation is for "count distinct people across several circles". If one person
 belongs to three circles, their scoped key image is the same in all three, so

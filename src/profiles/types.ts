@@ -57,6 +57,19 @@ export interface MetricProfile {
 export interface FederationProfile {
   minCircles: number
   requireScope: boolean
+  /**
+   * The distinct signers each event of the federation must have on its own,
+   * with one set aside where the subject is a member of that event's ring.
+   * Where any signer of an event gives the profile's first-listed metric, as
+   * many must give it, so that no circle's value for it rests on fewer
+   * members; an event that gives it from no one publishes no value for it.
+   * Each event is held to it apart, so a member of two circles counts in
+   * each, and two events from one circle are each held to it. Left out, no
+   * event is held to a number of its own, and only the federation's total is
+   * checked, as before: that is not the same as 1, which still sets aside a
+   * lone signer who may be the subject. A positive integer.
+   */
+  minSignersPerCircle?: number
 }
 
 export interface UseCaseRequiredControl {
@@ -91,7 +104,8 @@ export interface UseCaseProfile {
    * metric first: the profile verifier requires at least the signer threshold
    * of distinct signers to give the first-listed metric, with one set aside
    * where the subject is a ring member, and across a federation counts each
-   * member once.
+   * member once. Where the federation sets `minSignersPerCircle`, each
+   * circle's event that gives the metric is held to that number as well.
    */
   metrics: MetricProfile[]
   federation?: FederationProfile
@@ -160,6 +174,14 @@ export interface VerifyUseCaseProfileOptions {
    */
   minDistinctSigners?: number
   now?: number
+  /**
+   * Circles that must each present an event: one whose ring names the circle.
+   * Each circle named here that no event's ring names is reported as
+   * `federation.circle_missing`. Name only circles the deployment accepts, as
+   * an event from any other is turned away. `verifyDeploymentPolicy` passes
+   * the policy's `requiredCircleIds`. Read once, as given.
+   */
+  requiredCircleIds?: Iterable<string>
   requireKnownCircle?: boolean
 }
 

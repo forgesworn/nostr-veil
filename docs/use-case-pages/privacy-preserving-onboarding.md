@@ -98,6 +98,13 @@ event that another client, relay, or community can use as an input to policy.
   is denied; under a profile that lists another metric first, the cap applies as
   stated. To go no higher than manual review whenever circles' bands differ,
   compare the ranks in the result's `deployment.deployment.metrics` yourself.
+- Under a federation profile, decide which circles must each vouch. Where every
+  circle the policy accepts must, set the profile's `federation.minCircles` to
+  the number of circles it accepts; to require named circles, list them in the
+  policy's `requiredCircleIds`, with their publishers in `acceptedPublishers`,
+  so that only the named publishers' vouches count. Where each circle must
+  meet its own number of signers, set `federation.minSignersPerCircle` in the
+  profile.
 
 ## Operational requirements
 

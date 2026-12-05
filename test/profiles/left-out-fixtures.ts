@@ -48,6 +48,9 @@ export const circleA = createTrustCircle([K.a1.pub, K.a2.pub, K.a3.pub])
 export const circleB = createTrustCircle([K.b1.pub, K.b2.pub, K.b3.pub])
 const fed1 = createTrustCircle([K.a1.pub, K.a2.pub, K.a3.pub], { scope: 'fed' })
 const fed2 = createTrustCircle([K.c1.pub, K.c2.pub, K.c3.pub], { scope: 'fed' })
+export const fedCircleIds = [fed1.circleId, fed2.circleId]
+/** The federated profile, with a number of signers for each circle */
+export const FED_PER_CIRCLE = { ...FED, federation: { ...FED.federation!, minSignersPerCircle: 2 } }
 const indexIn = (circle: TrustCircle, k: Key) => circle.members.indexOf(k.pub)
 const A3 = [K.a1, K.a2, K.a3]
 
@@ -109,6 +112,8 @@ export const policies = {
   unsignedOk: createDeploymentPolicy(ADMISSION, { ...gate, acceptedCircleIds: [circleA.circleId] }),
   tally: createDeploymentPolicy(TALLY, { expectedSubject: MOTION, now: NOW, acceptedCircleIds: [circleA.circleId], acceptedPublishers: [K.publisher.pub] }),
   fed: createDeploymentPolicy(FED, { ...gate, acceptedCircleIds: [fed1.circleId, fed2.circleId], acceptedPublishers: [K.publisher.pub] }),
+  // Both federation circle fields
+  fedCircles: createDeploymentPolicy(FED_PER_CIRCLE, { ...gate, acceptedCircleIds: [fed1.circleId, fed2.circleId], acceptedPublishers: [K.publisher.pub], requiredCircleIds: [fed1.circleId, fed2.circleId] }),
   evidence: createDeploymentPolicy(ADMISSION, { ...gate, acceptedCircleIds: [circleA.circleId], acceptedPublishers: [K.publisher.pub], companionEvidence: packageReleaseCompanionEvidenceRequirements(PKG) }),
   // Signatures required, and no metric policy, so a decision reads no rank of its own
   sigOnly: createDeploymentPolicy(ADMISSION, { ...gate, acceptedCircleIds: [circleA.circleId], requireNostrSignature: true }),
@@ -128,6 +133,8 @@ export const bundles = {
   tally: bundle(policies.tally),
   evidence: bundle(policies.evidence),
   sigOnly: bundle(policies.sigOnly),
+  fed: bundle(policies.fed),
+  fedCircles: bundle(policies.fedCircles),
 }
 
 const challenge = (issuedAt: number, expiresAt: number) => createAdmissionChallenge({ applicantPubkey: S, audience: 'relay.example', issuedAt, expiresAt, nonce: '5a'.repeat(32) })

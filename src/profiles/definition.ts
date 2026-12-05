@@ -302,6 +302,10 @@ function validateFederation(profile: UseCaseProfile, errors: string[]): void {
   if (typeof field(field(profile, 'federation')!, 'requireScope') !== 'boolean') {
     errors.push('profile.federation.requireScope must be boolean')
   }
+  const perCircle: unknown = field(field(profile, 'federation')!, 'minSignersPerCircle')
+  if (perCircle !== undefined && !isPositiveInteger(perCircle as number)) {
+    errors.push('profile.federation.minSignersPerCircle must be a positive integer')
+  }
 }
 
 function containsAny(text: string, needles: readonly string[]): boolean {

@@ -138,6 +138,22 @@ export interface CreateDeploymentPolicyOptions {
    * whether or not this is set, unless `metricPolicies` names it.
    */
   rejectUnknownMetrics?: boolean
+  /**
+   * Circles that must each present an assertion, for a profile with a
+   * federation: a list of circle ids, each one the policy accepts. An
+   * assertion set that holds none from a circle named here is rejected as
+   * `federation.circle_missing`. Left out, the federation is checked over the
+   * assertions it is given, held to the profile's `minCircles`.
+   *
+   * Naming it requires `acceptedPublishers`, so that only the named
+   * publishers' assertions count. Taken as plain data, as `metricPolicies`
+   * is: a proxy over a plain list is read through its descriptors, and a
+   * `Map`, a `Set`, a class instance, a list from another realm, a list with
+   * a gap or an entry given through a getter is refused. A bundle signed from
+   * a policy that names it is written as version 2, which verifiers before
+   * this field refuse.
+   */
+  requiredCircleIds?: readonly string[]
   requireNostrSignature?: boolean
 }
 
@@ -162,6 +178,8 @@ export interface UseCaseDeploymentPolicy {
   minDistinctSigners: number
   profile: UseCaseProfile
   rejectUnknownMetrics: boolean
+  /** Present only when the deployment names circles that must each present an assertion. */
+  requiredCircleIds?: readonly string[]
   requireNostrSignature: boolean
 }
 
@@ -367,6 +385,8 @@ function cloneCompanionEvidenceRequirements(
   return Object.freeze(cloned)
 }
 
+const HEX64_PATTERN = /^[0-9a-f]{64}$/u
+
 function assertHex64(value: string, label: string): void {
   if (!/^[0-9a-f]{64}$/.test(value)) {
     throw new Error(`${label} must be a 64-character lowercase hex string`)
@@ -427,6 +447,48 @@ function acceptedCircleIds(ids: readonly string[]): readonly string[] {
   })
 
   return Object.freeze(cloned)
+}
+
+/**
+ * The circles that must each present an assertion, read once as plain data,
+ * as the builder reads its maps, so the list stored is the list checked. Left
+ * out, or null, none is required. The profile must have a federation, as a
+ * profile without one takes a single assertion; the policy must name its
+ * accepted publishers; and each entry must be a circle the policy accepts as
+ * it is made, named once.
+ */
+function checkedRequiredCircleIds(
+  ids: unknown,
+  profile: UseCaseProfile,
+  accepted: readonly string[],
+  publishers: readonly string[] | undefined,
+): readonly string[] | undefined {
+  if (ids === undefined || ids === null) return undefined
+  const read = plainCopy(ids, 'requiredCircleIds', new Set(), 0, plainRules({ root: 'requiredCircleIds', anyNumber: true }))
+  if (isProblem(read)) throw new Error(`requiredCircleIds must be plain data: ${read.problem}`)
+  const list = read.copy
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error('requiredCircleIds must be a list of at least one circle id')
+  }
+  if (field(profile, 'federation') === undefined) {
+    throw new Error('requiredCircleIds needs a profile with a federation: a profile without one takes a single assertion')
+  }
+  if (publishers === undefined) {
+    throw new Error('requiredCircleIds needs acceptedPublishers, so that only the named publishers\' assertions count')
+  }
+  const acceptedSet = new Set(accepted)
+  const seen = new Set<string>()
+  list.forEach((id, index) => {
+    // A pattern is tested only against a string: a list holding one id would
+    // otherwise be read as that id
+    if (typeof id !== 'string' || !HEX64_PATTERN.test(id)) {
+      throw new Error(`requiredCircleIds[${index}] must be a 64-character lowercase hex string`)
+    }
+    if (seen.has(id)) throw new Error(`requiredCircleIds[${index}] is duplicated`)
+    if (!acceptedSet.has(id)) throw new Error(`requiredCircleIds[${index}] is not a circle the policy accepts`)
+    seen.add(id)
+  })
+  return Object.freeze(list as string[])
 }
 
 function optionalAcceptedCircleIds(ids: readonly string[] | undefined): readonly string[] {
@@ -534,6 +596,12 @@ export function createDeploymentPolicy(
   if (acceptedPublishers !== undefined && field(options, 'requireNostrSignature') === false) {
     throw new Error('requireNostrSignature cannot be false when acceptedPublishers is set: an unsigned event has no publisher')
   }
+  const requiredCircleIds = checkedRequiredCircleIds(
+    field(options, 'requiredCircleIds'),
+    profile,
+    circleResolution.acceptedCircleIds,
+    acceptedPublishers,
+  )
   const expectedSubjectTagValue = field(options, 'expectedSubjectTagValue')
 
   const policy: UseCaseDeploymentPolicy = Object.freeze({
@@ -553,6 +621,7 @@ export function createDeploymentPolicy(
     minDistinctSigners,
     profile,
     rejectUnknownMetrics: field(options, 'rejectUnknownMetrics') ?? false,
+    ...(requiredCircleIds === undefined ? {} : { requiredCircleIds }),
     requireNostrSignature: acceptedPublishers !== undefined || (field(options, 'requireNostrSignature') ?? false),
   })
   // The verifier checks the shape of every policy it reads. A policy it would
@@ -939,6 +1008,8 @@ export function verifyDeploymentPolicy(
     minDistinctSigners: field(policy, 'minDistinctSigners'),
     now: field(options, 'now'),
     ...(field(options, 'limits') === undefined ? {} : { limits: field(options, 'limits') }),
+    // Checked for shape above: a list of strings, where it is given
+    ...(field(policy, 'requiredCircleIds') === undefined ? {} : { requiredCircleIds: field(policy, 'requiredCircleIds') }),
   })
   // An event over a limit, or every event under a limit that is not one, was
   // turned away by the profile verifier before its tags were read, and none of

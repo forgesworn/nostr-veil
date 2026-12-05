@@ -311,6 +311,7 @@ function verifyEvent(
   proofCircles: Set<string> | undefined,
   proofSettings: () => ProofSettings,
   minDistinctSigners: number | undefined,
+  minSignersPerCircle: number | undefined,
   now: number | undefined,
   maxAgeSeconds: number | undefined,
   maxFutureSeconds: number | undefined,
@@ -427,6 +428,30 @@ function verifyEvent(
       raise('proof.threshold_not_met', setAside
         ? `has fewer than ${minDistinctSigners} distinct signers giving "${primary}" once one is set aside, as the subject is a ring member and may have signed`
         : `has fewer than ${minDistinctSigners} distinct signers giving "${primary}"`)
+    }
+  }
+
+  // In a federation whose profile sets a number for each circle, each event
+  // whose proof verified is held to it on its own: its distinct signers, with
+  // one set aside where the subject is a member of this event's ring, and,
+  // where any of them gives the first-listed metric, those who give it, so
+  // that no circle's value for it rests on fewer members. An event that gives
+  // it from no one publishes no value for it, and the federation's count of
+  // those who give it, below, still holds. Counted within the event, so a
+  // member of two circles counts in each.
+  if (field(profile, 'federation') !== undefined && minSignersPerCircle !== undefined && proof.valid) {
+    const signers = setAside ? proof.independentSigners : proof.distinctSigners
+    if (signers < minSignersPerCircle) {
+      raise('proof.threshold_not_met', setAside
+        ? `has fewer than ${minSignersPerCircle} distinct signers once one is set aside, as the subject is a ring member and may have signed, the least each circle must have`
+        : `has fewer than ${minSignersPerCircle} distinct signers, the least each circle must have`)
+    } else if (primary !== undefined) {
+      const giving = signed.filter(item => Object.hasOwn(item.metrics, primary)).length
+      if (giving > 0 && (setAside ? Math.max(0, giving - 1) : giving) < minSignersPerCircle) {
+        raise('proof.threshold_not_met', setAside
+          ? `has fewer than ${minSignersPerCircle} distinct signers giving "${primary}" once one is set aside, as the subject is a ring member and may have signed, the least each circle must have`
+          : `has fewer than ${minSignersPerCircle} distinct signers giving "${primary}", the least each circle must have`)
+      }
     }
   }
 
@@ -598,6 +623,7 @@ export function verifyUseCaseProfile(
   const now = verificationTime(field(options, 'now'))
   if (now === undefined) found.add('verification.now_invalid', NOW_INVALID)
   const minDistinctSigners = minDistinctSignersFrom(profile, options, found)
+  const minSignersPerCircle = perCircleSignersFrom(profile, found)
   const maxAgeSeconds = maxAgeSecondsFrom(profile, options, found)
   const maxFutureSeconds = maxFutureSecondsFrom(options, maxAgeSeconds, found)
   const knownMetrics = knownMetricNames(profile, options)
@@ -618,6 +644,7 @@ export function verifyUseCaseProfile(
       proofCircles,
       proofSettings,
       minDistinctSigners,
+      minSignersPerCircle,
       now,
       maxAgeSeconds,
       maxFutureSeconds,
@@ -696,6 +723,21 @@ export function verifyUseCaseProfile(
     }
   }
 
+  // Each circle the caller requires must present an event: one whose ring
+  // names it. An event that names it and fails is reported for what it fails.
+  // Under a limit that is not one no event was read, and nothing is said of
+  // the circles.
+  if (limitsError === undefined) {
+    const required = requiredCircles(options)
+    const named = new Set(verifiedEvents.map(item => item.circleId).filter((id): id is string => id !== null))
+    const reported = new Set<unknown>()
+    required.forEach((id, index) => {
+      if (reported.has(id) || (typeof id === 'string' && named.has(id))) return
+      reported.add(id)
+      found.add('federation.circle_missing', `federation has no event from required circle ${shown(id)}`, `requiredCircleIds[${index}]`)
+    })
+  }
+
   return {
     valid: found.length === 0,
     errors: found.errors,
@@ -704,4 +746,41 @@ export function verifyUseCaseProfile(
     federation,
     profile,
   }
+}
+
+/**
+ * The number each event of a federation must reach on its own, or undefined
+ * where the profile sets none. The profile's fields have been checked, and
+ * this read is checked again, so that a value read once more cannot pass the
+ * check and then be another: one that is not a positive integer is reported
+ * as the field check reports it, and no event is held to it.
+ */
+function perCircleSignersFrom(profile: UseCaseProfile, found: CodedErrors): number | undefined {
+  const federation: unknown = field(profile, 'federation')
+  if (federation === null || typeof federation !== 'object') return undefined
+  const value: unknown = field(federation, 'minSignersPerCircle')
+  if (value === undefined) return undefined
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    found.add('profile.field_invalid', 'profile.federation.minSignersPerCircle must be a positive integer', 'profile.federation.minSignersPerCircle')
+    return undefined
+  }
+  return value
+}
+
+/**
+ * The circles that must each present an event, read once, as given. Of a list,
+ * each of its own entries: a gap names no circle, and is not read through the
+ * prototypes. Any other iterable is read through, and a string, or anything
+ * else, is one entry. Left out, none.
+ */
+function requiredCircles(options: VerifyUseCaseProfileOptions): unknown[] {
+  const given: unknown = field(options, 'requiredCircleIds')
+  if (given === undefined) return []
+  if (Array.isArray(given)) {
+    return Array.from({ length: given.length }, (_, index) => (Object.hasOwn(given, index) ? given[index] as unknown : undefined))
+  }
+  if (given !== null && typeof given === 'object' && typeof (given as { [Symbol.iterator]?: unknown })[Symbol.iterator] === 'function') {
+    return [...(given as Iterable<unknown>)]
+  }
+  return [given]
 }

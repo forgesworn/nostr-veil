@@ -189,7 +189,10 @@ six production-shaped flows:
   addressable list, accepted review circle, rank, and count-like corroboration
   metric pass policy, and the list revision/sample/correction checks pass;
 - federated moderation review: use cross-circle evidence to queue human review,
-  not to auto-ban;
+  not to auto-ban; name the circles that must each take part in the policy's
+  `requiredCircleIds`, with their publishers in `acceptedPublishers`, or set
+  the profile's `minCircles` to the number of circles accepted, and set
+  `minSignersPerCircle` where each circle must meet its own number of signers;
 - relay/community admission: feed the score into a separate admission and rate
   limit system.
 
@@ -238,7 +241,12 @@ A production verifier should reject, or move to manual review, when:
 - the policy names its publishers and the event was signed by another key, or
   the list of publishers is empty or malformed;
 - a federation has too few circles, mixed scopes, or overlapping contributors
-  counted incorrectly.
+  counted incorrectly, holds no assertion from a circle the policy requires, or
+  holds a circle's assertion with fewer signers than the profile's per-circle
+  number;
+- a bundle whose policy uses `requiredCircleIds` or `minSignersPerCircle` is
+  version 1, or a verifier that does not read those fields was given a version
+  2 bundle;
 - an admission challenge is expired, replayed, for the wrong audience, or signed
   by a pubkey that does not match the vouched applicant.
 
