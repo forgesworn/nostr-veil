@@ -1,3 +1,11 @@
+## 0.63.0 (2026-12-05)
+
+### Features
+
+- verify holder-bound credential co-signing
+
+
+
 ## 0.62.0 (2026-12-05)
 
 ### Features
