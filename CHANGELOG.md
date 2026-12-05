@@ -1,3 +1,11 @@
+## 0.60.0 (2026-12-05)
+
+### Features
+
+- add five judging and assessment use cases to the atlas
+
+
+
 ## 0.59.0 (2026-12-05)
 
 ### Features
