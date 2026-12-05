@@ -789,8 +789,8 @@ export const GRANT_FUNDING_PROPOSAL_REVIEW_PROFILE = profile({
 export const ANONYMOUS_CREDENTIAL_ATTESTATION_COSIGNING_PROFILE = profile({
   id: 'anonymous-credential-attestation-cosigning',
   title: 'Anonymous credential or attestation co-signing',
-  group: 'Future profiles',
-  status: 'profile-needed',
+  group: 'People',
+  status: 'supported',
   kind: NIP85_KINDS.EVENT,
   subjectTag: 'e',
   subjectFormats: ['event'],
@@ -800,22 +800,22 @@ export const ANONYMOUS_CREDENTIAL_ATTESTATION_COSIGNING_PROFILE = profile({
   metrics: [rankMetric],
   failurePolicy: [
     ...commonFailurePolicy,
-    'Treat this as today\'s proof building block until the credential endorsement profile is final.',
+    'Require a current issuer-signed credential of the configured class, a holder-signed request, and a one-time challenge before accepting the presentation.',
   ],
   ...safety({
     proofClaims: [
-      'The accepted circle can provide an anonymous threshold signal about a credential or attestation event.',
+      'An accepted circle endorsed the exact event id of the credential or attestation while keeping the contributing keys hidden within the ring.',
     ],
     proofLimitations: [
-      'It is not yet a complete credential issuance, disclosure, revocation, or holder-binding protocol.',
+      'The proof covers the endorsement. Credential issuance, the holder key and current credential state are checked by the application.',
     ],
     recommendedActions: [
-      'Use this only as a building block until the credential endorsement profile, holder flow, and revocation model are defined.',
+      'Verify the NIP-VA credential and its endorsement with the holder-signed presentation before relying on the credential class.',
     ],
     requiredControls: [
       {
         risk: 'A threshold signal can be mistaken for a complete anonymous credential.',
-        control: 'Define issuer trust, holder binding, selective disclosure, expiry, revocation, replay protection, and verifier challenge flow.',
+        control: 'Pin the issuer, class, circles and publishers. Read the current record from an issuer-authoritative source and consume the holder’s challenge atomically.',
       },
     ],
   }),

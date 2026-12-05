@@ -238,6 +238,7 @@ security boundary, and policy choices for one use case:
 | Concerns about a maintainer or a key | Supported today | [concerns about a maintainer or a key](./use-case-pages/maintainer-key-concerns.md) |
 | NIP-05, domain, and service-provider trust | Supported today | [NIP-05 and domain trust](./use-case-pages/nip05-domain-service-provider-trust.md) |
 | Verifier and issuer legitimacy | Supported today | [verifier and issuer legitimacy](./use-case-pages/verifier-issuer-legitimacy.md) |
+| Anonymous credential or attestation co-signing for direct NIP-VA credentials | Supported today | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Community list, labeler, and moderation-list reputation | Supported today | [list, labeler, and moderation-list reputation](./use-case-pages/list-labeler-moderation-list-reputation.md) |
 | Federated moderation | Supported today | [federated moderation](./use-case-pages/federated-moderation.md) |
 | Coalition head-counts | Supported today | [coalition head-counts](./use-case-pages/coalition-head-counts.md) |
@@ -296,7 +297,6 @@ security boundary, and policy choices for one use case:
 | Referee reports with a proven reviewer pool | Supported today | [referee reports with a proven reviewer pool](./use-case-pages/referee-reports-reviewer-pool.md) |
 | Reference checks | Supported today | [reference checks](./use-case-pages/reference-checks.md) |
 | Anonymous entries, claimable later | Supported today | [anonymous entries, claimable later](./use-case-pages/claimable-anonymous-entries.md) |
-| Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
 
@@ -576,6 +576,14 @@ credential ceremony correctly or that an issued credential is true. Cover that
 with verifier onboarding, audit, holder binding, challenge/presentation,
 expiry, revocation, appeals, and incident response. nostr-veil carries the
 anonymous threshold legitimacy signal for the verifier subject.
+
+### Anonymous credential or attestation co-signing
+
+An accepted circle endorses the exact event id of an issuer-signed, direct
+NIP-VA credential. A verifier checks that endorsement together with the issuer's
+current record and a NIP-98 request signed by the credential's holder. The app
+pins the issuer and class and atomically consumes the verifier-issued challenge.
+See [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md).
 
 ### Community list, labeler, and moderation-list reputation
 
@@ -2089,16 +2097,6 @@ combined with other information. See
 
 These are good fits for the design, but nostr-veil does not ship the whole
 workflow yet.
-
-### Anonymous credential or attestation co-signing
-
-Today, a circle can score an event or addressable attestation with a NIP-85
-assertion. That is enough to say "this circle rated this attestation highly".
-
-A full anonymous endorsement profile needs an agreed event format for
-credentials or attestations, including holder binding, what is being endorsed,
-expiry, revocation, and presentation rules. Once that exists, proof v2 gives
-the binding needed to keep the endorsement tied to the intended subject.
 
 ### Relay or community admission
 

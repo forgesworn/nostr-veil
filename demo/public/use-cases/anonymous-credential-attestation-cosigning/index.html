@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Anonymous credential or attestation co-signing | nostr-veil use cases</title>
-  <meta name="description" content="This is a future profile. nostr-veil can already attach an anonymous threshold-backed score to a credential or attestation event, but it does not yet define the credential format, endorsement semantics, expiry, revocation, or presentation rules." />
+  <meta name="description" content="An issuer signs a holder-bound NIP-VA credential. An accepted circle endorses its exact event id with a proof v2 assertion. The verifier checks the current credential and a private holder-signed request before accepting the assertion." />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="Anonymous credential or attestation co-signing" />
-  <meta property="og:description" content="This is a future profile. nostr-veil can already attach an anonymous threshold-backed score to a credential or attestation event, but it does not yet define the credential format, endorsement semantics, expiry, revocation, or presentation rules." />
+  <meta property="og:description" content="An issuer signs a holder-bound NIP-VA credential. An accepted circle endorses its exact event id with a proof v2 assertion. The verifier checks the current credential and a private holder-signed request before accepting the assertion." />
   <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
@@ -643,16 +643,16 @@
     <section class="hero">
       <div class="wrap hero-inner">
         <div>
-          <span class="eyebrow">Future profiles</span>
+          <span class="eyebrow">People</span>
           <h1>Anonymous credential or attestation co-signing</h1>
-          <p>This is a future profile. nostr-veil can already attach an anonymous threshold-backed score to a credential or attestation event, but it does not yet define the credential format, endorsement semantics, expiry, revocation, or presentation rules.</p>
+          <p>An issuer signs a holder-bound NIP-VA credential. An accepted circle endorses its exact event id with a proof v2 assertion. The verifier checks the current credential and a private holder-signed request before accepting the assertion.</p>
           <div class="button-row">
             <a class="button primary" href="#worked-example">Jump to worked example</a>
             <a class="button" href="../">Back to atlas</a>
           </div>
         </div>
         <aside class="status-panel" aria-label="Use-case status">
-          <span class="status-pill future">Profile needed</span>
+          <span class="status-pill today">Supported today</span>
           <dl>
             <div>
               <dt>Includes</dt>
@@ -660,7 +660,7 @@
             </div>
             <div>
               <dt>Profile</dt>
-              <dd>Future profiles</dd>
+              <dd>People</dd>
             </div>
             <div>
               <dt>Pages</dt>
@@ -675,6 +675,7 @@
       <nav class="side-nav" aria-label="All use cases">
         <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
 <a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../anonymous-credential-attestation-cosigning/" aria-current="page">Anonymous credential or attestation co-signing</a>
 <a href="../community-moderator-review/">Community moderators and admins</a>
 <a href="../employer-staff-review/">Employers</a>
 <a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
@@ -745,21 +746,19 @@
 <a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
-<a href="../anonymous-credential-attestation-cosigning/" aria-current="page">Anonymous credential or attestation co-signing</a>
 <a href="../relay-community-admission/">Relay or community admission</a>
 <a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
       </nav>
       <article>
-        <p>This is a future profile. nostr-veil can already attach an anonymous threshold-backed score to a credential or attestation event, but it does not yet define the credential format, endorsement semantics, expiry, revocation, or presentation rules.</p>
+        <p>An issuer signs a holder-bound NIP-VA credential. An accepted circle endorses its exact event id with a proof v2 assertion. The verifier checks the current credential and a private holder-signed request before accepting the assertion.</p>
 <h2>Fit</h2>
-<ul><li>Status: future profile, with a supported building block today.</li><li>Current NIP-85 shape: kind 30383 for an attestation event id, or 30384 for an addressable credential record.</li><li>Subject: the credential or attestation event, not the holder in general.</li><li>Helpers today: <code>contributeEventAssertion</code> or <code>contributeAddressableAssertion</code>.</li><li>Proof version: v2 strongly recommended.</li><li>Useful metric today: <code>rank</code> as endorsement confidence.</li></ul>
+<ul><li>Credential format: direct-claim [NIP-VA](https://github.com/forgesworn/nostr-attestations/blob/main/NIP-VA.md) kind 31000 with <code>type</code> set to <code>credential</code>, a unique <code>credential:&lt;identifier&gt;</code> in <code>d</code>, the holder key in <code>p</code>, a configured class in <code>schema</code>, and a required <code>expiration</code>.</li><li>Endorsement: kind 30383 with the credential's immutable event id in <code>d</code> and <code>e</code>. This recipe requires three distinct signers and <code>rank: 100</code> from every signer under <code>median</code>.</li><li>Presentation: a short-lived kind 27235 [NIP-98 HTTP Auth](https://nips.nostr.com/98) event signed by the holder for the verifier's HTTPS endpoint.</li></ul>
 <h2>Subject design</h2>
-<ul><li>Today, score the credential or attestation event, not the holder in general.</li><li>Use kind 30383 when the attestation is a fixed event id.</li><li>Use kind 30384 when the credential record is addressable and the profile defines how revisions, expiry, and revocation work.</li><li>Do not use a generic holder pubkey score as a credential. Holder binding, presentation, and selective disclosure are separate protocol work.</li></ul>
+<p>Approve the issuer, schema, attestor circles and assertion publishers together for each credential class. Use a new credential event id when any issued credential changes, even when the issuer reuses its address. A replacement requires a fresh endorsement.</p>
+<p>The verifier issues a 32-byte random nonce for that event id and its exact HTTPS POST URL, including any query parameters. Store the challenge before giving it to the holder. A challenge is valid for up to 120 seconds.</p>
 <h2>What to publish</h2>
-<ul><li>Today: a normal event or addressable assertion that says an attestor circle endorsed a specific credential artefact.</li><li>A <code>rank</code> profile such as endorsement confidence, issuer-confidence score, or review completeness.</li><li>Proof v2 tags, accepted attestor-circle policy, threshold, expiry, and the credential class being reviewed.</li><li>Future profile data for holder binding, presentation challenge, disclosed attributes, revocation lookup, and verifier discovery.</li></ul>
-<h2>Implementation recipe for today's building block</h2>
-<ol><li>Publish or identify the credential or attestation event to be scored.</li><li>Have the attestor circle publish a proof v2 event or addressable assertion against that exact subject.</li><li>Verify the expected subject, circle, threshold, and score before treating the attestation as endorsed.</li><li>Keep holder binding, presentation, selective disclosure, expiry, and revocation in the credential profile until nostr-veil has native support for those semantics.</li></ol>
-<h2 id="worked-example">Worked example for today's building block</h2>
+<ul><li>Publish or share the NIP-85 endorsement according to the class's privacy policy. Its event reference can link to the credential wherever that credential is available.</li><li>Share the credential, challenge and holder's signed request privately with the verifier. Send the kind 27235 event in the NIP-98 <code>Authorization</code> header.</li><li>Keep the current credential or its signed revocation available at the issuer's authoritative source. A revocation uses the same kind, issuer key and <code>d</code> tag with <code>status: revoked</code>.</li></ul>
+<h2 id="worked-example">Worked example</h2>
 <div class="code-sample" data-example-slug="anonymous-credential-attestation-cosigning">
   <div class="code-sample-toolbar">
     <span class="code-sample-path">examples/use-cases/anonymous-credential-attestation-cosigning.ts</span>
@@ -769,63 +768,109 @@
       <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
     </div>
   </div>
-  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> { createAttestation, TYPES } <span class="tok-keyword">from</span> <span class="tok-string">'nostr-attestations'</span>
+<span class="tok-keyword">import</span> {
   NIP85_KINDS,
   aggregateEventContributions,
+  buildCredentialPresentationRequest,
   contributeEventAssertion,
   createTrustCircle,
+  signEvent,
+  verifyCredentialPresentation,
 } <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
-<span class="tok-keyword">import</span> {
-  defaultMembers,
-  memberIndex,
-  proofVersion,
-  verifyUseCaseAssertion,
-  withCreatedAt,
-} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+<span class="tok-keyword">import</span> <span class="tok-keyword">type</span> { CredentialPresentationChallenge, VerifyCredentialPresentationOptions } <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> { exampleKeys, exampleNow, memberIndex, proofVersion, verifyUseCaseAssertion } <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
 
 <span class="tok-keyword">const</span> slug = <span class="tok-string">'anonymous-credential-attestation-cosigning'</span>
-<span class="tok-keyword">const</span> attestationEventId = <span class="tok-string">'cc'</span>.<span class="tok-fn">repeat</span>(<span class="tok-number">32</span>)
-<span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(defaultMembers.<span class="tok-fn">map</span>(member =&gt; member.pub))
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> [issuer, holder, publisher] = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'c1'</span>, <span class="tok-string">'c2'</span>, <span class="tok-string">'c3'</span>])
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> credentialSchema = <span class="tok-string">'https://credentials.example/schemas/membership-v1'</span>
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> identifier = <span class="tok-string">'membership-01'</span>
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> credential = <span class="tok-fn">signEvent</span>({
+  ...<span class="tok-fn">createAttestation</span>({
+    <span class="tok-keyword">type</span>: TYPES.CREDENTIAL,
+    identifier,
+    subject: holder.pub,
+    schema: credentialSchema,
+    expiration: exampleNow + <span class="tok-number">600</span>,
+    summary: <span class="tok-string">'Synthetic membership credential'</span>,
+  }),
+  created_at: exampleNow - <span class="tok-number">60</span>,
+}, issuer.priv)
 
-<span class="tok-keyword">const</span> contributions = defaultMembers.<span class="tok-fn">map</span>((attestor, index) =&gt;
-  <span class="tok-fn">contributeEventAssertion</span>(
-    circle,
-    attestationEventId,
-    { rank: <span class="tok-number">90</span> + index },
-    attestor.priv,
-    <span class="tok-fn">memberIndex</span>(circle, attestor.pub),
-    { proofVersion },
-  ),
-)
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> attestors = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'c4'</span>, <span class="tok-string">'c5'</span>, <span class="tok-string">'c6'</span>, <span class="tok-string">'c7'</span>, <span class="tok-string">'c8'</span>, <span class="tok-string">'c9'</span>])
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(attestors.<span class="tok-fn">map</span>(key =&gt; key.pub))
+<span class="tok-keyword">export</span> <span class="tok-keyword">function</span> <span class="tok-fn">signEndorsement</span>(subject: string, ranks: number[] = [<span class="tok-number">100</span>, <span class="tok-number">100</span>, <span class="tok-number">100</span>]) {
+  <span class="tok-keyword">const</span> contributions = ranks.<span class="tok-fn">map</span>((rank, index) =&gt; {
+    <span class="tok-keyword">const</span> attestor = attestors[index]
+    <span class="tok-keyword">return</span> <span class="tok-fn">contributeEventAssertion</span>(circle, subject, { rank }, attestor.priv, <span class="tok-fn">memberIndex</span>(circle, attestor.pub), { proofVersion })
+  })
+  <span class="tok-keyword">return</span> <span class="tok-fn">signEvent</span>({
+    ...<span class="tok-fn">aggregateEventContributions</span>(circle, subject, contributions, { proofVersion }),
+    created_at: exampleNow,
+  }, publisher.priv)
+}
 
-<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">withCreatedAt</span>(<span class="tok-fn">aggregateEventContributions</span>(
-  circle,
-  attestationEventId,
-  contributions,
-  { proofVersion },
-))
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">signEndorsement</span>(credential.id)
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> challenge: CredentialPresentationChallenge = {
+  credentialId: credential.id,
+  audience: <span class="tok-string">'https://verifier.example/credential-presentations'</span>,
+  nonce: <span class="tok-string">'d1'</span>.<span class="tok-fn">repeat</span>(<span class="tok-number">32</span>), <span class="tok-comment">// Fixed for the fixture. Generate 32 random bytes for each real challenge.</span>
+  issuedAt: exampleNow - <span class="tok-number">5</span>,
+  expiresAt: exampleNow + <span class="tok-number">60</span>,
+}
+<span class="tok-keyword">const</span> presentation = <span class="tok-fn">buildCredentialPresentationRequest</span>(challenge, exampleNow)
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> request = {
+  credential,
+  endorsement: assertion,
+  body: presentation.body,
+  authorization: <span class="tok-fn">signEvent</span>(presentation.authorization, holder.priv),
+}
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">function</span> <span class="tok-fn">verifierOptions</span>(): VerifyCredentialPresentationOptions {
+  <span class="tok-keyword">const</span> issued = <span class="tok-keyword">new</span> <span class="tok-type">Map</span>([[challenge.nonce, { ...challenge }]])
+  <span class="tok-keyword">return</span> {
+    issuerPubkey: issuer.pub,
+    credentialSchema,
+    audience: challenge.audience,
+    acceptedCircleIds: [circle.circleId],
+    acceptedPublishers: [publisher.pub],
+    challenge,
+    <span class="tok-comment">// The fixture issuer's current record. Production verifiers read their authoritative status source.</span>
+    status: { checkedAt: exampleNow, event: credential },
+    now: exampleNow,
+    consumeChallenge: (claimed, acceptBefore) =&gt; {
+      <span class="tok-keyword">const</span> stored = issued.<span class="tok-fn">get</span>(claimed.nonce)
+      <span class="tok-keyword">return</span> stored !== <span class="tok-literal">undefined</span> &amp;&amp; exampleNow &lt; acceptBefore &amp;&amp; stored.credentialId === claimed.credentialId
+        &amp;&amp; stored.audience === claimed.audience &amp;&amp; stored.issuedAt === claimed.issuedAt &amp;&amp; stored.expiresAt === claimed.expiresAt
+        &amp;&amp; issued.<span class="tok-fn">delete</span>(claimed.nonce)
+    },
+  }
+}
+
+<span class="tok-keyword">const</span> decision = <span class="tok-keyword">await</span> <span class="tok-fn">verifyCredentialPresentation</span>(request, <span class="tok-fn">verifierOptions</span>())
+<span class="tok-keyword">if</span> (!decision.valid || decision.holderPubkey !== holder.pub) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">`${slug}: credential presentation rejected`</span>)
 
 <span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
   kind: NIP85_KINDS.EVENT,
-  subject: attestationEventId,
+  subject: credential.id,
   subjectTag: <span class="tok-string">'e'</span>,
   circleId: circle.circleId,
   minDistinctSigners: <span class="tok-number">3</span>,
-  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+  freshAfter: exampleNow - <span class="tok-number">300</span>,
 })</code></pre>
 </div>
+<h2>Deployment recipe</h2>
+<p>Use <code>buildCredentialPresentationRequest()</code> to obtain the exact POST body and unsigned authorisation event. Have the holder sign the event with the key in the credential's <code>p</code> tag. The body binds the nonce to the credential id. The signed <code>payload</code> hashes those exact bytes, and the <code>u</code> and <code>method</code> tags bind them to the verifier's endpoint.</p>
+<p>Resolve the challenge from the verifier's own store and the current credential from an issuer-authoritative source configured for that class. The status lookup targets kind 31000, the approved issuer key and the credential's exact <code>d</code> tag. With an issuer-operated relay, query those three fields and require the complete answer from that source. A random public relay or a copy supplied by the holder can omit a replacement or revocation. Record the verifier's observation time only after its trusted source answers.</p>
+<p>Pass the decoded authorisation event, the signed credential and its endorsement, and the raw POST body to <code>verifyCredentialPresentation()</code> as plain JSON data. The application can resolve the two signed records by credential id through its private credential exchange. The verifier's options supply the verifier-owned challenge, current record and class policy. The helper calls <code>consumeChallenge</code> only after all verification checks pass. Implement that operation as one transaction that matches the issued record, checks the supplied exclusive deadline against the server clock, and consumes the nonce once. Act on <code>{ valid: true }</code> only after that transaction commits.</p>
+<p>The example uses an in-memory challenge store. Use shared persistent storage for a verifier with multiple processes or restarts. A valid result is for one POST. Keep later access decisions subject to your current credential and revocation policy.</p>
 <h2>What to verify</h2>
-<ul><li>Today: strict syntax and a valid proof v2 for the attestation event or addressable credential record.</li><li>The subject tag points to the exact credential artefact being considered.</li><li>The attestor circle is accepted for that credential class and has enough distinct signers.</li><li>The credential profile supplies holder binding, challenge/response, revocation, expiry, and disclosure checks before the verifier treats the presenter as credentialed.</li><li>The assertion has not been superseded by revocation or a later credential revision.</li></ul>
-<h2>What this proves today</h2>
-<ul><li>A circle scored a specific attestation event.</li><li>Distinct members contributed, without being named.</li><li>The aggregate score is bound to the event id.</li></ul>
-<h2>What a full profile still needs</h2>
-<ul><li>A credential or attestation event format.</li><li>Holder binding and presentation rules.</li><li>Expiry and revocation semantics.</li><li>Whether endorsements are binary, ranked, weighted, or scoped.</li><li>How a verifier discovers the right circle for the credential class.</li></ul>
+<ul><li>Verify the original issuer signature, the exact credential class and the <code>p</code>, <code>d</code>, <code>schema</code> and <code>expiration</code> tags. Enforce <code>valid_from</code> and <code>valid_to</code> if present.</li><li>Verify the holder signature, the POST method and URL, the SHA-256 payload and the issued challenge. The authorisation event must be less than 60 seconds old.</li><li>Require the current issuer record from a trusted observation made after challenge issuance and less than 30 seconds ago. Its id must match the endorsed credential.</li><li>Verify the endorsement's exact event id, accepted circle and publisher, three distinct signers, <code>rank: 100</code> from each signer and assertion freshness.</li></ul>
 <h2>What not to claim</h2>
-<ul><li>Do not claim nostr-veil currently issues anonymous credentials. It can score or endorse a credential artefact today.</li><li>Do not claim a scored credential proves the presenter is the holder without a holder-binding and presentation protocol.</li><li>Do not claim selective disclosure, revocation, or expiry semantics exist until a credential profile defines them.</li></ul>
+<p>The proof hides contributing keys within the ring. The verifier sees the holder key and the credential fields sent with the request. Sharing an assertion can link readers to an available credential. The issuer controls the claim and its status, and the operator controls which credential classes and attestors it trusts.</p>
+<p>The public relay check round-trips the synthetic endorsement. The example also runs the credential and holder verification locally with a verifier-owned status observation and challenge store.</p>
 <h2>Failure handling</h2>
-<ul><li>Reject credential endorsements that point at the wrong artefact, unknown attestor circles, stale records, or unsupported credential classes.</li><li>Treat missing revocation or holder-binding checks as a verifier failure, not as a weak warning.</li><li>Publish superseding endorsement assertions when an attestation is corrected, revoked, or replaced.</li><li>Keep personal attributes out of the nostr-veil assertion unless the credential profile explicitly and safely discloses them.</li></ul>
-<h2>Operational requirements</h2>
-<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>nostr-veil does not currently issue anonymous credentials.</td><td>Define a credential or attestation event format, issuer rules, holder binding, and presentation flow.</td></tr><tr><td>Selective disclosure is not defined here.</td><td>Add a credential protocol that can reveal only the required attributes while keeping the nostr-veil proof as the anonymous endorsement signal.</td></tr><tr><td>The proof does not prove the credential subject is the presenter.</td><td>Add holder-binding keys, challenge/response presentation, and replay protection.</td></tr><tr><td>Revocation is not defined yet.</td><td>Add expiry, revocation events, revocation discovery, and client policy for stale credentials.</td></tr></tbody></table></div>
+<p>Deny on a missing, stale, revoked or replaced record. Reject the request if the issuer, schema, holder, subject, audience, signature, expiry or proof policy fails. Keep the nonce available for a valid retry after a verification failure. A nonce already consumed, an expired deadline at consumption or an unavailable challenge store denies the request.</p>
         <h2>NIP-85 kind reference</h2>
 <p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
 <div class="kind-reference">
@@ -942,13 +987,13 @@
 <p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
         <h2>Next examples</h2>
         <div class="next-grid">
-          <a class="next-card" href="../claimable-anonymous-entries/">
+          <a class="next-card" href="../privacy-preserving-onboarding/">
             <span>Previous</span>
-            <strong>Anonymous entries, claimable later</strong>
+            <strong>Privacy-preserving onboarding</strong>
           </a>
-          <a class="next-card" href="../relay-community-admission/">
+          <a class="next-card" href="../community-moderator-review/">
             <span>Next</span>
-            <strong>Relay or community admission</strong>
+            <strong>Community moderators and admins</strong>
           </a>
         </div>
       </article>

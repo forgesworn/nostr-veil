@@ -48,7 +48,7 @@ to `supported`.
 | Supported expansion hardening | Shipped as second hardening pass | Package, NIP-05/domain, and list/labeler use cases have profile-definition checks, production recipes, documented verifier actions, companion evidence requirements, collector/resolver helpers, and tests proving executable examples do not use undocumented metrics or static pass evidence for off-chain controls. |
 | Verifier and issuer legitimacy | Shipped as supported profile | Communities can score method-scoped verifier subjects such as proof-of-person in-person verifiers, use the signal to decide which issuers or witness services to accept, and still verify each concrete credential artefact separately. |
 | Relay/community admission gate | Shipped as building block | A reference gate verifies a kind 30382 vouch plus a separate challenge, rejects replay and wrong-relay presentations, keeps admission policy outside the proof, and has live relay evidence for the fetched vouch plus signed bundle carrier. |
-| Credential/attestation co-signing profile research | Blocked on profile shape | A credential or attestation event format defines holder binding, presentation, expiry, and revocation before nostr-veil adds helper APIs. |
+| Credential/attestation co-signing | Implemented for direct NIP-VA credentials | The verifier pins the issuer, class, circles and publishers, checks the current signed record and holder's NIP-98 request, and atomically spends an issued challenge. |
 | Anonymous group decisions / voting profile research | Shipped as building block; full profile pending | The one-vote-per-member tally ships as a public atlas building block. A ballot/motion format, a coercion-resistance decision, and failure tests for replayed, wrong-motion, and late ballots are still needed before it is promoted from `profile-needed` to `supported`. See the worked page [anonymous-group-decisions.md](../use-case-pages/anonymous-group-decisions.md). |
 | Healthcare clinician peer-rating vertical research | Candidate; demand evidenced | The medico-legal due-process model is resolved (never-de-anonymising vs auditable disclosure) and circle enrolment is defined before any public healthcare positioning. |
 | Public promotion review | Not started | A future profile moves to `supported` only after companion protocol tests, production recipe, live relay evidence, and public wording all pass. |
@@ -57,39 +57,18 @@ to `supported`.
 
 ### Anonymous credential or attestation co-signing
 
-Current state: nostr-veil can score a specific credential or attestation event
-with a threshold-backed proof v2 assertion. That is a useful endorsement signal,
-and can separately score method-scoped verifiers or issuers before a community
-accepts credentials from them. That is useful credential governance, but it is
-not a full credential system.
+The [supported recipe](../use-case-pages/anonymous-credential-attestation-cosigning.md)
+uses direct NIP-VA credentials with a pinned schema, mandatory expiration,
+and a holder key in `p`. Proof v2 endorses the immutable credential id. A
+NIP-98 POST binds the holder's signature to a verifier-issued challenge and
+the exact credential. The verifier takes the current record from an
+issuer-authoritative source and consumes its challenge atomically. The relay
+test exercises the endorsement; the credential and presentation stay in the
+local test.
 
-What must exist before promotion:
-
-- A credential or attestation event profile with issuer, holder, subject, class,
-  expiry, and revocation semantics.
-- Holder binding so a presenter cannot reuse someone else's endorsed
-  credential.
-- Challenge/response presentation so a verifier can prevent replay.
-- A revocation discovery rule: where to look, what kind of event or list counts,
-  and how freshness is enforced.
-- A verifier policy for accepted attestor circles per credential class.
-- A production recipe that rejects wrong-holder, wrong-class, expired, revoked,
-  stale, and replayed presentations.
-
-Likely nostr-veil work:
-
-- Keep the NIP-85 assertion as the endorsement layer.
-- Add optional profile helpers only after the credential event shape is stable.
-- Add verifier hooks for companion checks, for example holder binding and
-  revocation status, without making nostr-veil the credential issuer.
-- Add a worked example that shows: credential event, threshold endorsement,
-  verifier challenge, holder response, revocation check, and final decision.
-
-Do not claim publicly yet:
-
-- That nostr-veil issues anonymous credentials.
-- That a scored credential proves the presenter is the holder.
-- That selective disclosure or revocation is solved by the ring proof alone.
+Issuer enrolment and any selective-disclosure or holder-anonymity protocol
+remain application work. The supported flow reveals the holder key and
+presented fields to the verifier.
 
 ### Relay or community admission
 

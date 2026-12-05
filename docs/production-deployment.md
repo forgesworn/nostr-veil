@@ -209,6 +209,15 @@ A sharded policy can set `minCircles` to `1` for several events from the same
 roster. A rolling policy can require both roster snapshots, with one publisher
 appointed to each.
 
+The [credential co-signing example](./use-case-pages/anonymous-credential-attestation-cosigning.md)
+verifies a direct NIP-VA credential alongside an anonymous NIP-85 endorsement.
+Use `verifyCredentialPresentation()` with the configured class, issuer, circle
+and publisher keys, an authoritative observation of the issuer's current
+record and the decoded NIP-98 request. Keep the status observation and issued
+challenge under verifier control. Make `consumeChallenge` a transaction that
+matches the issued record, checks the supplied deadline and consumes the nonce
+exactly once before acting on the result.
+
 [`examples/admission-gate.ts`](../examples/admission-gate.ts) shows the
 reference relay/community admission handshake. It does not change the NIP-85
 kind 30382 vouch. The relay or community creates an admission challenge, the

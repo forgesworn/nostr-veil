@@ -3,6 +3,7 @@ import {
   NIP85_KINDS,
   RELEASE_PACKAGE_MAINTAINER_REPUTATION_PROFILE,
   USE_CASE_PROFILES,
+  getUseCaseProfile,
   validateUseCaseProfileDefinition,
 } from '../../src/index.js'
 import type { UseCaseProfile } from '../../src/index.js'
@@ -17,6 +18,17 @@ function packageProfile(overrides: Partial<UseCaseProfile> = {}): UseCaseProfile
 }
 
 describe('validateUseCaseProfileDefinition', () => {
+  it('supports credential co-signing while preserving the existing event assertion and aggregate', () => {
+    expect(getUseCaseProfile('anonymous-credential-attestation-cosigning')).toMatchObject({
+      status: 'supported',
+      kind: NIP85_KINDS.EVENT,
+      subjectTag: 'e',
+      proofVersion: 'v2',
+      aggregate: 'median',
+      minDistinctSigners: 3,
+    })
+  })
+
   it('accepts every built-in use-case profile without safety warnings', () => {
     for (const profile of USE_CASE_PROFILES) {
       const result = validateUseCaseProfileDefinition(profile)
