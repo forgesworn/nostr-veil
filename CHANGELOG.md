@@ -1,3 +1,11 @@
+## 0.62.0 (2026-12-05)
+
+### Features
+
+- add sharded counts and rolling rosters to the atlas
+
+
+
 ## 0.61.0 (2026-12-05)
 
 ### Features
