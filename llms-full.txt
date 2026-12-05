@@ -322,6 +322,11 @@ The shipped primitives cover these concrete shapes:
   combined with outside information. The
   referees' ring is formed for one check, without the candidate's key, so
   check that `proof.subjectInRing` is false.
+- Coalition head-counts: each organisation uses the shared roll-call scope
+  and a kind 30383 event assertion with exactly 1 per contribution under
+  `sum`. Require the named circles and a minimum per circle. Use a distinct
+  appointed publisher per roster. Report the federation's distinct signer
+  count, since counting each roster separately can count a key twice.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles. A federation is checked
   over the events it is given: set the profile's `federation.minCircles` to

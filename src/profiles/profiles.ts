@@ -609,6 +609,57 @@ export const FEDERATED_MODERATION_PROFILE = profile({
   }),
 })
 
+export const COALITION_HEAD_COUNTS_PROFILE = profile({
+  id: 'coalition-head-counts',
+  title: 'Coalition head-counts',
+  group: 'Governance',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 5,
+  maxAgeSeconds: 300,
+  aggregate: 'sum',
+  metrics: [{
+    name: 'rank',
+    meaning: 'Number of enrolled keys that confirmed participation in this roll call within one organisation. Each contribution is exactly 1. The coalition total is the federation’s distinct signer count.',
+    direction: 'count',
+    contribution: yesOnly,
+  }],
+  federation: {
+    minCircles: 2,
+    requireScope: true,
+    minSignersPerCircle: 3,
+  },
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Require a final assertion from each named organisation, signed by its appointed publisher for the expected roll call and scope.',
+  ],
+  ...safety({
+    proofClaims: [
+      'Each accepted assertion counts the keys that confirmed participation in one enrolled circle. The common scope lets the federation count a key that signed in several circles once.',
+    ],
+    proofLimitations: [
+      'The head-count measures participating keys. Eligibility and one-key-per-person enrolment depend on the coalition register.',
+      'The public rings reveal roster overlap. Repeated key images reveal signing overlap, and the intersection of small rings can reveal a signer.',
+    ],
+    recommendedActions: [
+      'Show the verified federation distinct signer count as turnout for this roll call. Use the coalition’s own process to decide what action the count permits.',
+    ],
+    requiredControls: [
+      {
+        risk: 'Missing organisations, mixed snapshots or a publisher reporting for another organisation.',
+        control: 'Require the enrolled circles, pin a distinct publisher to each circle, and verify one final assertion per circle against the signed roll call and its scope.',
+      },
+      {
+        risk: 'One participant with several keys can increase turnout, and one key published in intersecting rosters can expose its holder.',
+        control: 'Enrol one fresh key per eligible participant, reuse it across that participant’s organisations for this roll call, and agree what overlap may be disclosed before publishing.',
+      },
+    ],
+  }),
+})
+
 export const GRANT_FUNDING_PROPOSAL_REVIEW_PROFILE = profile({
   id: 'grant-funding-proposal-review',
   title: 'Grant, funding, and proposal review',
@@ -4936,6 +4987,7 @@ export const USE_CASE_PROFILES = [
   REFEREE_REPORTS_REVIEWER_POOL_PROFILE,
   REFERENCE_CHECKS_PROFILE,
   CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE,
+  COALITION_HEAD_COUNTS_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

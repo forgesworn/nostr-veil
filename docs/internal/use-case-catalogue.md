@@ -535,7 +535,7 @@ see that one contributor signed in several circles.
 | Application | Circle | Tier | Binding constraint |
 | --- | --- | --- | --- |
 | Cross-community moderation | Several moderator teams | Atlas | Overlap is visible |
-| Coalition head-counts | The rosters of several organisations | Ready | Overlap is visible |
+| Coalition head-counts | The rosters of several organisations | Atlas: scoped count of keys confirming participation in a signed roll call, with required rosters, a minimum per circle, and dedicated publishers | Overlap is visible and small roster intersections can identify signers |
 | Chapters or regions voting on one motion | One circle per chapter | Ready | bounds |
 | Cross-faction agreement: a threshold from each of two or more circles that usually disagree | One circle per viewpoint | Ready. Verify each circle's event alone, then require all of them. No shared scope is needed unless overlap matters | curation: who defines the factions |
 | Rolling rosters: members join and the one-per-member rule survives | Successive rosters under one scope | Ready (run) | Old and new rosters are both public |

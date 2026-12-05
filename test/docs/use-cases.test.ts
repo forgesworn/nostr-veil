@@ -40,7 +40,7 @@ const requiredImplementationSections = [
 
 describe('public use-case pages', () => {
   it('publishes a generated detail page for every use-case source', () => {
-    expect(slugs).toHaveLength(72)
+    expect(slugs).toHaveLength(73)
 
     for (const pagePath of detailPagePaths) {
       expect(existsSync(pagePath), pagePath).toBe(true)
@@ -57,6 +57,13 @@ describe('public use-case pages', () => {
     for (const pagePath of publicPagePaths) {
       expect(readText(pagePath), pagePath).not.toMatch(/href="[^"]+\.md"/)
     }
+  })
+
+  it('shows the number of worked examples in the atlas header', () => {
+    const atlas = readText(join(publicUseCasesDir, 'index.html'))
+    const count = /<strong>(\d+)<\/strong>\s*<span>worked use cases<\/span>/.exec(atlas)?.[1]
+
+    expect(count).toBe(String(slugs.length))
   })
 
   it('keeps internal positioning notes out of public pages', () => {

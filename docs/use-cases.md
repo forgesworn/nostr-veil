@@ -240,6 +240,7 @@ security boundary, and policy choices for one use case:
 | Verifier and issuer legitimacy | Supported today | [verifier and issuer legitimacy](./use-case-pages/verifier-issuer-legitimacy.md) |
 | Community list, labeler, and moderation-list reputation | Supported today | [list, labeler, and moderation-list reputation](./use-case-pages/list-labeler-moderation-list-reputation.md) |
 | Federated moderation | Supported today | [federated moderation](./use-case-pages/federated-moderation.md) |
+| Coalition head-counts | Supported today | [coalition head-counts](./use-case-pages/coalition-head-counts.md) |
 | Privacy-preserving onboarding | Supported today | [privacy-preserving onboarding](./use-case-pages/privacy-preserving-onboarding.md) |
 | AI agent trust and vouching | Supported today | [AI agent trust and vouching](./use-case-pages/ai-agent-trust.md) |
 | Grant, funding, and proposal review | Supported today | [grant, funding, and proposal review](./use-case-pages/grant-funding-proposal-review.md) |
@@ -617,13 +618,23 @@ In production, require `companionEvidence` such as `list-revision-fetch`,
   assertions count. To hold each circle to its own number of signers, set
   `federation.minSignersPerCircle` in the profile.
 
-Federation is for "count distinct people across several circles". If one person
-belongs to three circles, their scoped key image is the same in all three, so
-the federation counts them once.
+Federation counts distinct keys across several circles. A key that signs the
+same subject under a shared scope carries the same key image across the
+circles, so it contributes once to the distinct signer count.
 
-This deliberately reveals cross-circle overlap by key image. If overlap
-visibility is unacceptable, keep circles isolated and do not use a shared
-`scope`. It still does not reveal the contributor's identity.
+Shared scope exposes signing overlap. Knowledge of the published rosters can
+narrow a signer's identity, especially where their intersection is small. Use
+separate scopes when that overlap should stay private.
+
+### Coalition head-counts
+
+Each enrolled organisation publishes a kind 30383 sum assertion about the
+coalition's roll-call event. Every confirming key contributes exactly one.
+The policy requires named circles and a minimum number of signers in each.
+The worked verifier also checks the expected scope and the publisher assigned
+to each circle. Read the coalition total from the federation's distinct signer
+count. In the example, eight signatures represent seven participating keys.
+See [coalition head-counts](./use-case-pages/coalition-head-counts.md).
 
 ### Privacy-preserving onboarding
 

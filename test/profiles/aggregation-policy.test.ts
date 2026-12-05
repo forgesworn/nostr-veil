@@ -106,6 +106,7 @@ describe('profiles pin the aggregate function', () => {
       'emergency-pause-calls',
       'referee-reports-reviewer-pool',
       'claimable-anonymous-entries',
+      'coalition-head-counts',
     ])
     for (const profile of USE_CASE_PROFILES) {
       expect(profile.aggregate, profile.id).toBe(sums.has(profile.id) ? 'sum' : 'median')
