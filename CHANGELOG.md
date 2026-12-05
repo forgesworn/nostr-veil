@@ -1,3 +1,11 @@
+## 0.64.0 (2026-12-05)
+
+### Features
+
+- verify anonymous advisory votes
+
+
+
 ## 0.63.0 (2026-12-05)
 
 ### Features
