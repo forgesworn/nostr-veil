@@ -291,7 +291,12 @@ The shipped primitives cover these concrete shapes:
   the ring shows that someone did not sign; and a confidence renewal counts
   renewals only, so withdrawal and absence read the same.
 - Scoped federations: cross-circle moderation or review where overlapping
-  members should count once across several circles.
+  members should count once across several circles. A federation is checked
+  over the events it is given: set the profile's `federation.minCircles` to
+  the number of circles the policy accepts where every one must take part,
+  name required circles in the policy's `requiredCircleIds` with
+  `acceptedPublishers`, and hold each circle to a number of signers of its own
+  with `federation.minSignersPerCircle`.
 
 For new workflows, prefer proof v2 and verify with
 `verifyProof(event, { requireProofVersion: 'v2' })`. Pubkey-bound
@@ -1102,7 +1107,15 @@ towards `distinctSigners`, and not towards this count. Short of it, the proof
 fails as `proof.threshold_not_met` (`federation.threshold_not_met`), naming the
 metric; a proof whose signers are below the threshold fails for that alone, and
 is reported once. List a custom profile's primary metric first: three signers
-who give only the metric listed second fail. A metric listed after the first
+who give only the metric listed second fail. A federation profile can hold
+each circle to a number of its own with `federation.minSignersPerCircle`: each
+event whose proof verifies must then have that many distinct signers, one set
+aside where the subject is a member of its ring, and, where any of them gives
+the first-listed metric, as many giving it, or it fails as
+`proof.threshold_not_met` at `event[i]`. An event that gives the metric from
+none of its signers is not held to it, and the federation's own count still
+applies. Left out, no event is held to a number of its own, which is not the
+same as `1`: that still sets aside a lone signer who may be the subject. A metric listed after the first
 can rest on fewer values unless its bound sets `required: true`, and a
 deployment's own `contributionBounds` entry replaces the profile's bound whole,
 `required` included. A profile that lists no metric is refused as
@@ -1175,6 +1188,19 @@ every event with `policy.max_future_seconds_invalid`. A signed bundle embeds the
 with, so a bundle issued by a release that did not pin aggregates does not
 carry the check: re-issue it.
 
+`requiredCircleIds`, for a profile with a federation, names circles that
+must each present an assertion: circle ids, each one the policy accepts, named
+once. A set that holds no event from one of them fails as
+`federation.circle_missing`, with the path `requiredCircleIds[i]`. Left out,
+the federation is checked over the events it is given, held to the profile's
+`federation.minCircles`; where every accepted circle must take part, set
+`minCircles` to the number of circles the policy accepts. The builder takes
+`requiredCircleIds` only with `acceptedPublishers`, so that only the named
+publishers' events count, and reads it as plain data, as it reads
+`metricPolicies`: a proxy over a plain list through its descriptors, and a
+`Map`, a `Set`, a class instance, a list from another realm, a list with a gap
+or an entry given through a getter refused.
+
 `acceptedPublishers` names the keys that may sign the assertion events, as
 64-character lowercase hex pubkeys. A proof does not say who published it or
 when: the ring signatures are public and carry no time, so without the list
@@ -1219,10 +1245,15 @@ output into `verifyDeploymentPolicy()`, `verifyDeploymentBundle()`, or
 
 Sign a deployment policy and its manifests as trusted operator configuration.
 Use this when policy material is distributed separately from the verifier.
+A bundle whose policy names `requiredCircleIds`, or whose profile's federation
+sets `minSignersPerCircle`, is written as version 2, and every other bundle as
+version 1, as before. Verifiers that predate version 2 reject those bundles.
+Read the overall result, since an authentic bundle can still produce policy
+diagnostics.
 
 #### `verifySignedDeploymentBundle(bundle, options?) → SignedDeploymentBundleVerification`
 
-Verify only the bundle: shape, expiry and future-`issuedAt` against `options.now` (default: the current time, fail closed), the signer's BIP-340 signature, and `options.trustedPublishers`. It does not look at any events. `verifyDeploymentBundle` calls it first.
+Verify only the bundle: shape, expiry and future-`issuedAt` against `options.now` (default: the current time, fail closed), the signer's BIP-340 signature, and `options.trustedPublishers`. It does not look at any events. `verifyDeploymentBundle` calls it first. It reads versions 1 and 2, and refuses a version 1 bundle whose policy names `requiredCircleIds` or whose profile sets `minSignersPerCircle` (`bundle.version_invalid`).
 
 ---
 
@@ -1415,7 +1446,11 @@ that lists `rank` first, as every built-in profile with a `rank` does, the
 profile verifier refuses a request whose events between them carry `rank` from
 fewer signers than the threshold, so there the cap applies only to a federation
 whose other events carry enough, and a request with no rank at all is denied;
-under a profile that lists another metric first, both apply as stated. It does not grant relay
+under a profile that lists another metric first, both apply as stated. To have
+every circle the policy accepts take part, set the profile's
+`federation.minCircles` to the number of circles it accepts; to require named
+circles, list them in the policy's `requiredCircleIds`, with their publishers
+in `acceptedPublishers`, so that only the named publishers' events count. It does not grant relay
 access by itself; relay policy, sessions, revocation, logging, and transport
 privacy remain application controls. Each `revokedApplicantPubkeys` entry is
 read trimmed and in lower case, so a key written in any case revokes. An entry

@@ -26,7 +26,10 @@ to act on. Production deployments need an explicit circle policy.
 - Define whether members must be independent people, teams, organisations, or
   systems.
 - For federations, define which circles may participate and whether overlap is
-  acceptable.
+  acceptable, which circles must each take part (`requiredCircleIds` in the
+  deployment policy, with `acceptedPublishers`, or `minCircles` set to the
+  number of circles accepted where all of them must), and how many signers each
+  circle needs on its own (`minSignersPerCircle` in the profile).
 - Use scoped federation only when cross-circle deduplication is worth the
   privacy trade-off.
 

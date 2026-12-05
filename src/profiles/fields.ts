@@ -69,6 +69,15 @@ function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean'
 }
 
+/** A list whose own entries are each a string: a gap is no string, and is not read through the prototypes */
+function isOwnStringList(value: unknown): boolean {
+  if (!isList(value)) return false
+  for (let index = 0; index < value.length; index++) {
+    if (!Object.hasOwn(value, index) || !isString(value[index])) return false
+  }
+  return true
+}
+
 function isStringList(value: unknown): boolean {
   if (!isList(value)) return false
   // By index: a sparse list has holes that every() would skip
@@ -137,6 +146,10 @@ export function policyFieldProblems(policy: unknown): FieldProblem[] {
   problems.optional('allowSupersededCircleIds', isBoolean, 'true or false')
   problems.optional('rejectUnknownMetrics', isBoolean, 'true or false')
   problems.optional('requireNostrSignature', isBoolean, 'true or false')
+  // Each entry is read as text, in a message, and matched against the circle
+  // each event's ring names. An entry that names no circle is never matched,
+  // and so is reported missing.
+  problems.optional('requiredCircleIds', isOwnStringList, 'a list of strings')
 
   const found = [...problems.found]
   const evidence = field(policy, 'companionEvidence')
@@ -220,6 +233,8 @@ export function profileFieldProblems(profile: unknown, at = 'profile'): FieldPro
     const circles = new Problems(`${at}.federation`, federation)
     circles.required('minCircles', isMinCircles, 'a positive integer')
     circles.optional('requireScope', isBoolean, 'true or false')
+    // Compared as it stands, a word or 0 would hold no event to anything
+    circles.optional('minSignersPerCircle', isMinCircles, 'a positive integer')
     found.push(...circles.found)
   }
   return found

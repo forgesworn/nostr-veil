@@ -35,6 +35,11 @@ interface ScopedEvent {
  * with no `veil-scope` tag is circle-scoped: its key images are not comparable
  * across circles, so it cannot take part in a federation.
  *
+ * It checks the events it is given and reports how many distinct circles they
+ * come from. Which circles must take part is the deployment's to require: the
+ * profile verifiers hold the count to the profile's `federation.minCircles`
+ * and to the circles a policy names in `requiredCircleIds`.
+ *
  * `verifyFederation` runs {@link verifyProof} on every event, so cost grows with
  * the event count and with each circle's ring size. A very large federation is
  * best verified in batches rather than in a single call.

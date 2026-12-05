@@ -22,8 +22,8 @@ import {
 import type { ProductionDeploymentVerification, SignedDeploymentBundle } from '../../src/index.js'
 import { outcome, outcomeWhileHeld, readsThroughPrototype } from '../held.js'
 import {
-  ADMISSION, FED, K, MOTION, NOW, PKG, S, TALLY, T_OLD,
-  bundles, challenges, circleA, circleB, events, evidence, federation, manifests, policies, presentations, tally,
+  ADMISSION, FED, FED_PER_CIRCLE, K, MOTION, NOW, PKG, S, TALLY, T_OLD,
+  bundles, challenges, circleA, circleB, events, evidence, federation, fedCircleIds, manifests, policies, presentations, tally,
 } from './left-out-fixtures.js'
 
 const T = K.bundleSigner.pub
@@ -192,6 +192,18 @@ const rows: Row[] = [
   ['verifyDeploymentPolicy on an empty list of publishers', 'path', 'held', () => verifyDeploymentPolicy(events.good, { ...policies.main, acceptedPublishers: [] }, { now: NOW })],
   ['verifyUseCaseProfile with a bound that leaves min out', 'min', 99, () => verifyUseCaseProfile(events.good, ADMISSION, { ...gate, contributionBounds: { rank: { max: 100 } } })],
   ['verifyUseCaseProfile with a bound that leaves integer out', 'integer', true, () => verifyUseCaseProfile(events.fractional, ADMISSION, { ...gate, contributionBounds: { rank: { max: 100 } } })],
+  // The federation circle fields, left out
+  ['verifyUseCaseProfile on a federation with no required circles', 'requiredCircleIds', [circleB.circleId], () => verifyUseCaseProfile(federation.good, FED, { expectedSubject: S, requireKnownCircle: false })],
+  ['verifyUseCaseProfile on a federation profile with no per-circle number', 'minSignersPerCircle', 3, () => verifyUseCaseProfile(federation.good, FED, { expectedSubject: S, requireKnownCircle: false })],
+  ['verifyDeploymentPolicy on a federation policy with no required circles', 'requiredCircleIds', [circleB.circleId], () => verifyDeploymentPolicy(federation.good, policies.fed, { now: NOW })],
+  ['verifyDeploymentPolicy on a federation profile with no per-circle number', 'minSignersPerCircle', 3, () => verifyDeploymentPolicy(federation.good, policies.fed, { now: NOW })],
+  ['createDeploymentPolicy on a federation', 'requiredCircleIds', [circleB.circleId], () => createDeploymentPolicy(FED, { expectedSubject: S, now: NOW, acceptedCircleIds: fedCircleIds, acceptedPublishers: [K.publisher.pub] })],
+  ['createSignedDeploymentBundle on a policy that uses neither circle field', 'requiredCircleIds', [circleB.circleId], () => unsignedBundle(createSignedDeploymentBundle(policies.fed, { id: 'fed', issuedAt: NOW - 100, privateKey: K.bundleSigner.priv }))],
+  ['createSignedDeploymentBundle on a policy that uses neither circle field', 'minSignersPerCircle', 3, () => unsignedBundle(createSignedDeploymentBundle(policies.fed, { id: 'fed', issuedAt: NOW - 100, privateKey: K.bundleSigner.priv }))],
+  ['verifySignedDeploymentBundle on a version 1 bundle', 'requiredCircleIds', [circleB.circleId], () => verifySignedDeploymentBundle(bundles.fed, { trustedPublishers: [T], now: NOW })],
+  ['verifySignedDeploymentBundle on a version 1 bundle', 'minSignersPerCircle', 3, () => verifySignedDeploymentBundle(bundles.fed, { trustedPublishers: [T], now: NOW })],
+  ['verifyAdmissionRequest on a federation that uses neither circle field', 'requiredCircleIds', [circleB.circleId], () => verifyAdmissionRequest(federation.good, bundles.fed, challenges.good, presentations.good, { trustedPublishers: [T], now: NOW })],
+  ['validateUseCaseProfileDefinition on a federation profile with no per-circle number', 'minSignersPerCircle', 0, () => validateUseCaseProfileDefinition(FED)],
 ]
 
 describe('the profiles layer, while Object.prototype holds a field it reads by name', () => {
@@ -233,6 +245,13 @@ const calls: Array<[string, () => unknown]> = [
   ['verifyCircleManifest with every option', () => verifyCircleManifest(manifests.a, { now: NOW, allowSuperseded: false, profileId: ADMISSION.id, revokedCircleIds: [] })],
   ['createProductionDecisionReport', () => createProductionDecisionReport(verifyProductionDeployment(events.good, bundles.evidence, { trustedPublishers: [T], now: NOW, companionEvidence: evidence.allPass }))],
   ['verifyProductionDeploymentReport on a federation', () => verifyProductionDeploymentReport(federation.good, createSignedDeploymentBundle(policies.fed, { id: 'fed', issuedAt: NOW - 100, expiresAt: NOW + 100, privateKey: K.bundleSigner.priv }), { trustedPublishers: [T], now: NOW })],
+  ['verifyUseCaseProfile with both federation circle fields', () => verifyUseCaseProfile(federation.thin, FED_PER_CIRCLE, { expectedSubject: S, requireKnownCircle: false, requiredCircleIds: fedCircleIds })],
+  ['verifyDeploymentPolicy with both federation circle fields', () => verifyDeploymentPolicy(federation.good, policies.fedCircles, { now: NOW })],
+  ['verifyProductionDeploymentReport on a version 2 bundle', () => verifyProductionDeploymentReport(federation.thin, bundles.fedCircles, { trustedPublishers: [T], now: NOW })],
+  ['verifyAdmissionRequest on a version 2 bundle', () => verifyAdmissionRequest(federation.good, bundles.fedCircles, challenges.good, presentations.good, { trustedPublishers: [T], now: NOW })],
+  ['createDeploymentPolicy with both federation circle fields', () => createDeploymentPolicy(FED_PER_CIRCLE, { expectedSubject: S, now: NOW, acceptedCircleIds: fedCircleIds, acceptedPublishers: [K.publisher.pub], requiredCircleIds: fedCircleIds })],
+  ['createSignedDeploymentBundle with both federation circle fields', () => createSignedDeploymentBundle(policies.fedCircles, { id: 'fed', issuedAt: NOW - 100, privateKey: K.bundleSigner.priv })],
+  ['validateUseCaseProfileDefinition with a per-circle number', () => validateUseCaseProfileDefinition(FED_PER_CIRCLE)],
   ['createDeploymentPolicy with every option', () => createDeploymentPolicy(TALLY, { expectedSubject: MOTION, now: NOW, acceptedCircleIds: [circleA.circleId], circleManifests: [manifests.a], allowSupersededCircleIds: false, maxAgeSeconds: 600, maxFutureSeconds: 60, minDistinctSigners: 2, aggregate: 'sum', contributionBounds: { rank: { min: 0, max: 1 } }, acceptedPublishers: [K.publisher.pub], requireNostrSignature: true, expectedSubjectTagValue: MOTION, id: 'tally', metricPolicies: { rank: { min: 0 } }, rejectUnknownMetrics: true, companionEvidence: [{ id: 'sbom', label: 'SBOM', expectedSubject: PKG, maxAgeSeconds: 60, required: true }] })],
 ]
 

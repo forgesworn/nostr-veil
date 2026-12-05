@@ -42,6 +42,7 @@ export type VerificationIssueCode =
   | 'event.publisher_unaccepted'
   | 'event.signature_invalid'
   | 'event.signature_missing'
+  | 'federation.circle_missing'
   | 'federation.invalid'
   | 'federation.threshold_not_met'
   | 'metric.above_max'
@@ -195,8 +196,8 @@ const VERIFICATION_ISSUE_EXPLANATION_INPUTS = {
     'operator-action',
   ),
   'bundle.version_invalid': explanation(
-    'The bundle version is not supported by this verifier.',
-    'Upgrade the verifier or publish a bundle version supported by this deployment.',
+    'The bundle version is not supported by this verifier, or is 1 for a policy that names requiredCircleIds or a profile that sets minSignersPerCircle, which only a version 2 bundle carries.',
+    'Upgrade the verifier, or re-issue the bundle with createSignedDeploymentBundle(), which writes the version its policy needs.',
     'operator-action',
   ),
   'circle.accepted_invalid': explanation(
@@ -296,6 +297,11 @@ const VERIFICATION_ISSUE_EXPLANATION_INPUTS = {
   'event.signature_missing': explanation(
     'The verifier expected a fully signed Nostr event but received an unsigned template.',
     'Sign assertions before publishing and require relay-fetched events to include id, pubkey, created_at, and sig.',
+  ),
+  'federation.circle_missing': explanation(
+    'The assertions hold none from a circle the deployment requires.',
+    'Fetch the assertion of each circle the issue names and verify the complete set again. A circle the deployment requires but no longer accepts can never be met, so reissue the policy.',
+    'refresh-and-retry',
   ),
   'federation.invalid': explanation(
     'The federated proof set failed federation validation, or its events come from fewer distinct circles than the profile requires.',
@@ -501,6 +507,8 @@ const FIELD_MESSAGES: ReadonlyArray<[RegExp, VerificationIssueCode]> = [
   [/^profile\.metrics\[\d+\]\.name must be a string$/u, 'profile.field_invalid'],
   [/^profile\.federation must be an object$/u, 'profile.field_invalid'],
   [/^profile\.federation\.minCircles must be a positive integer$/u, 'profile.field_invalid'],
+  [/^profile\.federation\.minSignersPerCircle must be a positive integer$/u, 'profile.field_invalid'],
+  [/^requiredCircleIds must be a list of strings$/u, 'policy.field_invalid'],
   [/^manifests must be a list$/u, 'circle.manifest_field_invalid'],
   [new RegExp(`^${MANIFEST_AT} must be an object$`, 'u'), 'circle.manifest_field_invalid'],
   [new RegExp(`^${MANIFEST_AT}\\.(?:members|profileIds|revokedCircleIds|supersedes) must be a list of strings$`, 'u'), 'circle.manifest_field_invalid'],
@@ -685,6 +693,7 @@ function codeFromError(message: string): VerificationIssueCode {
   }
 
   if (lower.includes('federation has fewer than')) return 'federation.threshold_not_met'
+  if (message.startsWith('federation has no event from required circle ')) return 'federation.circle_missing'
   if (lower.includes('federation')) return 'federation.invalid'
   if (lower.includes('proof:')) return 'proof.invalid'
   if (lower.includes('fewer than') && lower.includes('distinct signers')) return 'proof.threshold_not_met'

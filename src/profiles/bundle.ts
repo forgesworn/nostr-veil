@@ -17,7 +17,12 @@ import type { UseCaseProfile } from './types.js'
 export const DEPLOYMENT_BUNDLE_TYPE = 'nostr-veil-deployment-bundle'
 
 export interface DeploymentBundlePayload {
-  version: 1
+  /**
+   * 2 where the policy names `requiredCircleIds` or its profile's federation
+   * sets `minSignersPerCircle`, and 1 for every other policy. Verifiers that
+   * predate version 2 reject those bundles at the bundle check.
+   */
+  version: 1 | 2
   type: typeof DEPLOYMENT_BUNDLE_TYPE
   expiresAt?: number
   id: string
@@ -103,6 +108,21 @@ function stableStringify(value: unknown): string {
     }
     return child
   })
+}
+
+/**
+ * Whether a policy uses a field that only a version 2 bundle carries: the
+ * circles it requires, or a number of signers for each circle in its
+ * profile's federation. Each is read as an optional field is read, so one left
+ * out reads as left out whatever Object.prototype holds.
+ */
+function usesFederationCircleFields(policy: unknown): boolean {
+  if (policy === null || typeof policy !== 'object') return false
+  if (field(policy, 'requiredCircleIds') !== undefined) return true
+  const profile: unknown = field(policy, 'profile')
+  if (profile === null || typeof profile !== 'object') return false
+  const federation: unknown = field(profile, 'federation')
+  return federation !== null && typeof federation === 'object' && field(federation, 'minSignersPerCircle') !== undefined
 }
 
 /** The first place two plain values differ as JSON writes them, where 0 and -0 are one number */
@@ -218,7 +238,8 @@ export function createSignedDeploymentBundle(
   const signed = signedPolicy(policy)
 
   const payload: DeploymentBundlePayload = {
-    version: 1,
+    // Read from the copy that is signed, so the version matches what it holds
+    version: usesFederationCircleFields(signed) ? 2 : 1,
     type: DEPLOYMENT_BUNDLE_TYPE,
     ...(expiresAt === undefined ? {} : { expiresAt }),
     id,
@@ -248,7 +269,14 @@ export function verifySignedDeploymentBundle(
   // object reads as one with nothing in it, and so fails every check below.
   const bundle = (given !== null && typeof given === 'object' ? given : {}) as SignedDeploymentBundle
 
-  if (bundle.version !== 1) found.add('bundle.version_invalid', 'bundle version must be 1')
+  if (bundle.version !== 1 && bundle.version !== 2) {
+    found.add('bundle.version_invalid', 'bundle version must be 1 or 2')
+  } else if (bundle.version === 1 && usesFederationCircleFields(field(bundle, 'policy'))) {
+    // A verifier that does not read these fields would apply the policy
+    // without them, so a policy that uses them is signed as version 2, which
+    // such a verifier refuses. One signed as version 1 is refused here too.
+    found.add('bundle.version_invalid', 'bundle version must be 2 where its policy names requiredCircleIds or its profile minSignersPerCircle')
+  }
   if (bundle.type !== DEPLOYMENT_BUNDLE_TYPE) found.add('bundle.type_invalid', `bundle type must be ${DEPLOYMENT_BUNDLE_TYPE}`)
   if (typeof bundle.id !== 'string' || bundle.id.trim() === '') found.add('bundle.id_invalid', 'bundle id must be non-empty')
   // Nothing below compares a date that is not a number, or tests a pattern

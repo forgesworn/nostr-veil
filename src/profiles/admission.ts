@@ -104,7 +104,10 @@ export interface AdmissionRequestVerification {
    * from fewer signers than the threshold, so there the cap applies only to a
    * federation whose other events carry enough, and a request with no rank at
    * all is denied; under a profile that lists another metric first, both apply
-   * as stated. For a request that does
+   * as stated. The events are those the request is given: a deployment
+   * requires one from every circle it accepts with the profile's
+   * `federation.minCircles` set to their number, or from named circles with
+   * the policy's `requiredCircleIds`. For a request that does
    * not pass, the decision is `deny` or `revoke`, and `rank` may be `null` or
    * leave out an event that failed its own checks.
    */
