@@ -2,11 +2,10 @@
 
 Use this when a programme committee or an editorial board publishes referee
 reports, and readers should be able to check that each came from the venue's
-reviewer pool for the round, without learning which reviewer wrote it, so
-that a paper's authors cannot single out a reviewer to retaliate against. The
-chair assigns the papers and receives the reports, so the proof hides nothing
-from the chair: it hides the writer from the authors and from readers, among
-the pool.
+reviewer pool for the round. The proof leaves the signing key anonymous
+within that pool. The chair knows the assignments and who sent the reports.
+Anyone who knows the assignments or recognises the writing may still identify
+a reviewer.
 
 ## Fit
 
@@ -173,7 +172,9 @@ const decision = verifyDeploymentPolicy(signedAssertion, policy, { now })
 ```
 
 The worked example's three signatures meet this policy, and so does a report
-one reviewer wrote alone. Without `minDistinctSigners: 1`, the profile's
+one reviewer wrote alone. Choose the threshold from the chair's assignment
+before looking at the signer count. A count of one establishes one signing
+key. Without `minDistinctSigners: 1`, the profile's
 threshold of three refuses a report with one signature, with
 `proof.threshold_not_met`. Say beside each report how many pool keys stand
 behind it. A report stands for a year here, while the review is open to
@@ -232,7 +233,7 @@ assertion that holds a signed metric the profile does not list, unless
 | Risk to handle | Required control |
 | --- | --- |
 | The proof names the report only by its event id, while readers are shown its text. | Fetch the report event, check its id and signature, and that it names the paper and the round, and show readers that event. |
-| A report written alone carries one signature, below the profile's threshold, and one signature is one pool key's word. | Lower `minDistinctSigners` to 1 for reports written alone, say so beside each report, and keep three for reports written together. |
+| A report written alone carries one signature, below the profile's threshold, and one signature is one pool key's word. | Set `minDistinctSigners` to 1 for a report assigned to one reviewer. Choose the threshold before checking the proof, show it beside the report, and keep three for joint reports. |
 | The chair knows who wrote each report, and anyone who knows who had a paper can narrow its reports to those few. | Form the ring from the whole pool for the round, and keep paper assignments within the committee. |
 | The ring hides which key signed, a conflicted reviewer included, and any key of the pool can sign any report. | Take conflict declarations before assigning papers, and publish only reports the chair received from a paper's assigned reviewers, under a key in `acceptedPublishers`. |
 | A report's wording and sources can point to its writer, and authors can retaliate. | Keep names, self-citations, and known phrases out of reports, and publish only after the venue's decision. |

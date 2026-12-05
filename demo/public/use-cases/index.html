@@ -1964,12 +1964,12 @@
                     <span class="pill today">Today</span>
                   </div>
                   <h4>Competition and hackathon entries</h4>
-                  <p>A contest's judges score each entry in a round under published criteria, and the median is published without showing which judge gave which score. The profile pins the median, which half the judges must agree to move, rather than a trimmed mean.</p>
+                  <p>A contest's judges score each entry in a round under published criteria, and the median is published without showing which judge gave which score. The profile pins the median, which depends on the middle scores after sorting. One judge can change which scores sit in the middle.</p>
                   <div class="case-meta">
                     <span>NIP-85 kind 30383 / the event the organiser publishes for an entry when judging opens</span>
                     <span>Helper: aggregateEventContributions</span>
                   </div>
-                  <div class="requirement">Requires a round's event released when judging opens, a new event and ring for each round, declared conflicts, a published score only once well more judges than the threshold have scored, and collection that does not show the sender.</div>
+                  <div class="requirement">Requires the organiser's authenticated opening event, kept private until judging opens, and a new event and ring for each round, declared conflicts, a published score only once well more judges than the threshold have scored, and collection that does not show the sender.</div>
                   <div class="case-links">
                     <a href="./competition-hackathon-entries/">Worked example</a>
                   </div>
@@ -1998,12 +1998,12 @@
                     <span class="pill today">Today</span>
                   </div>
                   <h4>Referee reports with a proven reviewer pool</h4>
-                  <p>A reviewer signs their report with a ring of the round's whole reviewer pool, so readers can check that it came from the pool without learning who wrote it. The chair, which assigned the paper, still knows.</p>
+                  <p>The proof shows that one or more keys from the round's reviewer pool signed the report. The chair knows the assignments, and people may recognise a reviewer from the assignment or the writing.</p>
                   <div class="case-meta">
                     <span>NIP-85 kind 30383 / report event id</span>
                     <span>Helper: aggregateEventContributions, sum</span>
                   </div>
-                  <div class="requirement">Requires a ring of the whole pool, not a paper's reviewers, assignments kept within the committee, a threshold of one for reports written alone, reports published by the chair after the decision, and a fresh key for each round.</div>
+                  <div class="requirement">Requires a ring of the whole pool, private assignments, a threshold of one for reports assigned to one reviewer before verification, reports published by the chair after the decision, and a fresh key for each round.</div>
                   <div class="case-links">
                     <a href="./referee-reports-reviewer-pool/">Worked example</a>
                   </div>
@@ -2032,12 +2032,12 @@
                     <span class="pill today">Today</span>
                   </div>
                   <h4>Anonymous entries, claimable later</h4>
-                  <p>Entrants to a contest, a blind audition, or a bounty programme stand behind their submissions from a ring of the entrants, so the work is judged without a name, and an author who keeps their ring key can later prove an entry was theirs, if they choose.</p>
+                  <p>Entrants to a contest, a blind audition, or a bounty programme stand behind their submissions from a ring of the entrants, so the work is judged without a name, and a signer who keeps their ring key can later show that a key which signed the entry named the claimant's public key.</p>
                   <div class="case-meta">
                     <span>NIP-85 kind 30383 / submission event id, from a circle with the contest's scope</span>
                     <span>Helper: aggregateEventContributions, sum</span>
                   </div>
-                  <div class="requirement">Requires a scope used for this contest only, checked on every entry, the claim check, a fresh ring key each entrant guards if they may claim, a threshold of one where entries may be solo, and collection that does not show the sender.</div>
+                  <div class="requirement">Requires a scope used for this contest only, checked on every entry, the claim check, a fresh ring key each entrant guards if they may claim, a threshold of one set before verification for entries eligible to be solo, and collection that protects the sender's identity.</div>
                   <div class="case-links">
                     <a href="./claimable-anonymous-entries/">Worked example</a>
                   </div>

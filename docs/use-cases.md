@@ -1949,8 +1949,9 @@ subject, and each round or check has a new ring of fresh keys.
 
 A contest's judges score each entry, and the median is published. Contests
 often take a trimmed mean, which is a custom aggregate every verifier must be
-given as code; the profile pins the median, a named aggregate that half the
-judges must agree to move. A contribution signs no time, so judges score an
+given as code. The profile pins the median, which depends on the middle
+scores after sorting. One judge can move it by changing which scores sit in
+the middle. A contribution signs no time, so judges score an
 event the organiser releases only when judging opens. The page's deployment
 raises the threshold to five.
 
@@ -1994,10 +1995,11 @@ to explain theirs unless they choose to say. See
 - Proof: proof v2.
 
 A reviewer signs their report from a ring of the round's whole reviewer pool,
-so readers can check that it came from the pool without learning who wrote it.
-A report written alone carries one signature, and verifies under a deployment
-that lowers the threshold to one, saying so beside the report; a report the
-paper's reviewers write together meets the profile's three.
+so readers can check that it came from the pool. The proof leaves the signing
+key anonymous within the pool. Set a threshold of one for a report the chair
+assigned to one reviewer. Set the threshold before checking the proof and
+publish it beside the report. A joint report has the profile's threshold of
+three.
 
 Boundary: the chair, which assigned the paper, knows who wrote each report,
 and anyone who knows which reviewers had a paper can narrow its reports to
@@ -2042,13 +2044,17 @@ key they claim under, with the same scope, and publishes it under the key they
 named: the claim's key image matches the one the entry holds. The page's claim
 check accepts a claim only where both verify, the claim's ring is two keys, one
 from the entry's ring and the other its publisher, outside that ring, and its
-one signature's key image is in the entry. A solo entry verifies under a
-deployment that lowers the threshold to one.
+one signature's key image is in the entry. Set the threshold to one for
+submissions eligible to be solo under the contest rules before checking the
+proof.
 
 Boundary: a claim is a choice the author makes, and it can be compelled; a lost
 ring key can never claim, and a shared or stolen one can claim for someone
-else. A claim shows which ring key signed, not who made the work, and each
-claim narrows down who made the entries nobody has claimed. See
+else. A claim reveals the entry-signing ring key that named the claimant.
+Group valid claims by the accepted entry's id and key image, and resolve
+different named keys within a group under the contest rules. Co-authors can
+claim separately. Claims can help identify authors of unclaimed work when
+combined with other information. See
 [anonymous entries, claimable later](./use-case-pages/claimable-anonymous-entries.md).
 
 ## Future profiles

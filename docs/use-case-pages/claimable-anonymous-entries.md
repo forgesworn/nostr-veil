@@ -1,11 +1,10 @@
 # Anonymous entries, claimable later
 
 Use this when entries to a contest, a blind audition, or a bounty programme
-should be judged without their authors' names, and an author should be able
-to show later, if they choose, that an entry was theirs. Each entry shows that
-keys of the entrants' ring stand behind it, without showing which. A claim is
-a second signature made with the same ring key, which only its holder can
-make and anyone can check against the entry. Read what a claim reveals, and
+should be judged without their authors' names. Each entry shows that keys of
+the entrants' ring stand behind it. Later, the holder of a ring key can use
+it to sign again and name a claimant's public key. Anyone can check that the
+same ring key signed the entry. Read what a claim reveals, and
 what keeping the key costs, before you use it.
 
 ## Fit
@@ -67,14 +66,17 @@ assertion, as on
 
 ## What a claim reveals, and who can make one
 
-- A claim shows which ring key is the claimant's. Each claim narrows down who
-  made the entries nobody has claimed: where each entrant made one entry, once
-  every entrant but one has claimed, the entry left is the last entrant's.
+- A claim reveals which entry-signing ring key named the claimant's public
+  key. Ownership of that ring key and authorship of the work are matters for
+  the contest's own checks. Claims may help identify other authors when
+  combined with what people already know about the entrants or their work.
+  This matters especially where the contest can independently establish a
+  one-to-one match between entrants and entries.
 - Only whoever holds the ring key can claim, and a lost ring key can never
   claim. A ring key shared, seized, or stolen can claim an entry for someone
-  else. Two claims of one entry that name different keys were both made with
-  one ring key, and the proof cannot order them, as a claim's `created_at` is
-  its publisher's: the contest's own rule settles them.
+  else. Group claims by the accepted entry's id and the claim's key image.
+  Different keys named within one group are disputed. The publisher sets its
+  claim's `created_at`, so the contest resolves that dispute under its own rules.
 - A claim is a choice the author makes, and it can be compelled. Anyone who can
   press the author can make them claim, and an entrant who did not sign an
   entry can prove it by showing their ring key, so whoever can press every
@@ -217,7 +219,9 @@ const accepted = decision.decision === 'accept'
 ```
 
 The worked example's three signatures meet this policy, and so would a solo
-entry's one. Without `minDistinctSigners: 1`, the profile's threshold of three
+entry's one. Choose the threshold from the contest's rules for the submission
+before looking at the signer count. One signature establishes one signing
+key. Without `minDistinctSigners: 1`, the profile's threshold of three
 refuses a solo entry with `proof.threshold_not_met`. A claim is not an entry:
 this policy refuses the worked example's claim with `circle.unaccepted`, as its
 ring is not the entrants' circle, and with `event.publisher_unaccepted`, as the
@@ -245,9 +249,10 @@ the entry the verifier accepted. It accepts a claim only where:
 It refuses a claim signed by an entrant who did not sign the entry, a claim
 under another scope or about another submission, a claim published by a key
 its ring does not name or by the ring key itself, a claim with a third ring
-key, and a claim altered after it was signed. It passes two claims of one
-entry that name different keys, both made with one ring key: treat those as
-disputed. Each member of a team claims their own signature.
+key, and a claim altered after it was signed. The check accepts each valid
+claim on its own. Compare the named keys within each group of claims for the
+same accepted entry and key image. Co-authors can claim their own signatures
+under different images.
 
 ## What to verify
 
@@ -282,8 +287,8 @@ disputed. Each member of a team claims their own signature.
   someone else made.
 - Do not claim each entrant made one entry. Nothing in the proof holds an
   entrant to one.
-- Do not claim the first claim to arrive is the right one. One ring key makes
-  every claim of its entries, and a claim's `created_at` is its publisher's.
+- Resolve different named keys for the same entry and key image under the
+  contest's rules. The publisher sets its claim's `created_at`.
 - Do not claim an author can always claim later. A lost ring key can never
   claim.
 
@@ -293,8 +298,8 @@ disputed. Each member of a team claims their own signature.
   one, without the contest's `veil-scope`, below the threshold, with an
   aggregate other than `sum`, with a signature other than exactly 1, from a
   publisher not in `acceptedPublishers`, or stale.
-- Refuse a claim that fails the claim check, and treat two claims of one entry
-  that name different keys as disputed.
+- Refuse a claim that fails the claim check. Treat different named keys for
+  the same accepted entry and key image as disputed.
 - If a ring key is seized or leaks, assume the entries it signed are known,
   and that it can claim them.
 - An entry nobody claims has no named author. Nobody can open a signature, the
@@ -308,9 +313,9 @@ disputed. Each member of a team claims their own signature.
 | A claim ties an entry to its claimant only where its signature was made with a ring key that signed the entry, and the claimant published it. | Run the claim check: both verify, same kind, subject, and scope, a ring of two keys with the publisher outside the entry's ring, and one signature whose key image the entry holds. |
 | A claim is a choice, and it can be compelled, and a lost ring key can never claim. | Never require a claim, do not rely on an entry's cover where entrants can be made to show their keys, and tell entrants that a lost key can never claim. |
 | A ring key is a receipt, and an author must keep theirs to claim. | Use a fresh random key for the contest only. An entrant who will never claim destroys theirs once judging closes; an author who keeps one guards it as a signing key. |
-| A key shared or stolen can claim an entry, and the proof cannot order two claims. | Treat two claims of one entry that name different keys as disputed, and settle them by the contest's own rule. |
-| Each claim narrows down who made the entries nobody has claimed. | Keep the ring well wider than the claims expected, and publish who entered only where entrants accept that. |
-| A solo entry carries one signature, below the profile's threshold. | Lower `minDistinctSigners` to 1 where entries may be solo, and say so beside each entry. |
+| A key shared or stolen can name someone else for the same entry and key image. | Group valid claims by the accepted entry's id and key image. Settle different named keys in the same group under the contest's rules. |
+| A claim can help identify authors of unclaimed work when combined with other information. | Keep the ring well wider than the expected claims, and publish who entered only where entrants accept that risk. |
+| A solo entry carries one signature, below the profile's threshold. | Set `minDistinctSigners` to 1 for submissions eligible to be solo before checking the proof. Show the threshold beside each entry. |
 | Nothing in the proof holds an entrant to one entry. | Check one entry each outside the proof where the rules require it. |
 | A judge cannot declare a conflict with an entry whose author is hidden. | Take judges' conflicts with the entrants by name before judging, check each claimant against them, and let the contest's own rule decide where a judge declared one. |
 | A collector that sees who sends a submission knows who entered it, and the work can name its author. | Collect over a channel that does not show the sender, keep no record of senders, and take names and metadata out of the work. |

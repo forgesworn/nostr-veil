@@ -59,9 +59,10 @@ markers for each submission instead, which costs:
 
 - When a round of marking opens, the school publishes one event for each
   submission. It holds the candidate number, the SHA-256 of the submitted file,
-  which markers check against what they read, and a value drawn at random, so
-  that nobody can know its id before the school publishes it. Markers mark that
-  event's id, canonicalised with `canonicalEventSubject`, in both `d` and `e`.
+  which markers check against what they read, and a value drawn at random.
+  That value makes the opening event's id unpredictable while the school
+  keeps the event private. Markers mark that event's id, canonicalised with
+  `canonicalEventSubject`, in both `d` and `e`.
   No NIP defines such an event, so its kind and tags are the school's own:
   publish them with the marking scheme.
 - Marking stays blind only while markers cannot tell whose submission it is.
@@ -175,10 +176,11 @@ over it. A ring of 30 can carry 21 marks, a ring of 50 14, and a ring of 100
    submission, holding its candidate number, the file's hash, and a value drawn
    at random, and shares submissions out at random to markers of a ring that
    holds none of their authors.
-3. Each marker checks the file against the hash and marks with
-   `contributeEventAssertion`, sending each mark on its own over a channel that
-   does not show the sender. The collector refuses any rank but 0, 25, 50, 75,
-   or 100.
+3. Each marker checks the opening event with `verifySignedEvent()`, checks
+   that its `pubkey` matches the school's published key, and checks the file
+   against the hash. They mark with `contributeEventAssertion` and send each
+   mark over a channel that protects the sender's identity. The collector
+   accepts ranks of 0, 25, 50, 75, and 100.
 4. Once well more markers than the threshold have marked a submission, the
    collector aggregates with proof v2 and
    `contributionBounds: { rank: BLIND_MARKING_PEER_ASSESSMENT_PROFILE.metrics[0].contribution }`,

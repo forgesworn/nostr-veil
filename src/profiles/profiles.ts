@@ -4450,9 +4450,9 @@ const fiveStepMetricControl = {
  * under the criteria the contest publishes, by the id of an event the
  * organiser publishes for the entry when the round's judging opens, and the
  * median is published. Contests often take a trimmed mean, which drops the
- * highest and lowest scores; that is a custom aggregate, which every verifier
- * must be given as code, so the profile pins the median, which half the
- * judges must agree to move.
+ * highest and lowest scores. That is a custom aggregate each verifier needs
+ * as code. The profile pins the median, which depends on the middle scores
+ * after sorting. One judge can move it by changing which scores sit in the middle.
  */
 export const COMPETITION_HACKATHON_ENTRIES_PROFILE = profile({
   id: 'competition-hackathon-entries',
@@ -4599,8 +4599,9 @@ export const BLIND_MARKING_PEER_ASSESSMENT_PROFILE = profile({
 /**
  * A reviewer on a programme committee or an editorial board signs their
  * report on a paper with the ring of the round's reviewer pool, so readers
- * can check that it came from the pool without learning who wrote it. The
- * count is the number of pool keys that stand behind the report: one for a
+ * can check that it came from the pool. The proof leaves the signing key
+ * anonymous within the pool. The count is the number of pool keys that
+ * stand behind the report: one for a
  * report a reviewer writes alone, more for one the paper's reviewers write
  * together.
  */
@@ -4651,7 +4652,7 @@ export const REFEREE_REPORTS_REVIEWER_POOL_PROFILE = profile({
       },
       {
         risk: 'A report a reviewer writes alone carries one signature, below the profile\'s threshold of three, and one signature is one pool key\'s word.',
-        control: 'Lower minDistinctSigners to 1 in the deployment policy for reports written alone, say so beside each report, and keep the threshold of three for a report the paper\'s reviewers write together.',
+        control: 'Set minDistinctSigners to 1 for a report the chair assigned to one reviewer and keep three for joint reports. Choose the threshold before checking the proof and show it beside each report.',
       },
       {
         risk: 'The chair assigns papers and receives reports, so it knows who wrote each one, and anyone who knows which reviewers had a paper can narrow its reports to those few.',
@@ -4804,7 +4805,7 @@ export const CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE = profile({
       'It does not hold an entrant to one entry: a key image stops one key signing a submission twice, not signing several.',
       'It does not hide the author from anyone who can make the entrants show their keys: the author can be made to claim, and an entrant who did not sign can prove it.',
       'It does not let anyone claim without the ring key: a lost key can never claim, and whoever holds the key can claim in the author\'s place.',
-      'It does not order two claims of one entry: one ring key makes both, and a claim\'s created_at is its publisher\'s.',
+      'Where two claims of the same entry and key image name different keys, the contest resolves the dispute. The publisher sets its claim\'s created_at.',
       'It does not hide the author from a collector that knows who sent the submission or its signature, or from the work\'s own wording, metadata, or timing.',
     ],
     recommendedActions: [
@@ -4832,16 +4833,16 @@ export const CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE = profile({
         control: 'Have each entrant sign with a fresh random key enrolled for the contest only, not one derived from a key they keep. An entrant who will never claim can destroy theirs once judging closes, which protects them only while the others do too, as an entrant who keeps one can clear themselves and narrow down the rest. An author who keeps theirs to claim later keeps a receipt that anyone who seizes it, or can press them, can use, so guard it as a signing key.',
       },
       {
-        risk: 'Whoever holds a ring key can claim its entries, so a key shared or stolen can claim an entry for someone else, and the proof cannot order two claims of one entry.',
-        control: 'Treat two claims of one entry that name different keys as disputed, as one ring key made both, and settle them by the contest\'s own rule, outside the proof.',
+        risk: 'Whoever holds a ring key can claim its entries, so a shared or stolen key can name someone else for the same entry and key image.',
+        control: 'Group valid claims by the accepted entry\'s id and the key image. Resolve different named keys in the same group under the contest\'s rules. Co-authors can claim separately with different key images.',
       },
       {
-        risk: 'Each claim shows which ring key is the claimant\'s, which narrows down who made the entries nobody has claimed.',
-        control: 'Keep the ring well wider than the claims expected, and publish who entered only where entrants accept that each claim narrows down the rest.',
+        risk: 'A claim reveals the entry-signing ring key that named the claimant. Claim information can help people with other knowledge identify authors of unclaimed work.',
+        control: 'Keep the ring well wider than the expected claims. Publish who entered only where entrants accept that claims can reveal more when combined with other information.',
       },
       {
         risk: 'A solo entry carries one signature, below the profile\'s threshold of three.',
-        control: 'Lower minDistinctSigners to 1 in the deployment policy where entries may be solo, and say so beside each entry: one signature shows that one key of the ring stands behind it, and no more.',
+        control: 'Set minDistinctSigners to 1 for submissions eligible to be solo under the contest rules before checking the proof. Show the threshold beside the entry. One signature establishes that one ring key signed.',
       },
       {
         risk: 'A key image stops one key signing a submission twice, not signing several, so nothing in the proof holds an entrant to one entry.',

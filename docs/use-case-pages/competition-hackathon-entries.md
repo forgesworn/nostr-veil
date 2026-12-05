@@ -26,13 +26,12 @@ cannot hide.
   verifier refuses an assertion that holds one, as it refuses any signed
   metric the profile does not list unless the deployment policy names it in
   `metricPolicies`.
-- Aggregate: the median, which the profile pins. Contests often take a
-  trimmed mean, which drops the highest and the lowest scores so that one
-  judge cannot swing the result. A trimmed mean is a custom aggregate: the
-  event can name it only as `custom`, and every verifier must be given the
-  same function as code. The median is a named aggregate the profile can pin,
-  and half the judges must agree to move it, which is what a trimmed mean is
-  for.
+- Aggregate: the median, which the profile pins. A trimmed mean drops the
+  highest and lowest scores before averaging. It uses `custom` and every
+  verifier needs the same aggregation function as code. The median depends
+  on the middle scores after sorting. One judge can change which scores are
+  in the middle. For example, changing the 0 in 0, 50, 50, 100, 100 to 100
+  moves the median from 50 to 100.
 - Threshold: three distinct judges in the profile. The page's deployment
   raises it to five, as below.
 
@@ -51,16 +50,16 @@ want to claim one later, see
 - When a round's judging opens, the organiser publishes one event for each
   entry in the round. It names the entry's own event id, or the hash of its
   files, so that each entrant can check that the judges score what it
-  submitted, and holds a value drawn at random, so that nobody can know the
-  event's id before the organiser publishes it. Judges score that event's id,
-  canonicalised with `canonicalEventSubject`, in both `d` and `e`. No NIP
+  submitted, and holds a value drawn at random. Judges check the organiser's
+  signature and score that event's id, canonicalised with
+  `canonicalEventSubject`, in both `d` and `e`. No NIP
   defines such an event, so its kind and tags are the organiser's own: publish
   them with the criteria.
 - A contribution signs no time, and an entry's own event id is known from the
   moment it is posted, so a judge could otherwise sign a score before judging
-  opens. With the round's event as the subject, no score can be signed before
-  the organiser releases the event. That the organiser kept it back until
-  judging opened is the organiser's promise, which a verifier cannot check.
+  opens. The random value makes the opening event's id unpredictable to
+  judges while the organiser keeps it private. The contest relies on the
+  organiser to keep it private until judging opens.
 - Each round is judged under a new event, so a later round is a new subject,
   and by a new ring of fresh keys, so its key images do not link to the last.
 - The proof does not say which criteria the judges used. Publish the criteria
@@ -158,9 +157,11 @@ panels.
    entry, naming the entry's own event or files and holding a value drawn at
    random.
 3. Each judge fetches that event and the entry, checks their ids and
-   signatures with `verifySignedEvent()`, and scores each entry they have no
-   conflict with using `contributeEventAssertion`, sending each score on its
-   own over a channel that does not show the sender. The collector refuses any
+   signatures with `verifySignedEvent()`, and checks that the opening event's
+   `pubkey` matches the organiser's published key and that the event names
+   the entry they received. They use `contributeEventAssertion` to score entries where
+   they have no conflict and send each score over a channel that protects
+   the sender's identity. The collector refuses any
    rank but 0, 25, 50, 75, or 100.
 4. Once well more judges than the threshold have scored an entry, the
    collector aggregates with proof v2 and

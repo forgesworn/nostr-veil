@@ -21,8 +21,8 @@ const slug = 'competition-hackathon-entries'
 // The subject is the id of the event the organiser publishes for one entry
 // when a round's judging opens. It names the entry's own event, which the
 // entrant can check, and holds a value drawn at random, so nobody can know
-// its id, and so sign a score for it, before the organiser releases it. A
-// later round has a new event. No NIP defines such an event, so its kind and
+// its id while the organiser keeps the event private. A later round has a
+// new event. No NIP defines such an event, so its kind and
 // tags here are the organiser's own choice. The organiser, the entry, and the
 // value are stand-ins, and the organiser is not a judge. Each judge scores the
 // entry under the criteria the contest publishes, in coarse steps because
@@ -30,8 +30,8 @@ const slug = 'competition-hackathon-entries'
 // does not meet the criteria. The bound checks only the range, so the
 // collector refuses any other value, and the aggregator takes the same bound,
 // which refuses a contribution without a rank. The panel enrolled fresh
-// random keys for this round, and the profile pins the median, which half the
-// judges must agree to move. Five of the round's seven judges score here: a
+// random keys for this round, and the profile pins the median. It depends on
+// the middle scores after sorting. Five of the round's seven judges score here: a
 // score from every one of them would show that each took part, and a
 // collector that saw who sent each score would know who gave it.
 const organiser = exampleKeys(['39'])[0]
