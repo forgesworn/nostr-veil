@@ -244,6 +244,7 @@ security boundary, and policy choices for one use case:
 | Coalition head-counts | Supported today | [coalition head-counts](./use-case-pages/coalition-head-counts.md) |
 | Sharded counts | Supported today | [sharded counts](./use-case-pages/sharded-counts.md) |
 | Rolling rosters | Supported today | [rolling rosters](./use-case-pages/rolling-rosters.md) |
+| Anonymous advisory voting | Supported today | [anonymous advisory voting](./use-case-pages/anonymous-group-decisions.md) |
 | Privacy-preserving onboarding | Supported today | [privacy-preserving onboarding](./use-case-pages/privacy-preserving-onboarding.md) |
 | AI agent trust and vouching | Supported today | [AI agent trust and vouching](./use-case-pages/ai-agent-trust.md) |
 | Grant, funding, and proposal review | Supported today | [grant, funding, and proposal review](./use-case-pages/grant-funding-proposal-review.md) |
@@ -298,7 +299,6 @@ security boundary, and policy choices for one use case:
 | Reference checks | Supported today | [reference checks](./use-case-pages/reference-checks.md) |
 | Anonymous entries, claimable later | Supported today | [anonymous entries, claimable later](./use-case-pages/claimable-anonymous-entries.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
-| Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
 
 The runnable cross-check for these shapes is
 [`examples/use-cases.ts`](../examples/use-cases.ts).
@@ -660,6 +660,16 @@ When an approved roster expands during a round, publish one assertion for
 each snapshot under the same subject and scope. Require both circle IDs and
 their assigned publishers. A retained key that signs in both counts once.
 See [rolling rosters](./use-case-pages/rolling-rosters.md).
+
+### Anonymous advisory voting
+
+An organiser signs a binary motion with its electorate, quorum and closing
+time. The collector records one proof v2 ballot per key image while voting is
+open. After close, kind 30383 carries the signed `sum` tally for that exact
+motion. Ayes, noes, turnout and members who did not vote are available from
+the verified result. Voters can demonstrate their choice, and the collector
+is responsible for timing and inclusion. See
+[anonymous advisory voting](./use-case-pages/anonymous-group-decisions.md).
 
 ### Privacy-preserving onboarding
 
@@ -2117,35 +2127,6 @@ continuity and revocation must be defined, and the transport must avoid leaking
 equivalent metadata. Until then, publish a threshold-backed vouch assertion,
 verify the admission challenge, and let the relay or community apply its
 ordinary admission policy.
-
-### Anonymous group decisions, voting, and petitions
-
-Every other use case here scores a subject. The same circle, LSAG, and key-image
-machinery also tallies a *decision*: a vote, a board or committee resolution, or
-a petition. Today, a circle can already produce a verifiable, one-vote-per-member
-tally — `{ aggregate: 'sum' }` over a `rank` ballot via
-`aggregateEventContributions`, with duplicate key images rejected and
-`verifyProof` reporting `distinctSigners` as turnout. A key image stops a second
-ballot, not a ballot worth more than one, so verify through the profile or pass
-`requireAggregate: 'sum'` and `contributionBounds` of 0 to 1 to `verifyProof`.
-The summed `rank` is validated as 0–100, so the tally suits small electorates
-(boards, committees, panels); a petition instead counts distinct signatories,
-which a profile of its own publishes in `rank`, in
-[petitions and open letters](./use-case-pages/petitions-open-letters.md).
-Either way the event grows with ring size times
-signers, because each signature carries one response per ring member: a ring of
-100 with 10 signers is about 80 KiB, above the 64 KiB default event limit of a
-stock strfry relay.
-
-This stays a future profile because a binding voting workflow needs more than the
-tally: a defined ballot/motion format, a coercion-resistance decision (LSAG alone
-is not receipt-free — a voter can prove how they voted, so pair it with a
-receipt-free companion protocol where that matters), and failure handling for
-replayed, wrong-motion, or late ballots. Multi-choice, weighted, and ranked or
-score (Borda) ballots are not supported yet: custom per-option metric keys fail
-strict validation, and bounded multi-vote rules would need a k-linkable ring
-signature (k-LRS) construction the current primitive does not implement. See
-[anonymous group decisions](./use-case-pages/anonymous-group-decisions.md).
 
 ## Recommended defaults
 

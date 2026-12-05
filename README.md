@@ -214,6 +214,7 @@ Passing `expectedKind` matters because v1 proofs are not bound to the event kind
 | `createAdmissionChallenge(options)`, `createAdmissionPresentation(challenge, privateKey, options?)` | Build and sign a pubkey-bound relay/community admission challenge outside the NIP-85 assertion |
 | `verifyAdmissionPresentation(presentation, challenge, options?)`, `verifyAdmissionRequest(events, bundle, challenge, presentation, options?)` | Verify the admission handshake plus the existing signed kind 30382 vouch and deployment bundle |
 | `buildCredentialPresentationRequest(challenge, now?)`, `verifyCredentialPresentation(request, options)` | Build a NIP-98 holder request and verify an endorsed NIP-VA credential against a trusted status observation and one-time challenge |
+| `buildAdvisoryMotion(options)`, `createAdvisoryVote(motion, circle, organiserPubkey)` | Sign a binary motion and obtain ballot collection, tally building and verification for its fixed circle, voting window and quorum |
 | `VerificationIssue`, `VerificationIssueCode` | Stable machine-readable issue codes returned alongside human-readable errors |
 | `explainVerificationIssue(issueOrCode)`, `remediationForIssue(issueOrCode)` | Turn stable issue codes into concrete operator or verifier remediation guidance |
 | `CompanionEvidence`, `CompanionEvidenceRequirement` | Types for external resolver, provenance, service, and list checks that a deployment policy can require alongside the cryptographic proof |
@@ -611,6 +612,7 @@ Supported today:
 - Coalition head-counts for an authenticated roll call, with named rosters, a minimum turnout per organisation, and one count per participating key across overlapping rosters.
 - Sharded counts that fit individual assertions to a relay's event budget while counting each signing key once across the complete set.
 - Rolling rosters that count participation once per key when an approved roster expands during a round.
+- Anonymous advisory voting on signed binary motions, with one ballot per enrolled key, an exclusive closing time and quorum verification.
 - Privacy-preserving onboarding where an already-trusted circle can vouch for a new account without naming the individual vouchees.
 - AI agent trust and vouching, where a human-curated circle vouches for an agent's pubkey without naming the humans. Agent-only circles prove nothing about Sybil resistance.
 - Ecash mint reliability and Lightning service-provider and wallet back-end reputation, with NIP-85 kind 30385 identifier assertions under `k` namespaces of their own (`38172` and `13194`), from circles that score many mints or providers, so that membership does not show which one a member uses.
@@ -632,7 +634,6 @@ Supported today:
 Future profiles:
 
 - Full anonymous relay or community admission, once credential/session continuity, revocation, and transport privacy semantics are defined.
-- Anonymous group decisions, voting, and petitions: a verifiable one-vote-per-member tally ships as a building block today, with a full profile pending a ballot format and a coercion-resistance (receipt-freeness) decision. Petitions and open letters have a profile of their own.
 
 nostr-veil proves that distinct keys from a public trust circle contributed. Trust-circle formation, Sybil policy, revocation, and anonymous access control are separate application-layer decisions.
 

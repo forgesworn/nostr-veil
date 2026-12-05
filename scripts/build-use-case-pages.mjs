@@ -253,6 +253,12 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'anonymous-group-decisions',
+    file: 'anonymous-group-decisions.md',
+    group: 'Governance',
+    status: 'Supported today',
+  },
+  {
     slug: 'grant-funding-proposal-review',
     file: 'grant-funding-proposal-review.md',
     group: 'Governance',
@@ -455,12 +461,6 @@ const cases = [
     file: 'relay-community-admission.md',
     group: 'Future profiles',
     status: 'Gate supported',
-  },
-  {
-    slug: 'anonymous-group-decisions',
-    file: 'anonymous-group-decisions.md',
-    group: 'Future profiles',
-    status: 'Tally supported',
   },
 ]
 
