@@ -1,3 +1,11 @@
+## 0.58.0 (2026-12-05)
+
+### Features
+
+- add five liveness and canary use cases to the atlas (#118)
+
+
+
 ## 0.57.1 (2026-12-04)
 
 ### Bug Fixes
