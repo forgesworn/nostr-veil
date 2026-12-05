@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confidence renewals | nostr-veil use cases</title>
+  <meta name="description" content="Use this when a body, such as a board, wants its confidence in a mandate, such as its chair's, to lapse unless enough of its members renew it each quarter, without the proof showing who renewed. A board is small and its members know one another, so most of this page is about what a count still shows." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Confidence renewals" />
+  <meta property="og:description" content="Use this when a body, such as a board, wants its confidence in a mandate, such as its chair's, to lapse unless enough of its members renew it each quarter, without the proof showing who renewed. A board is small and its members know one another, so most of this page is about what a count still shows." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #111820;
+      --ink-2: #2b3844;
+      --muted: #627180;
+      --paper: #f7f8f5;
+      --paper-2: #eef2ed;
+      --white: #ffffff;
+      --line: #d9e0db;
+      --line-strong: #b7c4bc;
+      --dark: #07100f;
+      --dark-line: #213238;
+      --mint: #40c7aa;
+      --mint-dark: #0e7462;
+      --blue: #3d6fd9;
+      --shadow: 0 24px 70px rgba(17, 24, 32, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: 36px 36px, 36px 36px, auto;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .eyebrow {
+      color: var(--mint-dark);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 248, 245, 0.9);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .nav-shell {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--dark);
+    }
+    .brand-mark::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 18px rgba(64, 199, 170, 0.7);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--ink-2);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    .nav .install {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0 13px;
+      color: var(--white);
+      background: var(--ink);
+    }
+    .hero {
+      color: var(--white);
+      background: linear-gradient(135deg, var(--dark), #0b1319 58%, #12161c);
+      border-bottom: 1px solid var(--dark-line);
+    }
+    .hero-inner {
+      min-height: 430px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 0.34fr);
+      gap: 54px;
+      align-items: end;
+      padding: 64px 0 58px;
+    }
+    .hero h1 {
+      max-width: 12ch;
+      margin-top: 16px;
+      font-size: clamp(42px, 6.4vw, 82px);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+    .hero p {
+      max-width: 66ch;
+      margin-top: 22px;
+      color: #c7d2d9;
+      font-size: clamp(17px, 1.8vw, 20px);
+    }
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dark-line);
+      border-radius: 999px;
+      padding: 0 15px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); text-decoration: none; }
+    .button.primary { background: var(--mint); border-color: var(--mint); color: #031412; }
+    .button.primary:hover { color: #031412; background: #6be0c9; }
+    .status-panel {
+      border: 1px solid var(--dark-line);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      padding: 20px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .status-pill.today { background: rgba(64, 199, 170, 0.18); color: #a7f1e0; }
+    .status-pill.future { background: rgba(243, 178, 75, 0.18); color: #ffd58b; }
+    .status-panel dl {
+      display: grid;
+      gap: 14px;
+      margin-top: 20px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .status-panel dt { color: #879ca6; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-panel dd { margin-top: 3px; color: #e6eef2; }
+    .layout {
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 42px;
+      align-items: start;
+      padding: 74px 0;
+    }
+    .hero-inner > *,
+    .layout > *,
+    .next-grid > * {
+      min-width: 0;
+    }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 6px;
+      border-left: 3px solid var(--ink);
+      padding-left: 14px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .side-nav a {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+    }
+    .side-nav a[aria-current="page"] { color: var(--ink); }
+    .side-nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    article {
+      max-width: 880px;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 46px);
+    }
+    article h2 {
+      scroll-margin-top: 88px;
+      margin-top: 42px;
+      padding-top: 34px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    article h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    article h3 {
+      margin-top: 26px;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+    article p,
+    article li {
+      color: var(--ink-2);
+      font-size: 16px;
+    }
+    article p { margin-top: 16px; }
+    article ul,
+    article ol {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0 1.25rem;
+    }
+    article code {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper-2);
+      padding: 0.08rem 0.28rem;
+      color: var(--mint-dark);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+      padding: 20px;
+      color: #e8f4f1;
+      font-size: 13px;
+      line-height: 1.62;
+    }
+    pre code {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .code-sample {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+    }
+    .code-sample pre {
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .code-sample-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--dark-line);
+      background: #0b1716;
+      padding: 10px 12px;
+      color: #b7c5cc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-sample-path {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .code-sample-actions {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+      gap: 8px;
+    }
+    .code-sample-actions a,
+    .code-copy {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #31464b;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      color: #e6eef2;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .code-sample-actions a:hover,
+    .code-copy:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      text-decoration: none;
+    }
+    .code-copy {
+      cursor: pointer;
+    }
+    .code-copy[hidden] { display: none; }
+    .tok-comment { color: #7f9993; font-style: italic; }
+    .tok-keyword { color: #7dd3fc; font-weight: 700; }
+    .tok-string { color: #a7f3d0; }
+    .tok-number,
+    .tok-literal { color: #f9d36d; }
+    .tok-type { color: #d8b4fe; }
+    .tok-fn { color: #f7c873; }
+    .table-wrap {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .relay-evidence {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .relay-evidence.pass { border-color: rgba(14, 116, 98, 0.34); }
+    .relay-evidence.fail { border-color: rgba(190, 18, 60, 0.34); }
+    .relay-evidence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .relay-evidence-head span {
+      color: var(--mint-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence-head strong {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .relay-evidence dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+    .relay-evidence dl div {
+      min-width: 0;
+      background: var(--paper);
+      padding: 14px 16px;
+    }
+    .relay-evidence dt {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence dd {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .relay-checks {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+    .relay-checks li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .relay-checks li span {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      margin-top: 8px;
+      border-radius: 50%;
+      background: #be123c;
+    }
+    .relay-checks li.pass span { background: var(--mint-dark); }
+    .relay-event-ids {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .relay-event-ids code,
+    .relay-command code {
+      overflow-wrap: anywhere;
+    }
+    .relay-command {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .safety-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .safety-item span {
+      display: block;
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .safety-item p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .kind-reference {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .kind-reference-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .kind-reference-item span {
+      color: var(--accent);
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    .kind-reference-item strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .kind-reference-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: var(--paper-2);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--ink-2); }
+    .next-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .next-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+    .next-card span {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .next-card strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+    footer {
+      color: var(--white);
+      background: var(--dark);
+      border-top: 1px solid var(--dark-line);
+      padding: 42px 0;
+    }
+    footer p { color: #b7c5cc; }
+    @media (max-width: 980px) {
+      .hero-inner,
+      .layout { grid-template-columns: 1fr; }
+      .side-nav {
+        position: static;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-left: 0;
+        border-top: 3px solid var(--ink);
+        padding: 14px 0 0;
+      }
+    }
+    @media (max-width: 680px) {
+      html, body { overflow-x: hidden; }
+      .wrap { width: calc(100vw - 28px); }
+      h1, h2, h3, p, li, a, span, code { overflow-wrap: anywhere; }
+      .nav a:not(.install) { display: none; }
+      .hero-inner { min-height: auto; gap: 24px; padding: 34px 0 30px; }
+      .button { width: 100%; }
+      .layout { padding: 52px 0; gap: 28px; }
+      article { order: 1; padding: 22px; }
+      .side-nav { order: 2; }
+      .side-nav,
+      .next-grid,
+      .relay-evidence dl,
+      .safety-grid,
+      .kind-reference { grid-template-columns: 1fr; }
+      .code-sample-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .code-sample-actions {
+        width: 100%;
+      }
+      .code-sample-actions a,
+      .code-copy {
+        flex: 1 1 140px;
+      }
+      table { min-width: 560px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav-shell">
+      <a class="brand" href="../../" aria-label="nostr-veil demo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>nostr-veil</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../">Use cases</a>
+        <a href="https://github.com/forgesworn/nostr-veil">GitHub</a>
+        <a class="install" href="https://www.npmjs.com/package/nostr-veil">npm</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <span class="eyebrow">Liveness and canaries</span>
+          <h1>Confidence renewals</h1>
+          <p>Use this when a body, such as a board, wants its confidence in a mandate, such as its chair's, to lapse unless enough of its members renew it each quarter, without the proof showing who renewed. A board is small and its members know one another, so most of this page is about what a count still shows.</p>
+          <div class="button-row">
+            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button" href="../">Back to atlas</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Use-case status">
+          <span class="status-pill today">Supported today</span>
+          <dl>
+            <div>
+              <dt>Includes</dt>
+              <dd>Fit, recipe, proof checks, and controls</dd>
+            </div>
+            <div>
+              <dt>Profile</dt>
+              <dd>Liveness and canaries</dd>
+            </div>
+            <div>
+              <dt>Pages</dt>
+              <dd>67 worked examples</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <nav class="side-nav" aria-label="All use cases">
+        <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
+<a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../community-moderator-review/">Community moderators and admins</a>
+<a href="../employer-staff-review/">Employers</a>
+<a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
+<a href="../course-run-review/">Courses and teachers</a>
+<a href="../event-talk-review/">Events and talks</a>
+<a href="../ai-agent-trust/">AI agent trust and vouching</a>
+<a href="../mcp-agent-tool-skill-review/">MCP servers, agent tools, and skills</a>
+<a href="../source-corroboration/">Source corroboration</a>
+<a href="../event-claim-verification/">Event and claim verification</a>
+<a href="../article-research-review/">Article, research, and long-form review</a>
+<a href="../wiki-entry-fork-review/">Wiki entries and competing forks</a>
+<a href="../relay-service-reputation/">Relay and service reputation</a>
+<a href="../nip05-domain-service-provider-trust/">NIP-05, domain, and service-provider trust</a>
+<a href="../verifier-issuer-legitimacy/">Verifier and issuer legitimacy</a>
+<a href="../list-labeler-moderation-list-reputation/">Community list, labeler, and moderation-list reputation</a>
+<a href="../release-package-maintainer-reputation/">Release, package, and maintainer reputation</a>
+<a href="../client-app-nip89-handler-review/">Client apps and NIP-89 handlers</a>
+<a href="../reproducible-build-confirmations/">Reproducible-build confirmations</a>
+<a href="../vulnerability-confirmation-before-disclosure/">Vulnerability confirmation before disclosure</a>
+<a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
+<a href="../model-dataset-firmware-review/">Model weights, data sets, and firmware images</a>
+<a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../misconduct-reports-threshold/">Misconduct reports that surface at a threshold</a>
+<a href="../scam-payee-flags/">Scam payee flags</a>
+<a href="../hazard-near-miss-reports/">Hazard and near-miss reports</a>
+<a href="../counterfeit-product-safety-reports/">Counterfeit and product-safety reports</a>
+<a href="../censorship-outage-sightings/">Censorship and outage sightings</a>
+<a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
+<a href="../ecash-mint-reliability/">Ecash mint reliability</a>
+<a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
+<a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
+<a href="../classified-listing-review/">Classifieds and single listings</a>
+<a href="../job-bounty-client-reputation/">Clients who post jobs and bounties</a>
+<a href="../federated-moderation/">Federated moderation</a>
+<a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../petitions-open-letters/">Petitions and open letters</a>
+<a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
+<a href="../leak-authentication/">Leak authentication</a>
+<a href="../multi-source-confirmation/">Multi-source confirmation</a>
+<a href="../field-incident-confirmations/">Field confirmations of an incident</a>
+<a href="../moderated-community-review/">Moderated communities</a>
+<a href="../protocol-proposal-review/">Protocol proposals</a>
+<a href="../relay-probe-committees/">Relay reachability probe committees</a>
+<a href="../evaluator-panels/">Evaluator panels for model outputs</a>
+<a href="../agent-fleet-flags/">Agent fleet flags</a>
+<a href="../vehicle-sensor-hazard-reports/">Road hazard reports from vehicles and sensors</a>
+<a href="../threat-intel-sightings/">Threat-intelligence sightings</a>
+<a href="../exchange-custodian-review/">Exchanges, custodians, and trading platforms</a>
+<a href="../hardware-hosting-vpn-provider-review/">Hardware, hosting, and VPN providers</a>
+<a href="../funder-grant-programme-review/">Investors, funders, and grant programmes</a>
+<a href="../venue-safety-access-review/">Venues and places</a>
+<a href="../research-paper-review/">Research papers</a>
+<a href="../team-pulses/">Morale, safety-culture, and satisfaction pulses</a>
+<a href="../forecasting-delphi-panels/">Forecasting and Delphi panels</a>
+<a href="../estimation-rounds/">Estimation rounds</a>
+<a href="../peer-bonus-scores/">Peer bonus scores</a>
+<a href="../member-surveys/">Member surveys</a>
+<a href="../threshold-warrant-canaries/">Threshold warrant canaries</a>
+<a href="../dead-man-quorums/">Dead-man quorums</a>
+<a href="../circle-liveness/">Circle liveness</a>
+<a href="../confidence-renewals/" aria-current="page">Confidence renewals</a>
+<a href="../emergency-pause-calls/">Emergency pause calls</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
+<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
+      </nav>
+      <article>
+        <p>Use this when a body, such as a board, wants its confidence in a mandate, such as its chair's, to lapse unless enough of its members renew it each quarter, without the proof showing who renewed. A board is small and its members know one another, so most of this page is about what a count still shows.</p>
+<h2>Fit</h2>
+<ul><li>Status: supported today.</li><li>NIP-85 kind: 30385 identifier assertion, with <code>k = 40014</code>.</li><li>Subject: one body's renewal of one mandate for one quarter, as <code>confidence:&lt;body id&gt;:&lt;mandate id&gt;:&lt;YYYY-Qn&gt;:&lt;opening value&gt;</code>.</li><li>Canonical helper: none. Copy the subject from the curator's announcement when the quarter opens.</li><li>Helpers: <code>contributeIdentifierAssertion</code>, then <code>aggregateIdentifierContributions</code> with <code>{ aggregate: 'sum' }</code>.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> as a renewal. A member who renews their confidence contributes exactly 1, so the published <code>rank</code> is the number of renewals and equals <code>distinctSigners</code>. Refuse a contribution that carries any other metric when collecting. The profile verifier refuses an assertion that holds one, as it refuses any signed metric the profile does not list unless the deployment policy names it in <code>metricPolicies</code>.</li><li>Threshold: three distinct signers in the profile. A deployment sets it to the body's own rule, such as a majority of the members in the ring.</li></ul>
+<p>This page counts renewals only. A member who withdraws confidence does not sign, so withdrawal, abstention, and absence read the same, and confidence lapses unless enough members renew it. A count of one value cannot carry a vote against. For a vote with ayes and noes, the tally in <a href="../anonymous-group-decisions/">anonymous group decisions</a> takes ballots of 0 or 1 on one motion, once: the tally works today, while its profile is still to come, and it shows how many voted against, which in a body this small points harder at those who did. This page is for a mandate that lapses unless renewed.</p>
+<p>Of the other liveness pages, a <a href="../threshold-warrant-canaries/">warrant canary</a> trips when any one member stops attesting, a <a href="../dead-man-quorums/">dead-man quorum</a> trips once too few trustees check in for its arrangement to act, <a href="../circle-liveness/">circle liveness</a> is a count to read rather than a trip, and an <a href="../emergency-pause-calls/">emergency pause call</a> counts one call rather than a period. Here the members judge a mandate.</p>
+<p>The <code>k</code> value is <code>40014</code>, a nostr-veil profile namespace. NIP-73 has no type for a renewal of a mandate by quarter. NIP-88's poll kind is the namespace of the team pulse profile, whose subjects overlap these, and its poll response kind names a response rather than a mandate, so the profile takes the next number in nostr-veil's block from 40000. No other built-in profile uses <code>40014</code>, and proof v2 binds <code>k</code>.</p>
+<h2>What a count shows in a small body</h2>
+<p>A body is small, and its members know one another, often including who is unhappy with whoever holds the mandate, and who was away. It follows that:</p>
+<ul><li>A count one short of the size of the ring shows that one member did not renew, and members who know who is unhappy, or who was away, can point at them. A count equal to the size of the ring shows that every member renewed.</li><li>Whoever holds the mandate knows the body too, and can press members to renew, or to show their keys. A ring key is a receipt: it shows whether its holder renewed.</li><li>Whoever holds the mandate may sit on the body. The subject is an identifier, so the verifier cannot tell when they hold a ring key, and sets no signature aside. Form the ring from the body's members without them. Where they may hold a ring key, raise <code>minDistinctSigners</code> by one.</li><li>The ring needs at least one member more than the threshold, or any one member's silence ends the mandate, and well more in practice. Publish the count within the body, or on its own relay, and read it against the body's rule rather than member by member.</li></ul>
+<h2>The trip point</h2>
+<ul><li>Confidence holds while the verifier holds, from the publisher named in <code>acceptedPublishers</code>, a count for the latest quarter whose count is due, under that quarter's subject and from that quarter's ring, which meets the body's threshold, is fresh under its window, and has not expired.</li><li>It lapses otherwise, whether the count is short, stale, expired, from another circle or publisher, or missing. The body then follows its own procedure, such as a recorded vote, rather than acting on the count alone.</li><li>Set <code>minDistinctSigners</code> in the deployment policy to the body's own rule, such as a majority of the members in the ring, and keep it below the size of the ring. One member's silence then does not end the mandate while enough others renew. A threshold equal to the size of the ring would let any one member's silence end it.</li><li>The profile's own threshold is three, so a bare profile check passes three renewals however large the body. The trip point is in the deployment policy, not in the profile.</li><li>The collector publishes the quarter's count once, after renewals close, where at least three members renewed, so a short count is published within the body.</li></ul>
+<h2>Subject design</h2>
+<ul><li>Build the subject as <code>confidence:&lt;body id&gt;:&lt;mandate id&gt;:&lt;YYYY-Qn&gt;:&lt;opening value&gt;</code>. The body id is a name for the body under a domain it holds, in lower case, such as <code>board.coop.example</code>. The mandate id names the office, such as <code>chair</code>, never the person who holds it. Neither holds a colon. The quarter is the UTC quarter, as <code>YYYY-Qn</code>, where <code>Q1</code> runs from January to March. The opening value is 32 lower-case hex characters that the curator draws at random and publishes, signed by its key, only once the quarter opens.</li><li>Members copy the whole subject from the curator's announcement. Without the opening value a member could sign a later quarter's renewal ahead of time, and the count would not show that its signers renewed during the quarter.</li><li>Each quarter is a new subject with key images of its own, so a member's renewals in two quarters are not linked by key image, and an earlier quarter's count cannot stand for this one.</li><li>The identifier format accepts any string, so the verifier pins the expected subject: the body, the mandate, the latest quarter whose count is due, and that quarter's opening value from the curator's announcement.</li><li>Each member enrols, before a run of quarters opens, a fresh random key for each quarter, used in that quarter's ring only, so that, within the run, enrolling is not itself a renewal. The curator publishes each quarter's ring before the run opens, and a verifier accepts only the ring formed for the quarter in hand.</li><li>A proof does not say which profile it was made for, so the circle gives it its meaning. Give the circle member keys that no other circle uses, and name the publisher in the deployment policy's <code>acceptedPublishers</code>.</li></ul>
+<h2>Who can see what</h2>
+<ul><li>The ring is public, and a board is usually named, so the ring shows how many members can renew, and the body knows who they are.</li><li>A collector that sees who sends each renewal knows who renewed. Collect renewals over a channel that does not show the sender, keep no record of senders, network addresses, or arrival times, have members renew at varied times while renewals are open, keep whoever holds the mandate out of the collector role, and publish the count once, after renewals close.</li><li>Fetching the opening value can show who is taking part. The curator publishes it where anyone can read it, such as a public relay, and members fetch it over a channel that does not show the reader.</li><li>A ring key is a receipt: whoever holds a member's key can tell from the key images which quarters that member renewed, and a member who keeps one can show either. Have members destroy each quarter's key once that quarter's count is published. Destroying keys protects a member who did not renew only while every member destroys theirs, as a member who keeps one can show that they renewed, which narrows down the rest. Nobody can check that a key was destroyed, and a key derived from one the member keeps can be derived again, so ring keys are fresh and random. Treat a demand to show a ring key, or to say whether one renewed, as pressure under the body's own conduct rules.</li></ul>
+<h2>Size</h2>
+<p>Each signature carries one ring-signature response for every ring member, so the event grows with the ring's size times the number of members who renew, and relays cap event size: a stock strfry relay turns away an event over 64 KiB. With this page's example subject, 25 renewals from a ring of 25 came to 63,394 bytes as a signed event, within that cap, and 26 from a ring of 26 to 67,701 bytes, over it, and a longer subject lowers that. A board is far smaller, but a larger body holds fewer renewals in one event: 22 from a ring of 30, 14 from a ring of 50. The count rides on <code>rank</code>, which strict validation caps at 100, so a count of 101 fails NIP-85 validation, though one event reaches the relay's limit long before that. Size the ring to the event limit of the relays in use, and do not promise a count that one event cannot carry.</p>
+<h2>What to publish</h2>
+<ul><li>Before a run of quarters opens, the curator publishes the schedule: each quarter's ring, when renewals close, when the count is published, and when it is due, the time from which verifiers pin that quarter. When each quarter opens, it publishes that quarter's opening value, signed by its key.</li><li>A kind 30385 assertion for each mandate and quarter from <code>aggregateIdentifierContributions</code>, with the subject in <code>d</code>, <code>40014</code> in <code>k</code>, <code>veil-agg</code> set to <code>sum</code>, and <code>rank</code> equal to the number of renewals. The aggregator lists the contributions in key-image order.</li><li>Published once, after renewals close, under a key used for this profile only, named in the deployment policy's <code>acceptedPublishers</code>. <code>k</code> is not part of an event's relay address, which is its kind, its publisher, and its <code>d</code> tag.</li><li>A NIP-40 <code>expiration</code> at the time the next quarter's count is due. It bounds the count's life only while the publisher is named in <code>acceptedPublishers</code>, as the circle does not sign the tag.</li><li>No names, no comments, and no free text in the subject, the content, or the tags: the count is about an office, and a member's own words can show who wrote them.</li></ul>
+<h2>Implementation recipe</h2>
+<ol><li>The body agrees which mandates it renews, its rule for confidence to hold, a curator other than whoever holds a mandate, and the schedule: for example, renewals close at the end of the quarter's fourteenth day, the count is published on the fifteenth, and it is due from the start of the sixteenth, when verifiers pin the quarter. Before a run of quarters opens, each member enrols a fresh random key for each quarter, and the curator publishes each quarter's ring, leaving out whoever holds the mandate.</li><li>When a quarter opens, the curator publishes its opening value. A member who renews their confidence contributes <code>{ rank: 1 }</code> with <code>contributeIdentifierAssertion</code> under the profile's <code>k</code>, over a channel that does not show the sender.</li><li>Once renewals close, the collector aggregates them with <code>{ aggregate: 'sum' }</code> and <code>contributionBounds: { rank: CONFIDENCE_RENEWALS_PROFILE.metrics[0].contribution }</code>, and publishes the count once, within the body.</li><li>The body reads the count against its rule. Where confidence lapses, it follows its own procedure, such as a recorded vote.</li><li>Members destroy each quarter's key once its count is published.</li></ol>
+<h2 id="worked-example">Worked example</h2>
+<p>The body, its ids, the opening value, and the keys in this example are stand-ins, which is why the example can go to a public relay. A real body keeps its count within the body. Five of the seven members other than the chair renew, and the body's rule is a majority of the seven, so confidence holds this quarter under the deployment policy below. The shortfall of two is visible to every member, and to the chair. The count is dated on the quarter's fifteenth day, when the schedule publishes it.</p>
+<div class="code-sample" data-example-slug="confidence-renewals">
+  <div class="code-sample-toolbar">
+    <span class="code-sample-path">examples/use-cases/confidence-renewals.ts</span>
+    <div class="code-sample-actions">
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/confidence-renewals.ts" target="_blank" rel="noreferrer">Runnable source</a>
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/_shared.ts" target="_blank" rel="noreferrer">Shared harness</a>
+      <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
+    </div>
+  </div>
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  CONFIDENCE_RENEWALS_PROFILE,
+  NIP85_KINDS,
+  aggregateIdentifierContributions,
+  contributeIdentifierAssertion,
+  createTrustCircle,
+} <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> {
+  exampleKeys,
+  memberIndex,
+  proofVersion,
+  verifyUseCaseAssertion,
+} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+
+<span class="tok-keyword">const</span> slug = <span class="tok-string">'confidence-renewals'</span>
+
+<span class="tok-comment">// The subject is one body's renewal of one mandate for one quarter:</span>
+<span class="tok-comment">// confidence:&lt;body id&gt;:&lt;mandate id&gt;:&lt;YYYY-Qn&gt;:&lt;opening value&gt;, with the UTC</span>
+<span class="tok-comment">// quarter, and the mandate named by its office, never by a person. The</span>
+<span class="tok-comment">// opening value is 32 lower-case hex characters the curator draws at random</span>
+<span class="tok-comment">// and publishes only once the quarter opens, so nobody can sign a quarter's</span>
+<span class="tok-comment">// subject before the curator releases it, and members copy the whole subject</span>
+<span class="tok-comment">// from that announcement. The body, its ids, and the opening value here are</span>
+<span class="tok-comment">// stand-ins. The k value and the bound on each renewal are this profile's,</span>
+<span class="tok-comment">// read from the profile.</span>
+<span class="tok-comment">// The ring is this quarter's ring of the board's seven members other than the</span>
+<span class="tok-comment">// chair, each with a fresh random key for this quarter only, enrolled before</span>
+<span class="tok-comment">// the run of quarters opened. A member who renews their confidence in the</span>
+<span class="tok-comment">// chair contributes { rank: 1 }; one who withdraws it, abstains, or is away</span>
+<span class="tok-comment">// does not sign, so the count cannot tell them apart. Five of the seven renew</span>
+<span class="tok-comment">// here. The body's rule is a majority of the seven, so a deployment sets the</span>
+<span class="tok-comment">// threshold to four, and confidence holds this quarter. The board is small, so</span>
+<span class="tok-comment">// the shortfall of two is visible to every member, and to the chair. Renewals</span>
+<span class="tok-comment">// close at the end of the quarter's fourteenth day, so the count is published</span>
+<span class="tok-comment">// on its fifteenth, the date it carries here.</span>
+<span class="tok-keyword">const</span> publishedAt = Date.<span class="tok-fn">UTC</span>(<span class="tok-number">2026</span>, <span class="tok-number">3</span>, <span class="tok-number">15</span>, <span class="tok-number">9</span>) / <span class="tok-number">1000</span>
+<span class="tok-keyword">const</span> subject = <span class="tok-string">'confidence:board.coop.example:chair:2026-Q2:4e0d0b0db223b78ffb1eb1471125ad63'</span>
+<span class="tok-keyword">const</span> namespace = CONFIDENCE_RENEWALS_PROFILE.subjectTagValue
+<span class="tok-keyword">if</span> (namespace === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the renewal profile names its k namespace'</span>)
+<span class="tok-keyword">const</span> renewalBound = CONFIDENCE_RENEWALS_PROFILE.metrics[<span class="tok-number">0</span>].contribution
+<span class="tok-keyword">if</span> (renewalBound === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the renewal profile bounds each renewal'</span>)
+<span class="tok-keyword">const</span> renewalBounds = { rank: renewalBound }
+<span class="tok-keyword">const</span> board = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'f7'</span>, <span class="tok-string">'f8'</span>, <span class="tok-string">'f9'</span>, <span class="tok-string">'fa'</span>, <span class="tok-string">'fb'</span>, <span class="tok-string">'fc'</span>, <span class="tok-string">'fd'</span>])
+<span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(board.<span class="tok-fn">map</span>(member =&gt; member.pub))
+<span class="tok-keyword">const</span> renewing = [board[<span class="tok-number">0</span>], board[<span class="tok-number">1</span>], board[<span class="tok-number">3</span>], board[<span class="tok-number">4</span>], board[<span class="tok-number">6</span>]]
+
+<span class="tok-keyword">const</span> contributions = renewing.<span class="tok-fn">map</span>(member =&gt;
+  <span class="tok-fn">contributeIdentifierAssertion</span>(
+    circle,
+    subject,
+    namespace,
+    { rank: <span class="tok-number">1</span> },
+    member.priv,
+    <span class="tok-fn">memberIndex</span>(circle, member.pub),
+    { proofVersion },
+  ),
+)
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = {
+  ...<span class="tok-fn">aggregateIdentifierContributions</span>(
+    circle,
+    subject,
+    namespace,
+    contributions,
+    { proofVersion, aggregate: <span class="tok-string">'sum'</span>, contributionBounds: renewalBounds },
+  ),
+  created_at: publishedAt,
+}
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
+  kind: NIP85_KINDS.IDENTIFIER,
+  subject,
+  subjectTag: <span class="tok-string">'k'</span>,
+  subjectTagValue: namespace,
+  circleId: circle.circleId,
+  minDistinctSigners: <span class="tok-number">4</span>,
+  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+  requireAggregate: <span class="tok-string">'sum'</span>,
+  contributionBounds: renewalBounds,
+})</code></pre>
+</div>
+<h2>Deployment policy</h2>
+<p>A verifier names the quarter's circle, the publisher, the subject, how long a count stands, the one metric it accepts, and the threshold, which here is the body's rule:</p>
+<pre><code class="language-ts"><span class="tok-keyword">const</span> policy = <span class="tok-fn">createDeploymentPolicy</span>(CONFIDENCE_RENEWALS_PROFILE, {
+  acceptedCircleIds: [quarterCircleId],
+  acceptedPublishers: [publisherPubkey],
+  expectedSubject: <span class="tok-string">'confidence:board.coop.example:chair:2026-Q2:4e0d0b0db223b78ffb1eb1471125ad63'</span>,
+  maxAgeSeconds: <span class="tok-number">94</span> * <span class="tok-number">24</span> * <span class="tok-number">60</span> * <span class="tok-number">60</span>,
+  metricPolicies: { rank: { required: <span class="tok-literal">true</span>, min: <span class="tok-number">0</span>, max: <span class="tok-number">100</span>, integer: <span class="tok-literal">true</span> } },
+  minDistinctSigners: <span class="tok-number">4</span>,
+  rejectUnknownMetrics: <span class="tok-literal">true</span>,
+})
+<span class="tok-keyword">const</span> decision = <span class="tok-fn">verifyDeploymentPolicy</span>(signedAssertion, policy, { now })</code></pre>
+<p>The worked example's five renewals pass this policy, and three fail it with <code>proof.threshold_not_met</code>: confidence has lapsed. Where the chair may hold a ring key, the threshold rises to five, which the example's five still meet and four do not. A count published on a quarter's fifteenth day stands until the next quarter's count is due on its sixteenth, at most 93 days, so <code>maxAgeSeconds</code> of 94 days covers it with a day to spare. <code>rejectUnknownMetrics: true</code> refuses every metric that <code>metricPolicies</code> does not name, so <code>rank</code> must be named there: set alone, it refuses the profile's own metric too. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless <code>metricPolicies</code> names it, whether or not the switch is set. The policy reads <code>k</code> from the profile. Each quarter has its own ring, so name the next quarter's circle in <code>acceptedCircleIds</code>, and pin its subject, when its count is due.</p>
+<h2>What to verify</h2>
+<ul><li>Strict syntax and a valid proof v2.</li><li>Kind 30385, with <code>d</code> equal to the body's subject for the mandate and the latest quarter whose count is due, with the opening value from the curator's announcement, and <code>k</code> equal to <code>40014</code>.</li><li>The ring is the one published for that quarter, and the assertion came from the publisher named in <code>acceptedPublishers</code>.</li><li><code>veil-agg</code> is <code>sum</code>, every renewal is exactly 1, and <code>rank</code> matches the recomputed sum. The profile bounds each renewal and requires it, so it turns away the whole proof when any signature lacks a <code>rank</code> or gives another value.</li><li>The count meets the body's rule, and the assertion is fresh under the policy's window and has not expired.</li></ul>
+<h2>What this proves</h2>
+<ul><li>At least the threshold of distinct members of the quarter's ring signed the quarter's subject for the mandate, opening value included, each counted once. Where the curator kept that value back until the quarter opened, they signed after it opened: that is the curator's promise, not the proof's.</li><li>The published count matches the signed renewals.</li><li>Proof v2 binds each renewal to kind 30385, the <code>40014</code> namespace, and the subject.</li></ul>
+<h2>What not to claim</h2>
+<ul><li>Do not claim the count shows how many members withdrew confidence. A member who withdraws it, abstains, or is away does not sign.</li><li>Do not claim the count hides who did not renew from the body. Members of a small body who know one another's views, or who was away, can point at them.</li><li>Do not claim the count is receipt-free. A member can show whether they renewed, and whoever holds the mandate can press them to.</li><li>Do not claim a renewal from whoever holds the mandate is kept out. The verifier cannot tell when they hold a ring key.</li><li>Do not claim the proof hides who renewed when every member of the ring did, or from a collector that sees who sends each renewal.</li></ul>
+<h2>Failure handling</h2>
+<ul><li>Read confidence as lapsed when the count for the latest quarter whose count is due is short, stale, expired, missing, from another circle or an unknown one, or from a publisher not in <code>acceptedPublishers</code>.</li><li>Follow the body's own procedure once confidence lapses, rather than acting on the count alone.</li><li>When the body's membership changes, form the next run's rings from the body as it then stands, without whoever holds the mandate.</li><li>If a member's key is seized or leaks, assume the quarters it renewed are known, and form a new run of rings: the member holds the rest of the run's keys.</li></ul>
+<h2>Operational requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>A count of renewals cannot carry a vote against.</td><td>Use this page for a mandate that lapses unless renewed. For a vote with ayes and noes, use a tally of ballots of 0 or 1, which works today while its profile is still to come.</td></tr><tr><td>A count one short of the body shows that one member did not renew, to members who know one another.</td><td>Publish the count within the body, read it against the body's rule rather than member by member, and treat every shortfall as visible to whoever holds the mandate.</td></tr><tr><td>Whoever holds the mandate may sit on the body, and could renew their own mandate.</td><td>Form the ring without them. Where they may hold a ring key, raise <code>minDistinctSigners</code> by one.</td></tr><tr><td>Under the profile's threshold of three, a count far below the body's rule still verifies, and a threshold equal to the ring gives each member a veto.</td><td>Set <code>minDistinctSigners</code> to the body's own rule, below the size of the ring.</td></tr><tr><td>Whoever holds the mandate can press members to renew or to show their keys.</td><td>Treat such a demand as pressure under the body's conduct rules, and do not rely on the count where members can be made to show their keys.</td></tr><tr><td>A contribution signs no time, so a member could renew a later quarter ahead of time.</td><td>End each quarter's subject with an opening value the curator publishes only once the quarter opens, and pin the subject with that value.</td></tr><tr><td>A collector that sees who sends each renewal knows who renewed, and fetching the opening value can show who is taking part.</td><td>Collect over a channel that does not show the sender, publish the opening value where anyone can read it and have members fetch it over a channel that does not show the reader, keep no record of senders, addresses, or arrival times, and publish the count once, after renewals close.</td></tr><tr><td>A ring key is a receipt of the quarters its holder renewed.</td><td>Use a fresh random key for each quarter, used in that quarter's ring only, have every member destroy it once the count is published, and form a new run when a key is seized or leaks.</td></tr><tr><td>The event grows with the ring's size times the renewals, and relays cap event size.</td><td>Size the ring to the event limit of the relays in use: 25 who all renew within 64 KiB.</td></tr><tr><td>The count rides on <code>rank</code>, which strict validation caps at 100.</td><td>One event reaches a 64 KiB relay limit long before that. A count above 100 fails NIP-85 validation.</td></tr><tr><td>A count goes stale five minutes after its <code>created_at</code>, and an expiration holds only while the publisher is pinned.</td><td>Pin the latest quarter whose count is due, raise <code>maxAgeSeconds</code> until the next is due, set a NIP-40 <code>expiration</code>, and name the publisher in <code>acceptedPublishers</code>.</td></tr><tr><td>A proof does not say which profile it was made for.</td><td>Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in <code>acceptedPublishers</code>.</td></tr></tbody></table></div>
+<h2>Policy choices</h2>
+<ul><li>Which mandates does the body renew, and what is its rule for confidence to hold?</li><li>Who curates the ring, and is whoever holds the mandate left out of it?</li><li>What does the body do once confidence lapses?</li><li>Who sees the count: the body only, or a wider audience?</li></ul>
+        <h2>NIP-85 kind reference</h2>
+<p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
+<div class="kind-reference">
+  <div class="kind-reference-item">
+    <span>30382</span>
+    <strong>User assertion</strong>
+    <p>Nostr pubkey subjects. Subject hint: <code>p</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30383</span>
+    <strong>Event assertion</strong>
+    <p>Nostr event id subjects. Subject hint: <code>e</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30384</span>
+    <strong>Addressable event assertion</strong>
+    <p>NIP-33 address subjects. Subject hint: <code>a</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30385</span>
+    <strong>NIP-73/external identifier assertion</strong>
+    <p>packages, relays, domains, vendors, and other identifiers. Subject hint: <code>k</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>10040</span>
+    <strong>Trusted service provider declaration</strong>
+    <p>provider metadata, not a score assertion. Subject hint: <code>provider tags</code>.</p>
+  </div>
+</div>
+<p>Spec: <a href="https://nips.nostr.com/85">NIP-85 trusted assertions</a>.</p>
+        <h2>Live relay test</h2>
+<p>The opt-in relay test signs this canonical example as real Nostr event data, publishes it to <code>wss://relay.primal.net</code>, fetches it back by id, and re-runs the application, syntax, Nostr signature, canonical tag, and proof checks.</p>
+<div class="relay-evidence pass">
+  <div class="relay-evidence-head">
+    <span>Passed</span>
+    <strong>2026-12-05T07:21:25.000Z</strong>
+  </div>
+  <dl>
+    <div>
+      <dt>Events</dt>
+      <dd>1/1 fetched from relay</dd>
+    </div>
+    <div>
+      <dt>Proof</dt>
+      <dd>5/5 threshold from a 7-member ring</dd>
+    </div>
+    <div>
+      <dt>Run</dt>
+      <dd><code>tpk9rp-f53f14cae5</code></dd>
+    </div>
+  </dl>
+  <ul class="relay-checks">
+    <li class="pass"><span aria-hidden="true"></span>Canonical example passes locally</li>
+    <li class="pass"><span aria-hidden="true"></span>Relay stored and returned every signed event</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched Nostr event signatures are valid</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched tags match the canonical example</li>
+    <li class="pass"><span aria-hidden="true"></span>NIP-85 syntax validation passes</li>
+    <li class="pass"><span aria-hidden="true"></span>nostr-veil proof verification passes</li>
+    <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
+  </ul>
+  <div class="relay-event-ids">
+    <code title="11e55cc68955fbc2011f4be46a0a27dfabae107dc450b7db412245cf5349a7a3">11e55cc68955...5349a7a3</code>
+  </div>
+  <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
+</div>
+        <h2>Safety checks</h2>
+<p>Each canonical use-case example is also exercised by an adversarial test harness. These are the failure modes a production verifier should reject before acting on the score.</p>
+<div class="safety-grid">
+  <div class="safety-item">
+    <span>Tampered metric</span>
+    <p>Published scores must still match the signed contribution aggregate.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong subject</span>
+    <p>The d tag and subject hint must stay bound to the signed v2 proof.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong kind</span>
+    <p>The assertion kind must match the profile and the signed v2 context.</p>
+  </div>
+  <div class="safety-item">
+    <span>Proof downgrade</span>
+    <p>New deployment profiles require proof v2.</p>
+  </div>
+  <div class="safety-item">
+    <span>Duplicate signer</span>
+    <p>Repeated key images must not increase the signer count.</p>
+  </div>
+  <div class="safety-item">
+    <span>Aggregate swap</span>
+    <p>The same signatures republished under another aggregate function, such as max, must fail the profile.</p>
+  </div>
+  <div class="safety-item">
+    <span>Insufficient threshold</span>
+    <p>Removing a signature must fail the profile threshold.</p>
+  </div>
+  <div class="safety-item">
+    <span>Stale assertion</span>
+    <p>created_at must remain inside the freshness window.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unknown circle</span>
+    <p>The circle ID must be accepted by deployment policy.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unsigned policy</span>
+    <p>verifyProductionDeployment() should require a signed deployment bundle from a trusted publisher.</p>
+  </div>
+  <div class="safety-item">
+    <span>Relay mutation</span>
+    <p>Fetched event content and tags must match the Nostr signature.</p>
+  </div>
+</div>
+<p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
+        <h2>Next examples</h2>
+        <div class="next-grid">
+          <a class="next-card" href="../circle-liveness/">
+            <span>Previous</span>
+            <strong>Circle liveness</strong>
+          </a>
+          <a class="next-card" href="../emergency-pause-calls/">
+            <span>Next</span>
+            <strong>Emergency pause calls</strong>
+          </a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>nostr-veil: verifiable threshold-backed trust scores without naming the contributors.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('[data-copy-code]').forEach((button) => {
+      const sample = button.closest('.code-sample')
+      const code = sample ? sample.querySelector('code') : null
+
+      if (!code || !navigator.clipboard) {
+        button.hidden = true
+        return
+      }
+
+      const originalLabel = button.textContent || 'Copy'
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || '')
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Unavailable'
+        }
+        window.setTimeout(() => {
+          button.textContent = originalLabel
+        }, 1400)
+      })
+    })
+  </script>
+</body>
+</html>

@@ -190,8 +190,10 @@ for letting agents, landlord businesses, and contractors, `k = 40006` for
 exchanges, custodians, and trading platforms, `k = 40007` for hardware,
 hosting, and VPN providers, `k = 40008` for investors, funders, and grant
 programmes, `k = 40009` for forecasting and Delphi panels, `k = 40010` for
-member surveys, `k = 1068` for team pulses, and `k = 1621` for estimation
-rounds).
+member surveys, `k = 1068` for team pulses, `k = 1621` for estimation rounds,
+`k = 40011` for threshold warrant canaries, `k = 40012` for dead-man quorums,
+`k = 40013` for circle liveness, `k = 40014` for confidence renewals, and
+`k = 40015` for emergency pause calls).
 That is a nostr-veil profile convention
 for subjects NIP-73 has no type for, not a NIP-73 type and not a Nostr-wide
 registry. Proof
@@ -281,6 +283,11 @@ security boundary, and policy choices for one use case:
 | Estimation rounds | Supported today | [estimation rounds](./use-case-pages/estimation-rounds.md) |
 | Peer bonus scores | Supported today | [peer bonus scores](./use-case-pages/peer-bonus-scores.md) |
 | Member surveys | Supported today | [member surveys](./use-case-pages/member-surveys.md) |
+| Threshold warrant canaries | Supported today | [threshold warrant canaries](./use-case-pages/threshold-warrant-canaries.md) |
+| Dead-man quorums | Supported today | [dead-man quorums](./use-case-pages/dead-man-quorums.md) |
+| Circle liveness | Supported today | [circle liveness](./use-case-pages/circle-liveness.md) |
+| Confidence renewals | Supported today | [confidence renewals](./use-case-pages/confidence-renewals.md) |
+| Emergency pause calls | Supported today | [emergency pause calls](./use-case-pages/emergency-pause-calls.md) |
 | Anonymous credential or attestation co-signing | Future profile | [anonymous credential co-signing](./use-case-pages/anonymous-credential-attestation-cosigning.md) |
 | Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | Anonymous group decisions and voting | Future profile; supported tally building block today | [anonymous group decisions](./use-case-pages/anonymous-group-decisions.md) |
@@ -1724,6 +1731,167 @@ Boundary: each question's number of responses is public, and one event holds
 one question's responses from a ring of about 25 who all respond, within the
 64 KiB a stock strfry relay accepts. See
 [member surveys](./use-case-pages/member-surveys.md).
+
+### Liveness and canaries
+
+The next five profiles count, for each period or each call, the distinct
+members of a ring who signed its subject: staff attesting to a warrant canary
+each month, trustees checking in each week, a roster's members checking in
+each month, a body renewing its confidence in a mandate each quarter, and a
+security council calling a pause on a system. Each pins `sum` and bounds every
+contribution to exactly 1 and requires it, so the published count equals
+`distinctSigners`. Refuse a contribution that carries any other metric when
+collecting. The profile verifier refuses an assertion that holds a signed
+metric the profile does not list, unless the deployment policy names it in
+`metricPolicies`.
+
+A count shows how many members signed, not who. A count below the size of the
+ring shows that someone did not sign, and in a small ring, or to anyone who
+knows who was away, a shortfall can point at a member. A count equal to the
+size of the ring shows that every member signed. The profiles keep a threshold
+of three, so a bare profile check does not read the trip point: the deployment
+policy sets it, as each page says. A collector that sees who sends each
+signature knows who signed, and when, so collect over a channel that does not
+show the sender and keep no record of senders, addresses, or arrival times.
+Every signature carries one response per ring member, so a ring and its signers
+must fit one event: with these pages' subjects, 25 members who all sign, or 7
+signers from a ring of 100, within the 64 KiB a stock strfry relay accepts. The
+four periodic counts ride on `rank`, which strict validation caps at 100.
+
+A contribution signs no time, so each periodic subject ends with an opening
+value: 32 lower-case hex characters the curator draws at random and publishes,
+signed by its key, only once the period opens. Members copy the whole subject,
+and cannot sign it before the curator releases the value, though that the
+value was kept back until the period opened is the curator's promise. The
+curator publishes it where anyone can read it, and members fetch it over a
+channel that does not show the reader, as fetching it can itself show who is
+taking part. Each period is a new subject, with key images of its own, from a
+ring of fresh random keys each member enrolled for that period before the run
+opened, so that, within the run, enrolling is not itself a check-in, and a key
+seized or leaked means a new run of rings. The schedule says when each period's
+count is due, a time after it is published. A verifier pins the subject of the
+latest period whose count is due, raises `maxAgeSeconds` until the next one is
+due, and names the publisher in `acceptedPublishers`, without which a NIP-40
+`expiration` does not hold. A ring key is a receipt, and destroying keys
+protects members only while every member destroys theirs.
+
+### Threshold warrant canaries
+
+- Use: kind 30385 identifier assertion, with `k = 40011`.
+- Subject: `canary:<organisation id>:<YYYY-MM>:<opening value>`, with the UTC
+  month in which members attest.
+- Canonical helper: none. Copy the subject from the curator's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `rank` as an attestation, exactly 1 per member who knows of no order
+  of the kind the canary names.
+- Proof: proof v2.
+
+Staff who would know of an order of the kind the canary names attest each
+month that they know of none. The page's deployment sets the threshold to the
+size of the month's ring, so any one member who stops attesting trips the
+canary; a member who is away trips it too, so a trip is a reason to ask. A
+verifier records each month's ring and threshold from the run's schedule when
+it is published, and reads any change to them as a trip to ask about. A live
+canary speaks for the days its attestations were open.
+
+Boundary: a canary shows what members signed, not that no order was served.
+Whoever serves an order can make a member attest anyway, or watch them attest,
+and whether a canary may lawfully be kept up, or let lapse, once an order is
+served depends on the law that applies. See
+[threshold warrant canaries](./use-case-pages/threshold-warrant-canaries.md).
+
+### Dead-man quorums
+
+- Use: kind 30385 identifier assertion, with `k = 40012`.
+- Subject: `deadman:<arrangement id>:<YYYY-Www>:<opening value>`, with the ISO
+  week in UTC.
+- Canonical helper: none. Copy the subject from the curator's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `rank` as a check-in, exactly 1 per trustee who can still be reached.
+- Proof: proof v2.
+
+The trustees of an arrangement that needs a number of them to act check in
+each week. The deployment sets the threshold to one more than that number, and
+below the number of trustees, so that trustees can be away. It then trips while
+those who can still be reached can act, as long as no more than one trustee is
+lost between two counts; a higher threshold gives warning of more. Whoever the
+arrangement names acts once the count falls below it, after checking with the
+trustees by another route.
+
+Boundary: a count shows that keys signed, not that the trustees are free:
+whoever holds a trustee can make them check in, or stop them, and a script
+holding a trustee's key can check in for them. See
+[dead-man quorums](./use-case-pages/dead-man-quorums.md).
+
+### Circle liveness
+
+- Use: kind 30385 identifier assertion, with `k = 40013`.
+- Subject: `liveness:<roster id>:<YYYY-MM>:<opening value>`, with the UTC month
+  in which members check in.
+- Canonical helper: none. Copy the subject from the curator's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `rank` as a check-in, exactly 1 per member who checks in.
+- Proof: proof v2.
+
+Members of a roster check in each month, and the count shows a curator how
+many are still active, from a ring formed for liveness only, so it knows when
+a circle should be formed again. The count is published once the month closes.
+
+Boundary: a low count shows how few members are active, which narrows who could
+have signed the roster's other proofs that month, so keep it within the roster
+where those proofs need every member's cover. It says nothing about keys held
+in any other circle. See [circle liveness](./use-case-pages/circle-liveness.md).
+
+### Confidence renewals
+
+- Use: kind 30385 identifier assertion, with `k = 40014`.
+- Subject: `confidence:<body id>:<mandate id>:<YYYY-Qn>:<opening value>`, with
+  the mandate named by its office and the UTC quarter.
+- Canonical helper: none. Copy the subject from the curator's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `rank` as a renewal, exactly 1 per member who renews their
+  confidence.
+- Proof: proof v2.
+
+A body renews its confidence in a mandate each quarter, and confidence lapses
+unless the count meets the body's own rule. A member who withdraws confidence
+does not sign, so withdrawal and absence read the same; a vote with ayes and
+noes is a tally of ballots of 0 or 1 instead, which works today while its
+profile is still to come.
+
+Boundary: a board is small and its members know one another, so a shortfall
+can point at a member. Form the ring without whoever holds the mandate, and
+raise the threshold by one where they may hold a ring key. See
+[confidence renewals](./use-case-pages/confidence-renewals.md).
+
+### Emergency pause calls
+
+- Use: kind 30385 identifier assertion, with `k = 40015`.
+- Subject: `pause:<system id>:<YYYYMMDDTHHMMZ>`, the UTC minute the call opens,
+  announced by the member who opens it.
+- Canonical helper: none. Copy the subject from the call's announcement.
+- Helper: `contributeIdentifierAssertion` and
+  `aggregateIdentifierContributions` with `{ aggregate: 'sum' }`.
+- Metric: `reaction_cnt` as a call, exactly 1 per member who calls the pause.
+- Proof: proof v2.
+
+Members of a security council call a pause on a named system, and the
+collector publishes once the count reaches the threshold. The pause guard reads
+the subject from `d` and checks that it names its own system and a minute within
+its window, allowing 60 seconds ahead for clocks that differ, and that the
+minute is written as the UTC minute it names. It refuses a call it has already
+acted on, keeping that record through restarts, and only then verifies the call
+with that subject pinned, under the profile's 300-second window. The operator
+reviews each pause.
+
+Boundary: the council's cover holds only among the members who could have
+signed when the call opened, and a count published the moment it reaches the
+threshold shows when the last of them called. See
+[emergency pause calls](./use-case-pages/emergency-pause-calls.md).
 
 ## Future profiles
 

@@ -4,14 +4,18 @@ import { result as anonymousCredentialAttestationCosigning } from './anonymous-c
 import { result as anonymousGroupDecisions } from './anonymous-group-decisions.js'
 import { result as articleResearchReview } from './article-research-review.js'
 import { result as censorshipOutageSightings } from './censorship-outage-sightings.js'
+import { result as circleLiveness } from './circle-liveness.js'
 import { result as classifiedListingReview } from './classified-listing-review.js'
 import { result as clientAppNip89HandlerReview } from './client-app-nip89-handler-review.js'
 import { result as coSignedAdvisoriesStatements } from './co-signed-advisories-statements.js'
 import { result as communityModeratorReview } from './community-moderator-review.js'
+import { result as confidenceRenewals } from './confidence-renewals.js'
 import { result as counterfeitProductSafetyReports } from './counterfeit-product-safety-reports.js'
 import { result as courseRunReview } from './course-run-review.js'
+import { result as deadManQuorums } from './dead-man-quorums.js'
 import { result as dvmPaidApiReputation } from './dvm-paid-api-reputation.js'
 import { result as ecashMintReliability } from './ecash-mint-reliability.js'
+import { result as emergencyPauseCalls } from './emergency-pause-calls.js'
 import { result as employerStaffReview } from './employer-staff-review.js'
 import { result as estimationRounds } from './estimation-rounds.js'
 import { result as evaluatorPanels } from './evaluator-panels.js'
@@ -53,6 +57,7 @@ import { result as scamPayeeFlags } from './scam-payee-flags.js'
 import { result as sourceCorroboration } from './source-corroboration.js'
 import { result as teamPulses } from './team-pulses.js'
 import { result as threatIntelSightings } from './threat-intel-sightings.js'
+import { result as thresholdWarrantCanaries } from './threshold-warrant-canaries.js'
 import { result as userReputationAbuseReporting } from './user-reputation-abuse-reporting.js'
 import { result as vehicleSensorHazardReports } from './vehicle-sensor-hazard-reports.js'
 import { result as vendorMarketplaceSignals } from './vendor-marketplace-signals.js'
@@ -124,4 +129,9 @@ export const useCaseResults = [
   estimationRounds,
   peerBonusScores,
   memberSurveys,
+  thresholdWarrantCanaries,
+  deadManQuorums,
+  circleLiveness,
+  confidenceRenewals,
+  emergencyPauseCalls,
 ]

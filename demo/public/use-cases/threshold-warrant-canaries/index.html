@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Threshold warrant canaries | nostr-veil use cases</title>
+  <meta name="description" content="Use this when an organisation wants to show, each month, that the staff who would know of a certain kind of order, such as a demand for users' data that comes with a bar on saying so, have attested that they know of none, and wants the canary to trip when any one of them stops attesting, without the proof showing which. A canary shows only what members signed, so read what it cannot show first." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Threshold warrant canaries" />
+  <meta property="og:description" content="Use this when an organisation wants to show, each month, that the staff who would know of a certain kind of order, such as a demand for users' data that comes with a bar on saying so, have attested that they know of none, and wants the canary to trip when any one of them stops attesting, without the proof showing which. A canary shows only what members signed, so read what it cannot show first." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #111820;
+      --ink-2: #2b3844;
+      --muted: #627180;
+      --paper: #f7f8f5;
+      --paper-2: #eef2ed;
+      --white: #ffffff;
+      --line: #d9e0db;
+      --line-strong: #b7c4bc;
+      --dark: #07100f;
+      --dark-line: #213238;
+      --mint: #40c7aa;
+      --mint-dark: #0e7462;
+      --blue: #3d6fd9;
+      --shadow: 0 24px 70px rgba(17, 24, 32, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: 36px 36px, 36px 36px, auto;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .eyebrow {
+      color: var(--mint-dark);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 248, 245, 0.9);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .nav-shell {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--dark);
+    }
+    .brand-mark::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 18px rgba(64, 199, 170, 0.7);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--ink-2);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    .nav .install {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0 13px;
+      color: var(--white);
+      background: var(--ink);
+    }
+    .hero {
+      color: var(--white);
+      background: linear-gradient(135deg, var(--dark), #0b1319 58%, #12161c);
+      border-bottom: 1px solid var(--dark-line);
+    }
+    .hero-inner {
+      min-height: 430px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 0.34fr);
+      gap: 54px;
+      align-items: end;
+      padding: 64px 0 58px;
+    }
+    .hero h1 {
+      max-width: 12ch;
+      margin-top: 16px;
+      font-size: clamp(42px, 6.4vw, 82px);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+    .hero p {
+      max-width: 66ch;
+      margin-top: 22px;
+      color: #c7d2d9;
+      font-size: clamp(17px, 1.8vw, 20px);
+    }
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dark-line);
+      border-radius: 999px;
+      padding: 0 15px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); text-decoration: none; }
+    .button.primary { background: var(--mint); border-color: var(--mint); color: #031412; }
+    .button.primary:hover { color: #031412; background: #6be0c9; }
+    .status-panel {
+      border: 1px solid var(--dark-line);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      padding: 20px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .status-pill.today { background: rgba(64, 199, 170, 0.18); color: #a7f1e0; }
+    .status-pill.future { background: rgba(243, 178, 75, 0.18); color: #ffd58b; }
+    .status-panel dl {
+      display: grid;
+      gap: 14px;
+      margin-top: 20px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .status-panel dt { color: #879ca6; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-panel dd { margin-top: 3px; color: #e6eef2; }
+    .layout {
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 42px;
+      align-items: start;
+      padding: 74px 0;
+    }
+    .hero-inner > *,
+    .layout > *,
+    .next-grid > * {
+      min-width: 0;
+    }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 6px;
+      border-left: 3px solid var(--ink);
+      padding-left: 14px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .side-nav a {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+    }
+    .side-nav a[aria-current="page"] { color: var(--ink); }
+    .side-nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    article {
+      max-width: 880px;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 46px);
+    }
+    article h2 {
+      scroll-margin-top: 88px;
+      margin-top: 42px;
+      padding-top: 34px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    article h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    article h3 {
+      margin-top: 26px;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+    article p,
+    article li {
+      color: var(--ink-2);
+      font-size: 16px;
+    }
+    article p { margin-top: 16px; }
+    article ul,
+    article ol {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0 1.25rem;
+    }
+    article code {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper-2);
+      padding: 0.08rem 0.28rem;
+      color: var(--mint-dark);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+      padding: 20px;
+      color: #e8f4f1;
+      font-size: 13px;
+      line-height: 1.62;
+    }
+    pre code {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .code-sample {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+    }
+    .code-sample pre {
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .code-sample-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--dark-line);
+      background: #0b1716;
+      padding: 10px 12px;
+      color: #b7c5cc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-sample-path {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .code-sample-actions {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+      gap: 8px;
+    }
+    .code-sample-actions a,
+    .code-copy {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #31464b;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      color: #e6eef2;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .code-sample-actions a:hover,
+    .code-copy:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      text-decoration: none;
+    }
+    .code-copy {
+      cursor: pointer;
+    }
+    .code-copy[hidden] { display: none; }
+    .tok-comment { color: #7f9993; font-style: italic; }
+    .tok-keyword { color: #7dd3fc; font-weight: 700; }
+    .tok-string { color: #a7f3d0; }
+    .tok-number,
+    .tok-literal { color: #f9d36d; }
+    .tok-type { color: #d8b4fe; }
+    .tok-fn { color: #f7c873; }
+    .table-wrap {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .relay-evidence {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .relay-evidence.pass { border-color: rgba(14, 116, 98, 0.34); }
+    .relay-evidence.fail { border-color: rgba(190, 18, 60, 0.34); }
+    .relay-evidence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .relay-evidence-head span {
+      color: var(--mint-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence-head strong {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .relay-evidence dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+    .relay-evidence dl div {
+      min-width: 0;
+      background: var(--paper);
+      padding: 14px 16px;
+    }
+    .relay-evidence dt {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence dd {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .relay-checks {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+    .relay-checks li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .relay-checks li span {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      margin-top: 8px;
+      border-radius: 50%;
+      background: #be123c;
+    }
+    .relay-checks li.pass span { background: var(--mint-dark); }
+    .relay-event-ids {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .relay-event-ids code,
+    .relay-command code {
+      overflow-wrap: anywhere;
+    }
+    .relay-command {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .safety-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .safety-item span {
+      display: block;
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .safety-item p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .kind-reference {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .kind-reference-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .kind-reference-item span {
+      color: var(--accent);
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    .kind-reference-item strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .kind-reference-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: var(--paper-2);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--ink-2); }
+    .next-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .next-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+    .next-card span {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .next-card strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+    footer {
+      color: var(--white);
+      background: var(--dark);
+      border-top: 1px solid var(--dark-line);
+      padding: 42px 0;
+    }
+    footer p { color: #b7c5cc; }
+    @media (max-width: 980px) {
+      .hero-inner,
+      .layout { grid-template-columns: 1fr; }
+      .side-nav {
+        position: static;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-left: 0;
+        border-top: 3px solid var(--ink);
+        padding: 14px 0 0;
+      }
+    }
+    @media (max-width: 680px) {
+      html, body { overflow-x: hidden; }
+      .wrap { width: calc(100vw - 28px); }
+      h1, h2, h3, p, li, a, span, code { overflow-wrap: anywhere; }
+      .nav a:not(.install) { display: none; }
+      .hero-inner { min-height: auto; gap: 24px; padding: 34px 0 30px; }
+      .button { width: 100%; }
+      .layout { padding: 52px 0; gap: 28px; }
+      article { order: 1; padding: 22px; }
+      .side-nav { order: 2; }
+      .side-nav,
+      .next-grid,
+      .relay-evidence dl,
+      .safety-grid,
+      .kind-reference { grid-template-columns: 1fr; }
+      .code-sample-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .code-sample-actions {
+        width: 100%;
+      }
+      .code-sample-actions a,
+      .code-copy {
+        flex: 1 1 140px;
+      }
+      table { min-width: 560px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav-shell">
+      <a class="brand" href="../../" aria-label="nostr-veil demo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>nostr-veil</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../">Use cases</a>
+        <a href="https://github.com/forgesworn/nostr-veil">GitHub</a>
+        <a class="install" href="https://www.npmjs.com/package/nostr-veil">npm</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <span class="eyebrow">Liveness and canaries</span>
+          <h1>Threshold warrant canaries</h1>
+          <p>Use this when an organisation wants to show, each month, that the staff who would know of a certain kind of order, such as a demand for users' data that comes with a bar on saying so, have attested that they know of none, and wants the canary to trip when any one of them stops attesting, without the proof showing which. A canary shows only what members signed, so read what it cannot show first.</p>
+          <div class="button-row">
+            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button" href="../">Back to atlas</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Use-case status">
+          <span class="status-pill today">Supported today</span>
+          <dl>
+            <div>
+              <dt>Includes</dt>
+              <dd>Fit, recipe, proof checks, and controls</dd>
+            </div>
+            <div>
+              <dt>Profile</dt>
+              <dd>Liveness and canaries</dd>
+            </div>
+            <div>
+              <dt>Pages</dt>
+              <dd>67 worked examples</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <nav class="side-nav" aria-label="All use cases">
+        <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
+<a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../community-moderator-review/">Community moderators and admins</a>
+<a href="../employer-staff-review/">Employers</a>
+<a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
+<a href="../course-run-review/">Courses and teachers</a>
+<a href="../event-talk-review/">Events and talks</a>
+<a href="../ai-agent-trust/">AI agent trust and vouching</a>
+<a href="../mcp-agent-tool-skill-review/">MCP servers, agent tools, and skills</a>
+<a href="../source-corroboration/">Source corroboration</a>
+<a href="../event-claim-verification/">Event and claim verification</a>
+<a href="../article-research-review/">Article, research, and long-form review</a>
+<a href="../wiki-entry-fork-review/">Wiki entries and competing forks</a>
+<a href="../relay-service-reputation/">Relay and service reputation</a>
+<a href="../nip05-domain-service-provider-trust/">NIP-05, domain, and service-provider trust</a>
+<a href="../verifier-issuer-legitimacy/">Verifier and issuer legitimacy</a>
+<a href="../list-labeler-moderation-list-reputation/">Community list, labeler, and moderation-list reputation</a>
+<a href="../release-package-maintainer-reputation/">Release, package, and maintainer reputation</a>
+<a href="../client-app-nip89-handler-review/">Client apps and NIP-89 handlers</a>
+<a href="../reproducible-build-confirmations/">Reproducible-build confirmations</a>
+<a href="../vulnerability-confirmation-before-disclosure/">Vulnerability confirmation before disclosure</a>
+<a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
+<a href="../model-dataset-firmware-review/">Model weights, data sets, and firmware images</a>
+<a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../misconduct-reports-threshold/">Misconduct reports that surface at a threshold</a>
+<a href="../scam-payee-flags/">Scam payee flags</a>
+<a href="../hazard-near-miss-reports/">Hazard and near-miss reports</a>
+<a href="../counterfeit-product-safety-reports/">Counterfeit and product-safety reports</a>
+<a href="../censorship-outage-sightings/">Censorship and outage sightings</a>
+<a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
+<a href="../ecash-mint-reliability/">Ecash mint reliability</a>
+<a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
+<a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
+<a href="../classified-listing-review/">Classifieds and single listings</a>
+<a href="../job-bounty-client-reputation/">Clients who post jobs and bounties</a>
+<a href="../federated-moderation/">Federated moderation</a>
+<a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../petitions-open-letters/">Petitions and open letters</a>
+<a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
+<a href="../leak-authentication/">Leak authentication</a>
+<a href="../multi-source-confirmation/">Multi-source confirmation</a>
+<a href="../field-incident-confirmations/">Field confirmations of an incident</a>
+<a href="../moderated-community-review/">Moderated communities</a>
+<a href="../protocol-proposal-review/">Protocol proposals</a>
+<a href="../relay-probe-committees/">Relay reachability probe committees</a>
+<a href="../evaluator-panels/">Evaluator panels for model outputs</a>
+<a href="../agent-fleet-flags/">Agent fleet flags</a>
+<a href="../vehicle-sensor-hazard-reports/">Road hazard reports from vehicles and sensors</a>
+<a href="../threat-intel-sightings/">Threat-intelligence sightings</a>
+<a href="../exchange-custodian-review/">Exchanges, custodians, and trading platforms</a>
+<a href="../hardware-hosting-vpn-provider-review/">Hardware, hosting, and VPN providers</a>
+<a href="../funder-grant-programme-review/">Investors, funders, and grant programmes</a>
+<a href="../venue-safety-access-review/">Venues and places</a>
+<a href="../research-paper-review/">Research papers</a>
+<a href="../team-pulses/">Morale, safety-culture, and satisfaction pulses</a>
+<a href="../forecasting-delphi-panels/">Forecasting and Delphi panels</a>
+<a href="../estimation-rounds/">Estimation rounds</a>
+<a href="../peer-bonus-scores/">Peer bonus scores</a>
+<a href="../member-surveys/">Member surveys</a>
+<a href="../threshold-warrant-canaries/" aria-current="page">Threshold warrant canaries</a>
+<a href="../dead-man-quorums/">Dead-man quorums</a>
+<a href="../circle-liveness/">Circle liveness</a>
+<a href="../confidence-renewals/">Confidence renewals</a>
+<a href="../emergency-pause-calls/">Emergency pause calls</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
+<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
+      </nav>
+      <article>
+        <p>Use this when an organisation wants to show, each month, that the staff who would know of a certain kind of order, such as a demand for users' data that comes with a bar on saying so, have attested that they know of none, and wants the canary to trip when any one of them stops attesting, without the proof showing which. A canary shows only what members signed, so read what it cannot show first.</p>
+<h2>Fit</h2>
+<ul><li>Status: supported today.</li><li>NIP-85 kind: 30385 identifier assertion, with <code>k = 40011</code>.</li><li>Subject: one organisation's canary for one month, as <code>canary:&lt;organisation id&gt;:&lt;YYYY-MM&gt;:&lt;opening value&gt;</code>.</li><li>Canonical helper: none. Copy the subject from the curator's announcement when the month opens.</li><li>Helpers: <code>contributeIdentifierAssertion</code>, then <code>aggregateIdentifierContributions</code> with <code>{ aggregate: 'sum' }</code>.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> as an attestation. A member who knows of no order of the kind the canary names contributes exactly 1, so the published <code>rank</code> is the number of attestations and equals <code>distinctSigners</code>. Refuse a contribution that carries any other metric when collecting. The profile verifier refuses an assertion that holds one, as it refuses any signed metric the profile does not list unless the deployment policy names it in <code>metricPolicies</code>.</li><li>Threshold: three distinct signers in the profile. A deployment sets it to the size of the month's ring, as below.</li></ul>
+<p>This is not a <a href="../co-signed-advisories-statements/">co-signed statement</a>, where a body stands behind one event once, nor a <a href="../misconduct-reports-threshold/">misconduct report</a>, which surfaces once enough members have flagged a person. A canary repeats every month under a new subject, and its message is the count that stops reaching the threshold: it trips on silence, not on a signature.</p>
+<p>Of the other liveness pages, a <a href="../dead-man-quorums/">dead-man quorum</a> trips only once too few trustees check in for its arrangement to act, <a href="../circle-liveness/">circle liveness</a> is a count to read rather than a trip, a <a href="../confidence-renewals/">confidence renewal</a> lapses below a body's own rule, and an <a href="../emergency-pause-calls/">emergency pause call</a> counts one call rather than a period.</p>
+<p>The <code>k</code> value is <code>40011</code>, a nostr-veil profile namespace from its block of 40000 upwards, with no meaning outside this profile. No kind in the NIPs registry names a warrant canary, and NIP-73 has no type for an organisation's attestations by month. No other built-in profile uses <code>40011</code>, and proof v2 binds <code>k</code>.</p>
+<h2>What a canary can show</h2>
+<ul><li>A canary shows only what members signed. It does not show that no order was served. Whoever serves an order knows whom it served, and can make a member keep attesting, or watch them attest: a ring signature hides which member signed, not whether a member was made to sign.</li><li>Whether a canary may lawfully be kept up, or let lapse, once an order is served depends on the law that applies to the organisation and its staff.</li><li>A count shows how many members attested, not who. A count below the size of the ring shows that someone stopped, and anyone who knows who was away can point at them. Whoever holds a member's key can check from the key images whether that member attested.</li><li>Anyone or anything holding a member's key can sign with it, so a count shows that keys signed, not that people did.</li><li>A live canary speaks for the days its attestations were open. Under the example schedule below, an order served on the fifth of a month first shows when the next month's count is due, on the sixth of the next, up to 32 days later.</li><li>A contribution signs no time. The subject ends with an opening value that the curator publishes only once the month opens, so a member cannot sign a later month's subject before the curator releases its value. That the value was kept back until the month opened is the curator's promise, which a verifier cannot check.</li></ul>
+<h2>The trip point</h2>
+<ul><li>Alive: the verifier holds, from the publisher named in <code>acceptedPublishers</code>, a count for the latest month whose count is due, under that month's subject and from that month's ring, which meets the deployment's threshold, is fresh under its window, and has not expired.</li><li>Tripped: anything else, whether the count is short, stale, expired, from another circle or publisher, or missing.</li><li>Set <code>minDistinctSigners</code> in the deployment policy to the size of the month's ring. Then any one member who stops attesting trips the canary, which is the only setting under which it is a canary for every member. It costs false trips: a member who is away, ill, or has lost their key trips it too. So read a trip as a reason to ask, not as a finding.</li><li>Take each month's circle id and threshold from the run's schedule, recorded when it is published, never from the ring in hand, and read any change to a month's ring or threshold as a trip to ask about, whatever reason is given, a new run of rings included. Once the ask is answered, take up a new run by recording its schedule as the new record.</li><li>Under a threshold below the size of the ring, the canary trips only once enough members stop attesting to take the count below it. One member's silence then cannot trip it, so it is not a canary for that member, only for an order that many members learn of.</li><li>The profile's own threshold is three, so a bare profile check passes three attestations from a ring of five. The trip point is in the deployment policy, not in the profile.</li><li>The ring needs at least three members, the profile's threshold, and holds at most 25 on a relay that takes events of up to 64 KiB, as below. A member who stops attesting hides only among the ring, so use as many of the staff who would know as can attest each month, up to that limit.</li><li>The collector publishes the month's count once, after attestations close, where at least three members attested. A published short count shows how many stopped. A circle that would rather show less publishes nothing below its threshold, which trips the canary just the same.</li></ul>
+<h2>Subject design</h2>
+<ul><li>Build the subject as <code>canary:&lt;organisation id&gt;:&lt;YYYY-MM&gt;:&lt;opening value&gt;</code>. The organisation id is a name for the organisation under a domain it holds, in lower case, such as <code>mailhost.example</code>, with no colon. The month is the UTC month in which members attest. The opening value is 32 lower-case hex characters that the curator draws at random and publishes, signed by its key, only once the month opens.</li><li>Members copy the whole subject from the curator's announcement. Without the opening value a member could sign next month's subject today, and the count would not show that its signers attested during the month.</li><li>Each month is a new subject with key images of its own, so a member's attestations in two months are not linked by key image, and an earlier month's count cannot stand for this one.</li><li>The identifier format accepts any string, so the verifier pins the expected subject: the organisation, the latest month whose count is due, and that month's opening value from the curator's announcement.</li><li>Form the ring from the staff who would know of an order of the kind the canary names. Each member enrols, before a run of months opens, a fresh random key for each month, used in that month's ring only, so that, within the run, enrolling is not itself an attestation. The curator publishes each month's ring and threshold before the run opens. A verifier records each month's circle id and threshold from that schedule when it is published, accepts only that ring for the month, and reads any change to either as a trip to ask about.</li><li>A proof does not say which profile it was made for, so the circle gives it its meaning. Give the circle member keys that no other circle uses, and name the publisher in the deployment policy's <code>acceptedPublishers</code>.</li></ul>
+<h2>Who can see what</h2>
+<ul><li>The ring is public. It lists every member's key for the month, so it shows how many staff would know of an order, and, with keys used in that ring only, not who they are. Publish who curates the ring rather than who is on it.</li><li>A live canary under the threshold above has every member attesting, so its count equals the size of the ring and shows that each of them attested. What the ring hides is which member stopped.</li><li>A collector that sees who sends each attestation knows who attested and when, and so who did not. Collect attestations over a channel that does not show the sender, keep no record of senders, network addresses, or arrival times, have members attest at varied times while the month is open, and publish the count once, after attestations close.</li><li>Fetching the opening value can show who is taking part. The curator publishes it where anyone can read it, such as a public relay, and members fetch it over a channel that does not show the reader.</li><li>A ring key is a receipt: whoever holds a member's key can tell from the key images which months that member attested, and so which they did not, and a member who keeps one can show either. Have members destroy each month's key once that month's count is published. Destroying keys protects a member who stopped only while every member destroys theirs, as a member who keeps one can show that they attested, which narrows down the rest. Nobody can check that a key was destroyed, and a key derived from one the member keeps can be derived again, so ring keys are fresh and random.</li></ul>
+<h2>Size</h2>
+<p>Each signature carries one ring-signature response for every ring member, so the event grows with the ring's size times the number of members who attest, and relays cap event size: a stock strfry relay turns away an event over 64 KiB. A live canary has every member attesting, so the whole ring must fit one event. With this page's example subject, 25 attestations from a ring of 25 came to 62,782 bytes as a signed event, within that cap, and 26 from a ring of 26 to 67,065 bytes, over it, and a longer subject lowers that. So on such a relay a canary's ring holds at most 25 members: a larger one could never publish a live count. The count rides on <code>rank</code>, which strict validation caps at 100, so a count of 101 fails NIP-85 validation, though one event reaches the relay's limit long before that. Size the ring to the event limit of the relays in use, and do not promise a canary that one event cannot carry.</p>
+<h2>What to publish</h2>
+<ul><li>Before a run of months opens, the curator publishes the schedule: each month's ring and threshold, when attestations close, when the count is published, and when it is due, the time from which verifiers pin that month. When each month opens, it publishes that month's opening value, signed by its key.</li><li>A kind 30385 assertion for each month from <code>aggregateIdentifierContributions</code>, with the subject in <code>d</code>, <code>40011</code> in <code>k</code>, <code>veil-agg</code> set to <code>sum</code>, and <code>rank</code> equal to the number of attestations. The aggregator lists the contributions in key-image order.</li><li>Published once, after attestations close, under a key used for this profile only, named in the deployment policy's <code>acceptedPublishers</code>. <code>k</code> is not part of an event's relay address, which is its kind, its publisher, and its <code>d</code> tag.</li><li>A NIP-40 <code>expiration</code> at the time the next month's count is due. It bounds the count's life only while the publisher is named in <code>acceptedPublishers</code>, as the circle does not sign the tag.</li><li>No names, no comments, and no free text in the subject, the content, or the tags.</li></ul>
+<h2>Implementation recipe</h2>
+<ol><li>The organisation names the kind of order the canary covers, a curator, and the staff who would know of one. Before a run of months opens, each member enrols a fresh random key for each month, and the curator publishes each month's ring and threshold and the schedule: for example, attestations close at the end of the fourth day of the month, the count is published on the fifth, and it is due from the start of the sixth, when verifiers pin the month.</li><li>When a month opens, the curator publishes its opening value. A member who knows of no order of the kind named contributes <code>{ rank: 1 }</code> with <code>contributeIdentifierAssertion</code> under the profile's <code>k</code>, over a channel that does not show the sender.</li><li>Once attestations close, the collector aggregates them with <code>{ aggregate: 'sum' }</code> and <code>contributionBounds: { rank: THRESHOLD_WARRANT_CANARIES_PROFILE.metrics[0].contribution }</code>, which refuses an attestation other than 1 rather than let it void the proof, and publishes the count once.</li><li>A verifier records each month's circle id and threshold when the schedule is published, pins the latest month whose count is due, and reads the canary as alive only while that month's count meets the threshold recorded for it, the size of its ring.</li><li>Members destroy each month's key once its count is published.</li></ol>
+<h2 id="worked-example">Worked example</h2>
+<p>The organisation, its id, the opening value, and the keys in this example are stand-ins, which is why the example can go to a public relay. Three of the ring's five attest. That meets the profile's threshold of three, so the bare profile check passes, but under the deployment policy below, whose threshold is the size of the ring, this month's canary reads as tripped.</p>
+<div class="code-sample" data-example-slug="threshold-warrant-canaries">
+  <div class="code-sample-toolbar">
+    <span class="code-sample-path">examples/use-cases/threshold-warrant-canaries.ts</span>
+    <div class="code-sample-actions">
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/threshold-warrant-canaries.ts" target="_blank" rel="noreferrer">Runnable source</a>
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/_shared.ts" target="_blank" rel="noreferrer">Shared harness</a>
+      <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
+    </div>
+  </div>
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  NIP85_KINDS,
+  THRESHOLD_WARRANT_CANARIES_PROFILE,
+  aggregateIdentifierContributions,
+  contributeIdentifierAssertion,
+  createTrustCircle,
+} <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> {
+  exampleKeys,
+  exampleNow,
+  memberIndex,
+  proofVersion,
+  verifyUseCaseAssertion,
+  withCreatedAt,
+} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+
+<span class="tok-keyword">const</span> slug = <span class="tok-string">'threshold-warrant-canaries'</span>
+
+<span class="tok-comment">// The subject is one organisation's canary for one month:</span>
+<span class="tok-comment">// canary:&lt;organisation id&gt;:&lt;YYYY-MM&gt;:&lt;opening value&gt;, with the UTC month in</span>
+<span class="tok-comment">// which members attest. The opening value is 32 lower-case hex characters the</span>
+<span class="tok-comment">// curator draws at random and publishes only once the month opens, so nobody</span>
+<span class="tok-comment">// can sign a month's subject before the curator releases it, and members copy</span>
+<span class="tok-comment">// the whole subject from that announcement. The organisation, its id, and the</span>
+<span class="tok-comment">// opening value here are stand-ins. The k value and the bound on each</span>
+<span class="tok-comment">// attestation are this profile's, read from the profile.</span>
+<span class="tok-comment">// The ring is this month's ring of the staff who would know of an order of the</span>
+<span class="tok-comment">// kind the canary names, each with a fresh random key for this month only,</span>
+<span class="tok-comment">// enrolled before the run of months opened. A member who knows of no such</span>
+<span class="tok-comment">// order contributes { rank: 1 }; one who knows of one, or is away, does not</span>
+<span class="tok-comment">// sign. Each attestation is exactly 1, so the count equals the number of</span>
+<span class="tok-comment">// distinct signers. Three of the ring's five attest here, which meets the</span>
+<span class="tok-comment">// profile's threshold of three. A deployment that sets the threshold to the</span>
+<span class="tok-comment">// size of the ring, as the page recommends, reads this month's canary as</span>
+<span class="tok-comment">// tripped: two members did not attest. A collector that saw who sent each</span>
+<span class="tok-comment">// attestation would know which two.</span>
+<span class="tok-keyword">const</span> month = <span class="tok-keyword">new</span> <span class="tok-fn">Date</span>(exampleNow * <span class="tok-number">1000</span>).<span class="tok-fn">toISOString</span>().<span class="tok-fn">slice</span>(<span class="tok-number">0</span>, <span class="tok-number">7</span>)
+<span class="tok-keyword">const</span> openingValue = <span class="tok-string">'8d2ae5ece044ee5143cfe502f37bf6e1'</span>
+<span class="tok-keyword">const</span> subject = <span class="tok-string">`canary:mailhost.example:${month}:${openingValue}`</span>
+<span class="tok-keyword">const</span> namespace = THRESHOLD_WARRANT_CANARIES_PROFILE.subjectTagValue
+<span class="tok-keyword">if</span> (namespace === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the canary profile names its k namespace'</span>)
+<span class="tok-keyword">const</span> attestationBound = THRESHOLD_WARRANT_CANARIES_PROFILE.metrics[<span class="tok-number">0</span>].contribution
+<span class="tok-keyword">if</span> (attestationBound === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the canary profile bounds each attestation'</span>)
+<span class="tok-keyword">const</span> attestationBounds = { rank: attestationBound }
+<span class="tok-keyword">const</span> staff = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'c6'</span>, <span class="tok-string">'c7'</span>, <span class="tok-string">'c8'</span>, <span class="tok-string">'c9'</span>, <span class="tok-string">'ca'</span>])
+<span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(staff.<span class="tok-fn">map</span>(member =&gt; member.pub))
+<span class="tok-keyword">const</span> attesting = [staff[<span class="tok-number">0</span>], staff[<span class="tok-number">2</span>], staff[<span class="tok-number">3</span>]]
+
+<span class="tok-keyword">const</span> contributions = attesting.<span class="tok-fn">map</span>(member =&gt;
+  <span class="tok-fn">contributeIdentifierAssertion</span>(
+    circle,
+    subject,
+    namespace,
+    { rank: <span class="tok-number">1</span> },
+    member.priv,
+    <span class="tok-fn">memberIndex</span>(circle, member.pub),
+    { proofVersion },
+  ),
+)
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">withCreatedAt</span>(<span class="tok-fn">aggregateIdentifierContributions</span>(
+  circle,
+  subject,
+  namespace,
+  contributions,
+  { proofVersion, aggregate: <span class="tok-string">'sum'</span>, contributionBounds: attestationBounds },
+))
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
+  kind: NIP85_KINDS.IDENTIFIER,
+  subject,
+  subjectTag: <span class="tok-string">'k'</span>,
+  subjectTagValue: namespace,
+  circleId: circle.circleId,
+  minDistinctSigners: <span class="tok-number">3</span>,
+  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+  requireAggregate: <span class="tok-string">'sum'</span>,
+  contributionBounds: attestationBounds,
+})</code></pre>
+</div>
+<h2>Deployment policy</h2>
+<p>A verifier names the month's circle, the publisher, the subject, how long a count stands, the one metric it accepts, and the threshold, which here is the size of the month's ring, taking the circle and the threshold from the schedule it recorded:</p>
+<pre><code class="language-ts"><span class="tok-keyword">const</span> policy = <span class="tok-fn">createDeploymentPolicy</span>(THRESHOLD_WARRANT_CANARIES_PROFILE, {
+  acceptedCircleIds: [mayCircleId],
+  acceptedPublishers: [publisherPubkey],
+  expectedSubject: <span class="tok-string">'canary:mailhost.example:2026-05:8d2ae5ece044ee5143cfe502f37bf6e1'</span>,
+  maxAgeSeconds: <span class="tok-number">33</span> * <span class="tok-number">24</span> * <span class="tok-number">60</span> * <span class="tok-number">60</span>,
+  metricPolicies: { rank: { required: <span class="tok-literal">true</span>, min: <span class="tok-number">0</span>, max: <span class="tok-number">100</span>, integer: <span class="tok-literal">true</span> } },
+  minDistinctSigners: <span class="tok-number">5</span>,
+  rejectUnknownMetrics: <span class="tok-literal">true</span>,
+})
+<span class="tok-keyword">const</span> decision = <span class="tok-fn">verifyDeploymentPolicy</span>(signedAssertion, policy, { now })</code></pre>
+<p>The worked example's three attestations fail this policy with <code>proof.threshold_not_met</code>: the canary is tripped. Five of five pass it, and four of five fail it, and a count from any ring but the one recorded fails it with <code>circle.unaccepted</code>. A count published on the fifth of a month stands until the next month's count is due on the sixth of the next, so <code>maxAgeSeconds</code> of 33 days covers the longest month with a day to spare. <code>rejectUnknownMetrics: true</code> refuses every metric that <code>metricPolicies</code> does not name, so <code>rank</code> must be named there: set alone, it refuses the profile's own metric too. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless <code>metricPolicies</code> names it, whether or not the switch is set. The policy reads <code>k</code> from the profile. Each month has its own ring: take its circle id and threshold from the schedule recorded when the run was published, never from the ring in hand, and pin its subject when its count is due.</p>
+<h2>What to verify</h2>
+<ul><li>Strict syntax and a valid proof v2.</li><li>Kind 30385, with <code>d</code> equal to the organisation's subject for the latest month whose count is due, with the opening value from the curator's announcement, and <code>k</code> equal to <code>40011</code>.</li><li>The ring and the threshold are the ones recorded for that month from the run's schedule, and the assertion came from the publisher named in <code>acceptedPublishers</code>.</li><li><code>veil-agg</code> is <code>sum</code>, every attestation is exactly 1, and <code>rank</code> matches the recomputed sum. The profile bounds each attestation and requires it, so it turns away the whole proof when any signature lacks a <code>rank</code> or gives another value. A bare <code>verifyProof</code> checks that only when passed the same <code>contributionBounds</code> and <code>requireAggregate: 'sum'</code>.</li><li>The count meets the deployment's threshold, the size of the ring, and the assertion is fresh under the policy's window and has not expired.</li></ul>
+<h2>What this proves</h2>
+<ul><li>At least the threshold of distinct members of the month's ring signed the month's subject, opening value included, each counted once. Where the curator kept that value back until the month opened, they signed after it opened: that is the curator's promise, not the proof's.</li><li>The published count matches the signed attestations.</li><li>Proof v2 binds each attestation to kind 30385, the <code>40011</code> namespace, and the subject.</li></ul>
+<h2>What not to claim</h2>
+<ul><li>Do not claim that no order was served. A canary shows what members signed, and whoever serves an order can make a member attest anyway, or watch them attest.</li><li>Do not claim the canary covers an order served on one member when its threshold is below the size of the ring.</li><li>Do not claim a tripped canary means an order was served. A member who is away, ill, or has lost their key trips it too.</li><li>Do not claim nobody can tell who stopped attesting. Anyone who knows who was away can point at them, a collector that sees who sends each attestation knows, and whoever holds a member's key can check.</li><li>Do not claim that a person attested. Anyone or anything holding a member's key can sign with it.</li><li>Do not claim a live canary speaks for today. It speaks for the days its attestations were open.</li></ul>
+<h2>Failure handling</h2>
+<ul><li>Read the canary as tripped when the count for the latest month whose count is due is short, stale, expired, missing, from another circle or an unknown one, or from a publisher not in <code>acceptedPublishers</code>.</li><li>Treat a trip as a reason to ask the organisation, not as a finding.</li><li>When a member leaves, form a new run of rings and publish why. A verifier reads that, like any change to a month's ring or threshold, as a trip to ask about, and once the ask is answered records the new run's schedule as the new record.</li><li>If a member's key is seized or leaks, assume the months it attested are known, and form a new run of rings: the member holds the rest of the run's keys.</li></ul>
+<h2>Operational requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>A canary that one member's silence cannot trip is not a canary for that member.</td><td>Set <code>minDistinctSigners</code> to the size of the month's ring, and read a trip as a reason to ask, since a member who is away trips it too.</td></tr><tr><td>Whoever serves an order can make a member attest, or watch them attest.</td><td>Read a live canary as what members signed, not as evidence that no order was served, and do not rely on it where members can be made to sign or to show their keys.</td></tr><tr><td>A contribution signs no time, so a member could sign a later month ahead of time.</td><td>End each month's subject with an opening value the curator publishes only once the month opens, and pin the subject with that value.</td></tr><tr><td>A count below the size of the ring shows that someone stopped, and to anyone who knows who was away it points at them.</td><td>Use as many of the staff who would know as can attest, and choose whether a short count is published or nothing below the threshold.</td></tr><tr><td>A month's ring or threshold can change after the run's schedule is published.</td><td>Publish each month's ring and threshold before the run opens, record them from that schedule, and read any change to them as a trip to ask about, whatever reason is given, a new run included.</td></tr><tr><td>A live canary speaks only for the days its attestations were open.</td><td>Say beside the canary when its attestations were open and when the next count is due.</td></tr><tr><td>A collector that sees who sends each attestation knows who stopped, and when each member attested, and fetching the opening value can show who is taking part.</td><td>Collect over a channel that does not show the sender, publish the opening value where anyone can read it and have members fetch it over a channel that does not show the reader, keep no record of senders, addresses, or arrival times, and publish the count once, after attestations close.</td></tr><tr><td>A ring key is a receipt of the months its holder attested, and a key derived from one the member keeps can be derived again.</td><td>Use a fresh random key for each month, used in that month's ring only, have every member destroy it once the count is published, and form a new run when a key is seized or leaks.</td></tr><tr><td>Every member signs a live canary, and the event grows with the ring's size times the signers.</td><td>Keep the ring to 25 members or fewer on a relay that takes events of up to 64 KiB, and do not promise a canary that one event cannot carry.</td></tr><tr><td>The count rides on <code>rank</code>, which strict validation caps at 100.</td><td>One event reaches a 64 KiB relay limit long before that. A count above 100 fails NIP-85 validation.</td></tr><tr><td>A count goes stale five minutes after its <code>created_at</code>, and an expiration holds only while the publisher is pinned.</td><td>Pin the latest month whose count is due, raise <code>maxAgeSeconds</code> until the next is due, set a NIP-40 <code>expiration</code>, and name the publisher in <code>acceptedPublishers</code>.</td></tr><tr><td>A proof does not say which profile it was made for.</td><td>Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in <code>acceptedPublishers</code>.</td></tr></tbody></table></div>
+<h2>Policy choices</h2>
+<ul><li>Which kind of order does the canary name, and which staff would know of one, in a ring of up to 25, as one event can carry no more?</li><li>Is the threshold the size of the ring, and what does the organisation do when the canary trips?</li><li>Is a short count published, or nothing below the threshold?</li><li>When do attestations close each month, and when is the count published?</li></ul>
+        <h2>NIP-85 kind reference</h2>
+<p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
+<div class="kind-reference">
+  <div class="kind-reference-item">
+    <span>30382</span>
+    <strong>User assertion</strong>
+    <p>Nostr pubkey subjects. Subject hint: <code>p</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30383</span>
+    <strong>Event assertion</strong>
+    <p>Nostr event id subjects. Subject hint: <code>e</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30384</span>
+    <strong>Addressable event assertion</strong>
+    <p>NIP-33 address subjects. Subject hint: <code>a</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30385</span>
+    <strong>NIP-73/external identifier assertion</strong>
+    <p>packages, relays, domains, vendors, and other identifiers. Subject hint: <code>k</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>10040</span>
+    <strong>Trusted service provider declaration</strong>
+    <p>provider metadata, not a score assertion. Subject hint: <code>provider tags</code>.</p>
+  </div>
+</div>
+<p>Spec: <a href="https://nips.nostr.com/85">NIP-85 trusted assertions</a>.</p>
+        <h2>Live relay test</h2>
+<p>The opt-in relay test signs this canonical example as real Nostr event data, publishes it to <code>wss://relay.primal.net</code>, fetches it back by id, and re-runs the application, syntax, Nostr signature, canonical tag, and proof checks.</p>
+<div class="relay-evidence pass">
+  <div class="relay-evidence-head">
+    <span>Passed</span>
+    <strong>2026-12-05T07:21:25.000Z</strong>
+  </div>
+  <dl>
+    <div>
+      <dt>Events</dt>
+      <dd>1/1 fetched from relay</dd>
+    </div>
+    <div>
+      <dt>Proof</dt>
+      <dd>3/3 threshold from a 5-member ring</dd>
+    </div>
+    <div>
+      <dt>Run</dt>
+      <dd><code>tpk9rp-f53f14cae5</code></dd>
+    </div>
+  </dl>
+  <ul class="relay-checks">
+    <li class="pass"><span aria-hidden="true"></span>Canonical example passes locally</li>
+    <li class="pass"><span aria-hidden="true"></span>Relay stored and returned every signed event</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched Nostr event signatures are valid</li>
+    <li class="pass"><span aria-hidden="true"></span>Fetched tags match the canonical example</li>
+    <li class="pass"><span aria-hidden="true"></span>NIP-85 syntax validation passes</li>
+    <li class="pass"><span aria-hidden="true"></span>nostr-veil proof verification passes</li>
+    <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
+  </ul>
+  <div class="relay-event-ids">
+    <code title="ad8f6a5a5c6c597a8da1366bc3cd633f7c184179eaadfe094dd345fa7a7593fa">ad8f6a5a5c6c...7a7593fa</code>
+  </div>
+  <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
+</div>
+        <h2>Safety checks</h2>
+<p>Each canonical use-case example is also exercised by an adversarial test harness. These are the failure modes a production verifier should reject before acting on the score.</p>
+<div class="safety-grid">
+  <div class="safety-item">
+    <span>Tampered metric</span>
+    <p>Published scores must still match the signed contribution aggregate.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong subject</span>
+    <p>The d tag and subject hint must stay bound to the signed v2 proof.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong kind</span>
+    <p>The assertion kind must match the profile and the signed v2 context.</p>
+  </div>
+  <div class="safety-item">
+    <span>Proof downgrade</span>
+    <p>New deployment profiles require proof v2.</p>
+  </div>
+  <div class="safety-item">
+    <span>Duplicate signer</span>
+    <p>Repeated key images must not increase the signer count.</p>
+  </div>
+  <div class="safety-item">
+    <span>Aggregate swap</span>
+    <p>The same signatures republished under another aggregate function, such as max, must fail the profile.</p>
+  </div>
+  <div class="safety-item">
+    <span>Insufficient threshold</span>
+    <p>Removing a signature must fail the profile threshold.</p>
+  </div>
+  <div class="safety-item">
+    <span>Stale assertion</span>
+    <p>created_at must remain inside the freshness window.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unknown circle</span>
+    <p>The circle ID must be accepted by deployment policy.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unsigned policy</span>
+    <p>verifyProductionDeployment() should require a signed deployment bundle from a trusted publisher.</p>
+  </div>
+  <div class="safety-item">
+    <span>Relay mutation</span>
+    <p>Fetched event content and tags must match the Nostr signature.</p>
+  </div>
+</div>
+<p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
+        <h2>Next examples</h2>
+        <div class="next-grid">
+          <a class="next-card" href="../member-surveys/">
+            <span>Previous</span>
+            <strong>Member surveys</strong>
+          </a>
+          <a class="next-card" href="../dead-man-quorums/">
+            <span>Next</span>
+            <strong>Dead-man quorums</strong>
+          </a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>nostr-veil: verifiable threshold-backed trust scores without naming the contributors.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('[data-copy-code]').forEach((button) => {
+      const sample = button.closest('.code-sample')
+      const code = sample ? sample.querySelector('code') : null
+
+      if (!code || !navigator.clipboard) {
+        button.hidden = true
+        return
+      }
+
+      const originalLabel = button.textContent || 'Copy'
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || '')
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Unavailable'
+        }
+        window.setTimeout(() => {
+          button.textContent = originalLabel
+        }, 1400)
+      })
+    })
+  </script>
+</body>
+</html>

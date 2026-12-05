@@ -134,7 +134,9 @@ The shipped primitives cover these concrete shapes:
   venues by the NIP-73 geohash of the cell that holds their entrance
   (`geo:<geohash>`), one version of a research paper by its DOI
   (`doi:<DOI name>`), the questions of team pulses, forecasting panels,
-  estimation rounds, and member surveys, and other external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
+  estimation rounds, and member surveys, the periods of warrant canaries,
+  dead-man quorums, circle liveness, and confidence renewals, calls to pause
+  a system, and other external identifiers. The `k` tag is the NIP-73 identifier type (`web`,
   `isbn`, `podcast:guid` and so on); the built-in profiles use decimal `k`
   namespaces for subjects NIP-73 has no type for: `0` for application-private
   identifiers, `10002` for relays and services, `38172` for Cashu mints,
@@ -145,7 +147,10 @@ The shipped primitives cover these concrete shapes:
   reports, `40004` for employers, `40005` for letting businesses, `40006` for
   trading platforms, `40007` for hardware, hosting, and VPN providers,
   `40008` for funders, `40009` for forecasting and Delphi panels, `40010` for
-  member surveys, `1068` for team pulses, and `1621` for estimation rounds. The counterfeit and product-safety profile uses `web`, because its
+  member surveys, `1068` for team pulses, `1621` for estimation rounds,
+  `40011` for warrant canaries, `40012` for dead-man quorums, `40013` for
+  circle liveness, `40014` for confidence renewals, and `40015` for pause
+  calls. The counterfeit and product-safety profile uses `web`, because its
   subject is a plain URL, the venue profile `geo` and the research paper
   profile `doi`, because their subjects are a geohash and a DOI. Build those
   two with `canonicalGeoSubject` and `canonicalDoiSubject`, which write them as
@@ -253,6 +258,38 @@ The shipped primitives cover these concrete shapes:
   median, and nothing limits how a member spreads scores across teammates. The
   profile reports whether the round key is in the ring and does not require
   it, so check that `proof.subjectInRing` is true.
+- Liveness and canaries: counts, each period, of the staff who attest to a
+  warrant canary
+  (`canary:<organisation id>:<YYYY-MM>:<opening value>`, kind 30385 under `k`
+  `40011`), of an arrangement's trustees who check in
+  (`deadman:<arrangement id>:<YYYY-Www>:<opening value>`, `k` `40012`), of a
+  roster's members who check in
+  (`liveness:<roster id>:<YYYY-MM>:<opening value>`, `k` `40013`), and of a
+  body's members who renew their confidence in a mandate
+  (`confidence:<body id>:<mandate id>:<YYYY-Qn>:<opening value>`, `k`
+  `40014`), and counts of a security council's calls to pause a system
+  (`pause:<system id>:<YYYYMMDDTHHMMZ>`, `k` `40015`). Each pins `sum` and
+  bounds every contribution to exactly 1, so the count equals
+  `distinctSigners`. The profiles keep a threshold of three, so the trip
+  point is set in the deployment policy. A canary's threshold is the size of
+  its ring, so any one member's silence trips it, and a verifier records it
+  with each month's ring from the run's schedule, reading any change to them
+  as a trip to ask about; a dead-man quorum's is one more than the number of
+  trustees the arrangement needs to act; a confidence renewal's is the body's
+  own rule; and a pause council's lies between the members who could err
+  together and those who can be reached. A contribution signs no time, so
+  each periodic subject ends with an opening value, 32 lower-case hex
+  characters the curator publishes only once the period opens, and each
+  period has a ring of fresh random keys enrolled before the run opens. A
+  pause guard reads the call's subject from `d`, checks the system and the
+  minute against its window and that the minute is written as the minute it
+  names, refuses a call it has acted on, keeping that record through
+  restarts, and only then pins the subject. Every signature carries one
+  response per ring member, so a ring of 25 who all sign fits one event
+  within 64 KiB, and a ring of 100 only 7 signers. A canary shows what
+  members signed, not that no order was served; a count below the size of
+  the ring shows that someone did not sign; and a confidence renewal counts
+  renewals only, so withdrawal and absence read the same.
 - Scoped federations: cross-circle moderation or review where overlapping
   members should count once across several circles.
 

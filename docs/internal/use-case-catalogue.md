@@ -304,19 +304,20 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The sixty-two atlas pages sit in ten of the patterns:
+The sixty-seven atlas pages sit in eleven of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
 | P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images, classifieds and single listings, clients who post jobs and bounties, moderated communities, wiki entries and competing forks, protocol proposals, community moderators and admins, employers, letting agents, landlord businesses and contractors, courses and teachers, events and talks, exchanges, custodians and trading platforms, hardware, hosting and VPN providers, investors, funders and grant programmes, venues and places, research papers |
 | P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission |
-| P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings, threat-intelligence sightings |
+| P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings, threat-intelligence sightings, emergency pause calls |
 | P4 | Anonymous group decisions |
 | P6 | Leak authentication, multi-source confirmation |
 | P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums, petitions and open letters, co-signed advisories and statements, field confirmations of an incident |
 | P8 | Morale, safety-culture and satisfaction pulses, forecasting and Delphi panels, estimation rounds, peer bonus scores |
 | P9 | Member surveys |
 | P10 | Federated moderation |
+| P11 | Threshold warrant canaries, dead-man quorums, circle liveness, confidence renewals |
 | P13 | Relay reachability probe committees, evaluator panels for model outputs, agent fleet flags, road hazard reports from vehicles and sensors |
 
 ### P1. Consensus score on a subject
@@ -408,7 +409,7 @@ though not who sent them. Removing that trust is Research.
 | Scam payee flags | Member firms or traders | A `web` URL, or a blockchain address identifier | Admitting you were targeted | Atlas, for Lightning addresses: `lnurlp:` subjects under `k` 9734. Not for on-chain addresses | legal; needs an appeal route |
 | Threat-intelligence sightings | Member organisations, one key each | An indicator hash as an identifier | Admitting a compromise | Atlas, for files: `sighting:<UTC date>:sha256:<digest>` under `k` 1063, each sighting exactly 1 under `sum`. Domains, addresses and URLs are left out, as one can belong to a victim, and so is a file that names or singles out one organisation | curation; a published sighting tells the attacker its file was found |
 | Concerns about a maintainer or a key | Maintainers | The key's pubkey, on kind 30382. A forge account (`maintainer:` subject) is still scored by the release and package page | Confronting a colleague | Atlas, for Nostr keys | legal |
-| Emergency pause calls | A security council | An identifier for the system | Responders become targets | Ready | curation |
+| Emergency pause calls | A security council | An identifier for the system | Responders become targets | Atlas: `pause:<system id>:<YYYYMMDDTHHMMZ>` under `k` 40015, the minute the call opens, announced by the member who opens it, each call exactly 1 under `sum` in `reaction_cnt`. The pause guard reads `d`, checks its system and the minute against its window and that the minute is written as the minute it names, refuses a call it has acted on, keeping that record through restarts, and only then pins the subject; the deployment sets the threshold between the members who could err together and those who can be reached | curation; the cover holds only among members who could have signed when the call opened |
 | Counterfeit and product-safety reports | Professionals such as pharmacists or inspectors | A product identifier | Supplier retaliation | Atlas: the batch's GS1 Digital Link URI under `k` `web` | curation |
 | Media-hash takedown quorums for media servers | Trusted flaggers | A blob hash as an identifier | Flagger safety | Ready mechanically | Never on public relays: a public list of flagged hashes is an index of the material. legal |
 
@@ -549,10 +550,10 @@ whether the same people signed.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Threshold warrant canary: K of N staff attest each period | Staff who would know | `canary:<org>:<period>` | Someone served with an order can stay silent without being singled out | Ready | coercion: whoever served the order can ask who signed; curation |
-| Dead-man quorum: "K of N trustees are still reachable" | Trustees | An identifier with the period | No log of who checked in | Ready | curation |
-| Renewing confidence votes | A board | An identifier with the period | Pressure | Ready | bounds, if summed |
-| Circle liveness: how many members are still active | The roster | An identifier with the period | No activity log per member | Ready | curation |
+| Threshold warrant canary: K of N staff attest each period | Staff who would know | `canary:<org>:<period>` | Someone served with an order can stay silent without being singled out | Atlas: `canary:<organisation id>:<YYYY-MM>:<opening value>` under `k` 40011, each attestation exactly 1 under `sum`, with the deployment's threshold set to the size of the month's ring, so any one member's silence trips it and an absence does too, and each month's ring and threshold recorded from the run's schedule, so that any change to them, a new run included, is a trip to ask about. One event holds a live count from a ring of at most 25. The opening value, published only once the month opens, stops a member signing a later month ahead of time (run: a count signed in May for June's subject verified once dated in June) | coercion: whoever served the order can ask who signed, or make them sign; curation |
+| Dead-man quorum: "K of N trustees are still reachable" | Trustees | An identifier with the period | No log of who checked in | Atlas: `deadman:<arrangement id>:<YYYY-Www>:<opening value>` under `k` 40012, each check-in exactly 1 under `sum`, with the deployment's threshold set to one more than the number of trustees the arrangement needs to act, so that it trips while those still reachable can act as long as no more than one trustee is lost between two counts (higher for warning of more), and below the number it has | coercion: whoever holds a trustee can make them check in, or stop them; a script holding a key checks in for its trustee; curation |
+| Renewing confidence votes | A board | An identifier with the period | Pressure | Atlas, rescoped to confidence renewals: `confidence:<body id>:<mandate id>:<YYYY-Qn>:<opening value>` under `k` 40014, renewals only, each exactly 1 under `sum`, so withdrawal and absence read the same and confidence lapses unless the count meets the body's rule. A vote with ayes and noes stays with the P4 tally, which works today while its profile is still to come | Very small rings; whoever holds the mandate may sit on the body, so it is left out of the ring |
+| Circle liveness: how many members are still active | The roster | An identifier with the period | No activity log per member | Atlas: `liveness:<roster id>:<YYYY-MM>:<opening value>` under `k` 40013, each check-in exactly 1 under `sum`, from a ring formed for liveness only, so it says nothing about keys held in other circles | curation; a low count narrows who could have signed the roster's other proofs that month |
 
 ### P12. Inside a private group
 

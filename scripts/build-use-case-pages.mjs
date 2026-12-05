@@ -367,6 +367,36 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'threshold-warrant-canaries',
+    file: 'threshold-warrant-canaries.md',
+    group: 'Liveness and canaries',
+    status: 'Supported today',
+  },
+  {
+    slug: 'dead-man-quorums',
+    file: 'dead-man-quorums.md',
+    group: 'Liveness and canaries',
+    status: 'Supported today',
+  },
+  {
+    slug: 'circle-liveness',
+    file: 'circle-liveness.md',
+    group: 'Liveness and canaries',
+    status: 'Supported today',
+  },
+  {
+    slug: 'confidence-renewals',
+    file: 'confidence-renewals.md',
+    group: 'Liveness and canaries',
+    status: 'Supported today',
+  },
+  {
+    slug: 'emergency-pause-calls',
+    file: 'emergency-pause-calls.md',
+    group: 'Liveness and canaries',
+    status: 'Supported today',
+  },
+  {
     slug: 'anonymous-credential-attestation-cosigning',
     file: 'anonymous-credential-attestation-cosigning.md',
     group: 'Future profiles',
