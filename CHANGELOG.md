@@ -1,3 +1,11 @@
+## 0.61.0 (2026-12-05)
+
+### Features
+
+- add coalition head-counts to the atlas
+
+
+
 ## 0.60.0 (2026-12-05)
 
 ### Features
