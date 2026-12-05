@@ -6,6 +6,7 @@ import { assertion as contestAssertion, roundEvent } from '../../examples/use-ca
 import { assertion as reportAssertion } from '../../examples/use-cases/referee-reports-reviewer-pool.js'
 import { assertion as referenceAssertion } from '../../examples/use-cases/reference-checks.js'
 import { exampleKeys, exampleNow, memberIndex } from '../../examples/use-cases/_shared.js'
+import type { ExampleKey } from '../../examples/use-cases/_shared.js'
 import {
   BLIND_MARKING_PEER_ASSESSMENT_PROFILE,
   CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE,
@@ -28,12 +29,14 @@ import {
   validateUseCaseProfileDefinition,
   verifyDeploymentPolicy,
   verifyProof,
+  verifySignedEvent,
   verifyUseCaseProfile,
 } from '../../src/index.js'
 import type {
   ContributionBounds,
   CreateDeploymentPolicyOptions,
   EventTemplate,
+  ProofVersion,
   SignedEvent,
   UseCaseProfile,
   VerifyUseCaseProfileOptions,
@@ -948,16 +951,36 @@ describe('a claim of an anonymous entry', () => {
   const claimant = exampleKeys(['7a'])[0]
   const bound = { rank: EXACTLY_ONE }
 
-  /** A claim of the subject, signed by the given member of a ring of the given keys, under a scope, published by the given key */
-  function claimFrom(members: string[], signer: { priv: string, pub: string }, publisher: { priv: string }, options: { scope?: string | null, about?: string } = {}): SignedEvent {
+  function claimFrom(
+    members: string[],
+    signer: ExampleKey,
+    publisher: { priv: string },
+    options: {
+      scope?: string | null
+      about?: string
+      proofVersion?: ProofVersion
+      aggregate?: 'sum' | 'median'
+      rank?: number
+      coSigner?: ExampleKey
+    } = {},
+  ): SignedEvent {
     const about = options.about ?? subject
     const scope = options.scope === null ? undefined : options.scope ?? SCOPE
+    const proofVersion = options.proofVersion ?? 'v2'
+    const aggregate = options.aggregate ?? 'sum'
     const circle = createTrustCircle(members, scope === undefined ? undefined : { scope })
-    const contribution = contributeEventAssertion(circle, about, { rank: 1 }, signer.priv, memberIndex(circle, signer.pub), { proofVersion: 'v2' })
+    const signers = options.coSigner === undefined ? [signer] : [signer, options.coSigner]
+    const contributions = signers.map(member => contributeEventAssertion(
+      circle, about, { rank: options.rank ?? 1 }, member.priv, memberIndex(circle, member.pub), { proofVersion },
+    ))
     return signEvent({
-      ...aggregateEventContributions(circle, about, [contribution], { proofVersion: 'v2', aggregate: 'sum', contributionBounds: bound }),
+      ...aggregateEventContributions(circle, about, contributions, { proofVersion, aggregate }),
       created_at: exampleNow + 30 * DAY,
     }, publisher.priv)
+  }
+
+  function mismatchedRankTags(event: EventTemplate): string[][] {
+    return event.tags.map(tag => tag[0] === 'rank' ? ['rank', '0'] : tag)
   }
 
   it('links the worked example\'s claim to its entry', () => {
@@ -988,6 +1011,51 @@ describe('a claim of an anonymous entry', () => {
     { name: 'signed again by another key with the same tags', make: () => signEvent({ kind: claim.kind, tags: claim.tags, content: claim.content, created_at: claim.created_at }, OTHER_PUBLISHER.priv) },
   ])('refuses a claim $name', ({ make }) => {
     expect(claimLinks(entryAssertion, make())).toBe(false)
+  })
+
+  it('requires a valid proof on the saved entry', () => {
+    const invalidEntry = { ...entryAssertion, tags: mismatchedRankTags(entryAssertion) }
+
+    expect(verifyProof(invalidEntry).valid).toBe(false)
+    expect(claimLinks(invalidEntry, claim)).toBe(false)
+  })
+
+  it('requires the claim proof even when the Nostr envelope verifies', () => {
+    const invalidClaim = signEvent({ ...claim, tags: mismatchedRankTags(claim) }, claimant.priv)
+
+    expect(verifySignedEvent(invalidClaim)).toBe(true)
+    expect(verifyProof(invalidClaim).valid).toBe(false)
+    expect(claimLinks(entryAssertion, invalidClaim)).toBe(false)
+  })
+
+  it('requires exactly one claim signature', () => {
+    const jointlySigned = claimFrom([author.pub, claimant.pub], author, claimant, { coSigner: claimant })
+
+    expect(verifyProof(jointlySigned, { requireProofVersion: 'v2', requireAggregate: 'sum', contributionBounds: bound }))
+      .toMatchObject({ valid: true, distinctSigners: 2 })
+    expect(keyImages(jointlySigned)[0]).toBe(keyImages(claim)[0])
+    expect(claimLinks(entryAssertion, jointlySigned)).toBe(false)
+  })
+
+  it.each([
+    { label: 'a different aggregate', options: { aggregate: 'median' as const } },
+    { label: 'a rank outside the contribution bound', options: { rank: 2 } },
+  ])('requires the contest settings when a claim uses $label', ({ options }) => {
+    const otherClaim = claimFrom([author.pub, claimant.pub], author, claimant, options)
+
+    expect(verifyProof(otherClaim).valid).toBe(true)
+    expect(keyImages(otherClaim)).toStrictEqual(keyImages(claim))
+    expect(claimLinks(entryAssertion, otherClaim)).toBe(false)
+  })
+
+  it('requires proof v2 when an earlier entry and claim have matching images', () => {
+    const earlierEntry = claimFrom(entrants.map(member => member.pub), author, PUBLISHER, { proofVersion: 'v1' })
+    const earlierClaim = claimFrom([author.pub, claimant.pub], author, claimant, { proofVersion: 'v1' })
+
+    expect(verifyProof(earlierEntry).valid).toBe(true)
+    expect(verifyProof(earlierClaim).valid).toBe(true)
+    expect(keyImages(earlierClaim)).toStrictEqual(keyImages(earlierEntry))
+    expect(claimLinks(earlierEntry, earlierClaim)).toBe(false)
   })
 
   it('refuses a claim against an entry when both carry a scope other than the contest\'s, though their key images match', () => {
