@@ -3,12 +3,15 @@ import { result as aiAgentTrust } from './ai-agent-trust.js'
 import { result as anonymousCredentialAttestationCosigning } from './anonymous-credential-attestation-cosigning.js'
 import { result as anonymousGroupDecisions } from './anonymous-group-decisions.js'
 import { result as articleResearchReview } from './article-research-review.js'
+import { result as blindMarkingPeerAssessment } from './blind-marking-peer-assessment.js'
 import { result as censorshipOutageSightings } from './censorship-outage-sightings.js'
 import { result as circleLiveness } from './circle-liveness.js'
+import { result as claimableAnonymousEntries } from './claimable-anonymous-entries.js'
 import { result as classifiedListingReview } from './classified-listing-review.js'
 import { result as clientAppNip89HandlerReview } from './client-app-nip89-handler-review.js'
 import { result as coSignedAdvisoriesStatements } from './co-signed-advisories-statements.js'
 import { result as communityModeratorReview } from './community-moderator-review.js'
+import { result as competitionHackathonEntries } from './competition-hackathon-entries.js'
 import { result as confidenceRenewals } from './confidence-renewals.js'
 import { result as counterfeitProductSafetyReports } from './counterfeit-product-safety-reports.js'
 import { result as courseRunReview } from './course-run-review.js'
@@ -46,6 +49,8 @@ import { result as peerBonusScores } from './peer-bonus-scores.js'
 import { result as petitionsOpenLetters } from './petitions-open-letters.js'
 import { result as privacyPreservingOnboarding } from './privacy-preserving-onboarding.js'
 import { result as protocolProposalReview } from './protocol-proposal-review.js'
+import { result as refereeReportsReviewerPool } from './referee-reports-reviewer-pool.js'
+import { result as referenceChecks } from './reference-checks.js'
 import { result as relayCommunityAdmission } from './relay-community-admission.js'
 import { result as relayProbeCommittees } from './relay-probe-committees.js'
 import { result as relayServiceReputation } from './relay-service-reputation.js'
@@ -134,4 +139,9 @@ export const useCaseResults = [
   circleLiveness,
   confidenceRenewals,
   emergencyPauseCalls,
+  competitionHackathonEntries,
+  blindMarkingPeerAssessment,
+  refereeReportsReviewerPool,
+  referenceChecks,
+  claimableAnonymousEntries,
 ]

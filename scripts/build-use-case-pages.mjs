@@ -397,6 +397,36 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'competition-hackathon-entries',
+    file: 'competition-hackathon-entries.md',
+    group: 'Judging and assessment',
+    status: 'Supported today',
+  },
+  {
+    slug: 'blind-marking-peer-assessment',
+    file: 'blind-marking-peer-assessment.md',
+    group: 'Judging and assessment',
+    status: 'Supported today',
+  },
+  {
+    slug: 'referee-reports-reviewer-pool',
+    file: 'referee-reports-reviewer-pool.md',
+    group: 'Judging and assessment',
+    status: 'Supported today',
+  },
+  {
+    slug: 'reference-checks',
+    file: 'reference-checks.md',
+    group: 'Judging and assessment',
+    status: 'Supported today',
+  },
+  {
+    slug: 'claimable-anonymous-entries',
+    file: 'claimable-anonymous-entries.md',
+    group: 'Judging and assessment',
+    status: 'Supported today',
+  },
+  {
     slug: 'anonymous-credential-attestation-cosigning',
     file: 'anonymous-credential-attestation-cosigning.md',
     group: 'Future profiles',
