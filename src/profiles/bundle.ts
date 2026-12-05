@@ -19,9 +19,8 @@ export const DEPLOYMENT_BUNDLE_TYPE = 'nostr-veil-deployment-bundle'
 export interface DeploymentBundlePayload {
   /**
    * 2 where the policy names `requiredCircleIds` or its profile's federation
-   * sets `minSignersPerCircle`, and 1 for every other policy. A verifier that
-   * does not read those fields refuses a version 2 bundle outright, rather than
-   * apply its policy without them.
+   * sets `minSignersPerCircle`, and 1 for every other policy. Verifiers that
+   * predate version 2 reject those bundles at the bundle check.
    */
   version: 1 | 2
   type: typeof DEPLOYMENT_BUNDLE_TYPE

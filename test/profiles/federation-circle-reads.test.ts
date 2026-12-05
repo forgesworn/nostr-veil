@@ -268,6 +268,18 @@ describe('the federation circle fields given through a proxy', () => {
     expect(outcomes(() => new Proxy(JSON.parse(JSON.stringify(fields)), {}), run)).toBe(outcomes(() => JSON.parse(JSON.stringify(fields)), run))
   })
 
+  it('chooses the bundle version from the fields on the signed copy', () => {
+    const plain = createDeploymentPolicy(FM, gate)
+    const policy = new Proxy(plain, {
+      get(target, name, receiver) {
+        return name === 'requiredCircleIds' ? accepted : Reflect.get(target, name, receiver)
+      },
+    })
+    const bundle = createSignedDeploymentBundle(policy, signing)
+    expect(bundle.version).toBe(1)
+    expect(bundle.policy).not.toHaveProperty('requiredCircleIds')
+  })
+
   it('verifies the same from a proxy over a plain policy, and over a plain profile', () => {
     const viaPolicy = (policy: unknown) => verifyDeploymentPolicy([events[0]], policy as UseCaseDeploymentPolicy, { now: NOW + 1 })
     expect(outcomes(() => new Proxy(JSON.parse(JSON.stringify(fields)), {}), viaPolicy)).toBe(outcomes(() => JSON.parse(JSON.stringify(fields)), viaPolicy))

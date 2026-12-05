@@ -39,7 +39,7 @@ const groups = [
 ].map(bytes => bytes.map(key))
 const circles = groups.map(group => createTrustCircle(group.map(member => member.pub), { scope: SCOPE }))
 // A circle the subject is a member of
-const withSubject = [subject, key('6d'), key('6e'), key('6f')]
+const withSubject = [subject, key('6d'), key('6e'), key('6f'), key('70')]
 const subjectCircle = createTrustCircle(withSubject.map(member => member.pub), { scope: SCOPE })
 
 type Metrics = Record<string, number>
@@ -132,6 +132,32 @@ describe('the circles a policy requires', () => {
       .toBe(true)
   })
 
+  it('reports a missing circle once when the required list names it twice', () => {
+    const events = [assertion(0, 4), assertion(1, 4)]
+    const result = verifyUseCaseProfile(events, FEDERATED_MODERATION_PROFILE, options({
+      requiredCircleIds: [accepted[2], accepted[2]],
+    }))
+    expect(codes(result)).toStrictEqual(['federation.circle_missing requiredCircleIds[0]'])
+  })
+
+  it('reports only the limits error when invalid limits prevent reading events', () => {
+    const events = [assertion(0, 4), assertion(1, 4)]
+    const result = verifyUseCaseProfile(events, FEDERATED_MODERATION_PROFILE, options({
+      requiredCircleIds: accepted,
+      limits: { maxRingSize: 'invalid' },
+    }))
+    expect(codes(result)).toStrictEqual(['verification.limits_invalid'])
+  })
+
+  it('reports a required circle that was turned away for its circle and proof failures', () => {
+    const other = eventFrom(subjectCircle, withSubject.slice(1, 2), () => ({ rank: 90, reports_cnt_recd: 1 }))
+    const events = [assertion(0, 4), assertion(1, 4), other]
+    const result = verifyUseCaseProfile(events, perCircle(3), options({
+      requiredCircleIds: [subjectCircle.circleId],
+    }))
+    expect(codes(result)).toStrictEqual(['proof.invalid event[2]', 'circle.unaccepted event[2]', 'federation.invalid'])
+  })
+
   it('checks a set as before where no circle is required', () => {
     const events = [assertion(0, 4), assertion(1, 4)]
     expect(verifyUseCaseProfile(events, FEDERATED_MODERATION_PROFILE, options()).valid).toBe(true)
@@ -182,6 +208,32 @@ describe('the signers each circle of a federation must have', () => {
     // The federation's own count of those who give it still holds: four, from the first circle
     expect(codes(verifyUseCaseProfile([assertion(0, 3), none], perCircle(3), options())))
       .toStrictEqual(['federation.threshold_not_met'])
+  })
+
+  it('holds a circle with no first-listed metric to the total signer minimum', () => {
+    const none = eventFrom(circles[2], groups[2].slice(0, 2), () => ({ reports_cnt_recd: 1 }))
+    const events = [assertion(0, 4), assertion(1, 4), none]
+    expect(codes(verifyUseCaseProfile(events, perCircle(3), options())))
+      .toStrictEqual(['proof.threshold_not_met event[2]'])
+  })
+
+  it('sets one signer aside from the total when the subject is in the ring and no signer gives the first metric', () => {
+    const none = eventFrom(subjectCircle, withSubject.slice(1, 4), () => ({ reports_cnt_recd: 1 }))
+    const events = [assertion(0, 4), assertion(1, 4), none]
+    const accepting = options({ acceptedCircleIds: [...accepted, subjectCircle.circleId] })
+    expect(codes(verifyUseCaseProfile(events, perCircle(3), accepting)))
+      .toStrictEqual(['proof.threshold_not_met event[2]'])
+  })
+
+  it('sets one signer aside from the first metric even when the circle passes the total signer minimum', () => {
+    const inRing = eventFrom(subjectCircle, withSubject.slice(1), index =>
+      index < 3 ? { rank: 90, reports_cnt_recd: 1 } : { reports_cnt_recd: 1 },
+    )
+    const events = [assertion(0, 4), assertion(1, 4), inRing]
+    const accepting = options({ acceptedCircleIds: [...accepted, subjectCircle.circleId] })
+    const result = verifyUseCaseProfile(events, perCircle(3), accepting)
+    expect(codes(result)).toStrictEqual(['proof.threshold_not_met event[2]'])
+    expect(result.errors[0]).toContain('distinct signers giving "rank" once one is set aside')
   })
 
   it('sets one signer aside in each event whose ring holds the subject', () => {

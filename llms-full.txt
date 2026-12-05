@@ -1247,9 +1247,9 @@ Sign a deployment policy and its manifests as trusted operator configuration.
 Use this when policy material is distributed separately from the verifier.
 A bundle whose policy names `requiredCircleIds`, or whose profile's federation
 sets `minSignersPerCircle`, is written as version 2, and every other bundle as
-version 1, as before. A verifier from a release that does not read those
-fields refuses a version 2 bundle (`bundle.version_invalid`) rather than apply
-its policy without them.
+version 1, as before. Verifiers that predate version 2 reject those bundles.
+Read the overall result, since an authentic bundle can still produce policy
+diagnostics.
 
 #### `verifySignedDeploymentBundle(bundle, options?) → SignedDeploymentBundleVerification`
 
