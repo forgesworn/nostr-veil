@@ -226,13 +226,18 @@ nostr-veil --help
 
 nostr-veil hides which public ring member contributed. It does not hide the ring
 membership list, individual anonymous metric values, network/timing metadata, or
-whether the circle was socially well-chosen. Shared federation scopes intentionally
-reveal cross-circle overlap by key image while still hiding the contributor's identity.
+whether the circle was socially well-chosen. Shared federation scopes reveal
+cross-circle overlap by key image, and roster intersections can narrow a signer's
+identity.
 Use operational controls for the boundary: circle admission and rotation, evidence
 workflow, appeals, identifier canonicalisation, expiry, revocation, batching,
 transport privacy, and service-specific checks.
 
 ## Use-Case Mapping
+
+For a coalition roll call, use the `coalition-head-counts` profile. Require
+the named circles, check the publisher assigned to each roster, and read
+`profileVerification.federation.distinctSigners` after policy acceptance.
 
 Use `aggregateContributions` for user reputation, abuse reporting, source
 corroboration, onboarding vouches, AI agent vouches from a human-curated

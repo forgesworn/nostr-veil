@@ -10,6 +10,7 @@ import { result as claimableAnonymousEntries } from './claimable-anonymous-entri
 import { result as classifiedListingReview } from './classified-listing-review.js'
 import { result as clientAppNip89HandlerReview } from './client-app-nip89-handler-review.js'
 import { result as coSignedAdvisoriesStatements } from './co-signed-advisories-statements.js'
+import { result as coalitionHeadCounts } from './coalition-head-counts.js'
 import { result as communityModeratorReview } from './community-moderator-review.js'
 import { result as competitionHackathonEntries } from './competition-hackathon-entries.js'
 import { result as confidenceRenewals } from './confidence-renewals.js'
@@ -144,4 +145,5 @@ export const useCaseResults = [
   refereeReportsReviewerPool,
   referenceChecks,
   claimableAnonymousEntries,
+  coalitionHeadCounts,
 ]

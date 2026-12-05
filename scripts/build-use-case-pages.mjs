@@ -229,6 +229,12 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'coalition-head-counts',
+    file: 'coalition-head-counts.md',
+    group: 'Governance',
+    status: 'Supported today',
+  },
+  {
     slug: 'grant-funding-proposal-review',
     file: 'grant-funding-proposal-review.md',
     group: 'Governance',
@@ -953,7 +959,7 @@ function renderRelayEvidence(useCase, relayReport) {
     ['Deployment profile verifier passes', relayCheck.checks.profile],
   ]
 
-  return `<h2>Live relay test</h2>
+  return `        <h2>Live relay test</h2>
 <p>The opt-in relay test signs this canonical example as real Nostr event data, publishes it to <code>${escapeHtml(relayReport.relay)}</code>, fetches it back by id, and re-runs the application, syntax, Nostr signature, canonical tag, and proof checks.</p>
 <div class="relay-evidence ${relayCheck.status}">
   <div class="relay-evidence-head">
@@ -1790,7 +1796,7 @@ function renderPage(useCase, index) {
       <article>
         ${body.replace('<h2>Worked example', '<h2 id="worked-example">Worked example')}${admissionRelayBlock}${companionEvidenceBlock}
         ${renderNip85KindReference()}
-        ${renderRelayEvidence(useCase, relayReport)}
+${renderRelayEvidence(useCase, relayReport)}
         ${renderSafetyMatrix()}
         <h2>Next examples</h2>
         <div class="next-grid">
