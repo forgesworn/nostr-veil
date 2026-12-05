@@ -209,6 +209,12 @@ A sharded policy can set `minCircles` to `1` for several events from the same
 roster. A rolling policy can require both roster snapshots, with one publisher
 appointed to each.
 
+The [advisory voting example](./use-case-pages/anonymous-group-decisions.md)
+pins a signed motion and an unscoped electorate. Collect ballots with
+`acceptBallot()` and an atomic store keyed by motion id and key image. Enforce
+the closing time on the collector's clock, then take a consistent snapshot
+for `buildTally()` and verify the organiser-signed result with `verifyTally()`.
+
 The [credential co-signing example](./use-case-pages/anonymous-credential-attestation-cosigning.md)
 verifies a direct NIP-VA credential alongside an anonymous NIP-85 endorsement.
 Use `verifyCredentialPresentation()` with the configured class, issuer, circle

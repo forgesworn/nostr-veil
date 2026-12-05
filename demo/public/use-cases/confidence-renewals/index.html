@@ -713,6 +713,7 @@
 <a href="../coalition-head-counts/">Coalition head-counts</a>
 <a href="../sharded-counts/">Sharded counts</a>
 <a href="../rolling-rosters/">Rolling rosters</a>
+<a href="../anonymous-group-decisions/">Anonymous advisory voting</a>
 <a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
 <a href="../petitions-open-letters/">Petitions and open letters</a>
 <a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
@@ -747,13 +748,12 @@
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
 <a href="../relay-community-admission/">Relay or community admission</a>
-<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
       </nav>
       <article>
         <p>Use this when a body, such as a board, wants its confidence in a mandate, such as its chair's, to lapse unless enough of its members renew it each quarter, without the proof showing who renewed. A board is small and its members know one another, so most of this page is about what a count still shows.</p>
 <h2>Fit</h2>
 <ul><li>Status: supported today.</li><li>NIP-85 kind: 30385 identifier assertion, with <code>k = 40014</code>.</li><li>Subject: one body's renewal of one mandate for one quarter, as <code>confidence:&lt;body id&gt;:&lt;mandate id&gt;:&lt;YYYY-Qn&gt;:&lt;opening value&gt;</code>.</li><li>Canonical helper: none. Copy the subject from the curator's announcement when the quarter opens.</li><li>Helpers: <code>contributeIdentifierAssertion</code>, then <code>aggregateIdentifierContributions</code> with <code>{ aggregate: 'sum' }</code>.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> as a renewal. A member who renews their confidence contributes exactly 1, so the published <code>rank</code> is the number of renewals and equals <code>distinctSigners</code>. Refuse a contribution that carries any other metric when collecting. The profile verifier refuses an assertion that holds one, as it refuses any signed metric the profile does not list unless the deployment policy names it in <code>metricPolicies</code>.</li><li>Threshold: three distinct signers in the profile. A deployment sets it to the body's own rule, such as a majority of the members in the ring.</li></ul>
-<p>This page counts renewals only. A member who withdraws confidence does not sign, so withdrawal, abstention, and absence read the same, and confidence lapses unless enough members renew it. A count of one value cannot carry a vote against. For a vote with ayes and noes, the tally in <a href="../anonymous-group-decisions/">anonymous group decisions</a> takes ballots of 0 or 1 on one motion, once: the tally works today, while its profile is still to come, and it shows how many voted against, which in a body this small points harder at those who did. This page is for a mandate that lapses unless renewed.</p>
+<p>This page counts renewals only. A member who withdraws confidence does not sign, so withdrawal, abstention, and absence read the same, and confidence lapses unless enough members renew it. For a binary motion, <a href="../anonymous-group-decisions/">anonymous advisory voting</a> records one aye or no per key and publishes both counts. In a small body, either count can narrow the likely voters.</p>
 <p>Of the other liveness pages, a <a href="../threshold-warrant-canaries/">warrant canary</a> trips when any one member stops attesting, a <a href="../dead-man-quorums/">dead-man quorum</a> trips once too few trustees check in for its arrangement to act, <a href="../circle-liveness/">circle liveness</a> is a count to read rather than a trip, and an <a href="../emergency-pause-calls/">emergency pause call</a> counts one call rather than a period. Here the members judge a mandate.</p>
 <p>The <code>k</code> value is <code>40014</code>, a nostr-veil profile namespace. NIP-73 has no type for a renewal of a mandate by quarter. NIP-88's poll kind is the namespace of the team pulse profile, whose subjects overlap these, and its poll response kind names a response rather than a mandate, so the profile takes the next number in nostr-veil's block from 40000. No other built-in profile uses <code>40014</code>, and proof v2 binds <code>k</code>.</p>
 <h2>What a count shows in a small body</h2>
@@ -923,7 +923,7 @@
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-12-05T16:05:06.000Z</strong>
+    <strong>2026-12-05T20:55:24.000Z</strong>
   </div>
   <dl>
     <div>
@@ -936,7 +936,7 @@
     </div>
     <div>
       <dt>Run</dt>
-      <dd><code>tpky0i-f67d7bb4ba</code></dd>
+      <dd><code>tplbgc-26076eab40</code></dd>
     </div>
   </dl>
   <ul class="relay-checks">
@@ -949,7 +949,7 @@
     <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="961d664dbb14f88ea6c365597e7364e74c18f586c945d720bd4b268d1aed8280">961d664dbb14...1aed8280</code>
+    <code title="5f5cd12555f69396adb6a52e675a55570185b13605feb22f2338fd3b7d5c5a4b">5f5cd12555f6...7d5c5a4b</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
 </div>

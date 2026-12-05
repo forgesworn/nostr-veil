@@ -1,58 +1,66 @@
 import {
   NIP85_KINDS,
-  aggregateEventContributions,
+  buildAdvisoryMotion,
   contributeEventAssertion,
+  createAdvisoryVote,
   createTrustCircle,
+  signEvent,
 } from 'nostr-veil'
+import type { RecordAdvisoryBallot, RecordedAdvisoryBallot } from 'nostr-veil'
 import {
-  defaultMembers,
+  exampleKeys,
+  exampleNow,
   memberIndex,
   proofVersion,
   verifyUseCaseAssertion,
-  withCreatedAt,
 } from './_shared.js'
 
 const slug = 'anonymous-group-decisions'
+export const [organiser, ...members] = exampleKeys(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7'])
+export const circle = createTrustCircle(members.map(member => member.pub))
+export const motion = signEvent(buildAdvisoryMotion({
+  roundId: 'committee-example-01',
+  question: 'Should the committee recommend a monthly open forum?',
+  circleId: circle.circleId,
+  quorum: 3,
+  opensAt: exampleNow - 60,
+  closesAt: exampleNow,
+}), organiser.priv)
+export const vote = createAdvisoryVote(motion, circle, organiser.pub)
 
-// A motion put to a known three-member committee. Its event id is the subject
-// every ballot is bound to. Each member casts one ballot: { rank: 1 } for aye,
-// { rank: 0 } against. Summing the rank metric yields the count of ayes — an
-// anonymous, verifiable tally where the key image keeps it to one ballot each
-// and no party can link a ballot to its signer. A key image does not stop a
-// ballot worth more than one, so the aggregator and the verifier both bound
-// each ballot to 0 or 1, and the verifier requires the sum aggregate. The
-// summed rank is bounded 0-100, so this suits small committees; petitions count
-// distinct signers instead.
-const motionEventId = 'cd'.repeat(32)
-const circle = createTrustCircle(defaultMembers.map(member => member.pub))
-const ballotBounds = { rank: { min: 0, max: 1, integer: true } }
+const receivedAt = exampleNow - 10
+const acceptedBallots = new Map<string, RecordedAdvisoryBallot>()
+// The fixture store inserts once in a single process. Production collectors
+// enforce the same uniqueness and deadline in a shared transaction.
+const recordBallot: RecordAdvisoryBallot = (ballot, closesAt) => {
+  const key = `${ballot.motionId}:${ballot.contribution.keyImage}`
+  if (receivedAt >= closesAt || acceptedBallots.has(key)) return false
+  acceptedBallots.set(key, ballot)
+  return true
+}
 
-const ballots = [1, 1, 0] // two ayes, one against — full turnout of the committee
-const contributions = defaultMembers.map((member, index) =>
-  contributeEventAssertion(
-    circle,
-    motionEventId,
-    { rank: ballots[index] },
-    member.priv,
-    memberIndex(circle, member.pub),
-    { proofVersion },
-  ),
-)
+for (const [index, rank] of [1, 1, 0].entries()) {
+  const member = members[index]
+  const ballot = contributeEventAssertion(circle, motion.id, { rank }, member.priv, memberIndex(circle, member.pub), { proofVersion })
+  if (!(await vote.acceptBallot(ballot, recordBallot, receivedAt)).accepted) {
+    throw new Error(`${slug}: valid ballot was refused`)
+  }
+}
 
-export const assertion = withCreatedAt(aggregateEventContributions(
-  circle,
-  motionEventId,
-  contributions,
-  { proofVersion, aggregate: 'sum', contributionBounds: ballotBounds },
-))
+export const ballots = [...acceptedBallots.values()]
+export const assertion = signEvent(vote.buildTally(ballots, exampleNow), organiser.priv)
+const tally = vote.verifyTally(assertion, exampleNow)
+if (!tally.valid || tally.ayes !== 2 || tally.noes !== 1 || tally.notVoting !== 3) {
+  throw new Error(`${slug}: advisory tally did not match the accepted ballots`)
+}
 
 export const result = verifyUseCaseAssertion(slug, assertion, {
   kind: NIP85_KINDS.EVENT,
-  subject: motionEventId,
+  subject: motion.id,
   subjectTag: 'e',
   circleId: circle.circleId,
   minDistinctSigners: 3,
   freshAfter: assertion.created_at - 300,
   requireAggregate: 'sum',
-  contributionBounds: ballotBounds,
+  contributionBounds: { rank: { min: 0, max: 1, integer: true, required: true } },
 })

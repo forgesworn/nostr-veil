@@ -858,9 +858,9 @@ export const RELAY_COMMUNITY_ADMISSION_PROFILE = profile({
 
 export const ANONYMOUS_GROUP_DECISIONS_PROFILE = profile({
   id: 'anonymous-group-decisions',
-  title: 'Anonymous group decisions, voting, and petitions',
-  group: 'Future profiles',
-  status: 'profile-needed',
+  title: 'Anonymous advisory voting',
+  group: 'Governance',
+  status: 'supported',
   kind: NIP85_KINDS.EVENT,
   subjectTag: 'e',
   subjectFormats: ['event'],
@@ -882,7 +882,7 @@ export const ANONYMOUS_GROUP_DECISIONS_PROFILE = profile({
   ],
   failurePolicy: [
     ...commonFailurePolicy,
-    'Treat this as an anonymous tally building block, not a coercion-resistant or receipt-free election.',
+    'For an advisory vote, pin the signed motion and organiser, accept one ballot per key image within the voting window, and require quorum after close.',
   ],
   ...safety({
     proofClaims: [
@@ -890,11 +890,11 @@ export const ANONYMOUS_GROUP_DECISIONS_PROFILE = profile({
       'Each ballot is a 0 or a 1, and the published tally is their sum.',
     ],
     proofLimitations: [
-      'It is not receipt-free or coercion-resistant: a voter can demonstrate how they voted.',
-      'Ballot values are public, only unlinked from identity, so a small or lopsided circle can leak the distribution.',
+      'A voter can demonstrate how they voted. Public ballot values and a small or lopsided circle can reveal information about voters.',
+      'The proof covers included ballots. Collection timing and inclusion depend on the organiser and ballot store.',
     ],
     recommendedActions: [
-      'Use the tally as an anonymous decision or petition signal where coercion is out of scope, and keep eligibility, quorum, and dispute handling outside the proof.',
+      'Use the tally for binary advisory motions where public ballot values and voter receipts are acceptable.',
     ],
     requiredControls: [
       {

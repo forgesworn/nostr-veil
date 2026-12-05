@@ -204,9 +204,9 @@ describe('public use-case pages', () => {
     expect(page).toContain(report.events.bundleEventId.slice(0, 12))
   })
 
-  it('records the new credential fixture as one public endorsement from a six-member circle', () => {
+  it.each(['anonymous-credential-attestation-cosigning', 'anonymous-group-decisions'])('records %s as one public assertion with three signers from a six-member circle', slug => {
     const report = JSON.parse(readText(relayChecksPath)) as { useCases: Array<{ slug: string }> }
-    const check = report.useCases.find(useCase => useCase.slug === 'anonymous-credential-attestation-cosigning')
+    const check = report.useCases.find(useCase => useCase.slug === slug)
 
     expect(check).toMatchObject({
       status: 'pass',

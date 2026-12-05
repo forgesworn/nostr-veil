@@ -27,12 +27,10 @@ one another, so most of this page is about what a count still shows.
 
 This page counts renewals only. A member who withdraws confidence does not
 sign, so withdrawal, abstention, and absence read the same, and confidence
-lapses unless enough members renew it. A count of one value cannot carry a
-vote against. For a vote with ayes and noes, the tally in
-[anonymous group decisions](./anonymous-group-decisions.md) takes ballots of 0
-or 1 on one motion, once: the tally works today, while its profile is still to
-come, and it shows how many voted against, which in a body this small points
-harder at those who did. This page is for a mandate that lapses unless renewed.
+lapses unless enough members renew it. For a binary motion,
+[anonymous advisory voting](./anonymous-group-decisions.md) records one aye
+or no per key and publishes both counts. In a small body, either count can
+narrow the likely voters.
 
 Of the other liveness pages, a [warrant canary](./threshold-warrant-canaries.md)
 trips when any one member stops attesting, a

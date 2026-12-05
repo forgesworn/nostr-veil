@@ -18,6 +18,17 @@ function packageProfile(overrides: Partial<UseCaseProfile> = {}): UseCaseProfile
 }
 
 describe('validateUseCaseProfileDefinition', () => {
+  it('supports advisory votes on the existing v2 binary tally profile', () => {
+    expect(getUseCaseProfile('anonymous-group-decisions')).toMatchObject({
+      status: 'supported',
+      kind: NIP85_KINDS.EVENT,
+      subjectTag: 'e',
+      proofVersion: 'v2',
+      aggregate: 'sum',
+      metrics: [{ name: 'rank', contribution: { min: 0, max: 1, integer: true, required: true } }],
+    })
+  })
+
   it('supports credential co-signing while preserving the existing event assertion and aggregate', () => {
     expect(getUseCaseProfile('anonymous-credential-attestation-cosigning')).toMatchObject({
       status: 'supported',

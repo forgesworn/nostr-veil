@@ -713,6 +713,7 @@
 <a href="../coalition-head-counts/">Coalition head-counts</a>
 <a href="../sharded-counts/">Sharded counts</a>
 <a href="../rolling-rosters/">Rolling rosters</a>
+<a href="../anonymous-group-decisions/">Anonymous advisory voting</a>
 <a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
 <a href="../petitions-open-letters/">Petitions and open letters</a>
 <a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
@@ -747,7 +748,6 @@
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
 <a href="../relay-community-admission/" aria-current="page">Relay or community admission</a>
-<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
       </nav>
       <article>
         <p>Use this when a relay, forum, chat, marketplace, or private community wants a threshold-backed admission signal without exposing which reviewers vouched for the applicant. nostr-veil supports the admission-gate building block today: a normal NIP-85 kind 30382 vouch for the applicant pubkey, plus an additive challenge/presentation handshake that proves the live applicant controls that pubkey.</p>
@@ -928,7 +928,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-12-05T16:05:06.000Z</strong>
+    <strong>2026-12-05T20:55:24.000Z</strong>
   </div>
   <dl>
     <div>
@@ -941,7 +941,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
     </div>
     <div>
       <dt>Run</dt>
-      <dd><code>tpky0i-f67d7bb4ba</code></dd>
+      <dd><code>tplbgc-26076eab40</code></dd>
     </div>
   </dl>
   <ul class="relay-checks">
@@ -954,7 +954,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
     <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="ca016daefb73e9c0a99ed35faf5fd8e539a9290f4ba425465ba7f3f8d4f12b05">ca016daefb73...d4f12b05</code>
+    <code title="c1bab8af55249dec4dd1fd93c65f23dd9d36baa54299d3fb0b0d118825e1abdc">c1bab8af5524...25e1abdc</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
 </div>
@@ -1013,9 +1013,9 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
             <span>Previous</span>
             <strong>Anonymous entries, claimable later</strong>
           </a>
-          <a class="next-card" href="../anonymous-group-decisions/">
+          <a class="next-card" href="../user-reputation-abuse-reporting/">
             <span>Next</span>
-            <strong>Anonymous group decisions, voting, and petitions</strong>
+            <strong>User reputation and abuse reporting</strong>
           </a>
         </div>
       </article>
