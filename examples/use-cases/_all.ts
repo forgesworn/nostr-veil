@@ -59,7 +59,9 @@ import { result as releaseMergeSignoffQuorums } from './release-merge-signoff-qu
 import { result as releasePackageMaintainerReputation } from './release-package-maintainer-reputation.js'
 import { result as reproducibleBuildConfirmations } from './reproducible-build-confirmations.js'
 import { result as researchPaperReview } from './research-paper-review.js'
+import { result as rollingRosters } from './rolling-rosters.js'
 import { result as scamPayeeFlags } from './scam-payee-flags.js'
+import { result as shardedCounts } from './sharded-counts.js'
 import { result as sourceCorroboration } from './source-corroboration.js'
 import { result as teamPulses } from './team-pulses.js'
 import { result as threatIntelSightings } from './threat-intel-sightings.js'
@@ -146,4 +148,6 @@ export const useCaseResults = [
   referenceChecks,
   claimableAnonymousEntries,
   coalitionHeadCounts,
+  shardedCounts,
+  rollingRosters,
 ]

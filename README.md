@@ -607,6 +607,8 @@ Supported today:
 - Community list, labeler, and moderation-list reputation where users can compare curation sources without mapping every reviewer.
 - Federated moderation where scoped circles count overlapping contributors once, not once per circle.
 - Coalition head-counts for an authenticated roll call, with named rosters, a minimum turnout per organisation, and one count per participating key across overlapping rosters.
+- Sharded counts that fit individual assertions to a relay's event budget while counting each signing key once across the complete set.
+- Rolling rosters that count participation once per key when an approved roster expands during a round.
 - Privacy-preserving onboarding where an already-trusted circle can vouch for a new account without naming the individual vouchees.
 - AI agent trust and vouching, where a human-curated circle vouches for an agent's pubkey without naming the humans. Agent-only circles prove nothing about Sybil resistance.
 - Ecash mint reliability and Lightning service-provider and wallet back-end reputation, with NIP-85 kind 30385 identifier assertions under `k` namespaces of their own (`38172` and `13194`), from circles that score many mints or providers, so that membership does not show which one a member uses.

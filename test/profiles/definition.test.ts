@@ -85,6 +85,15 @@ describe('validateUseCaseProfileDefinition', () => {
     expect(unpinned.warnings.join('; ')).toContain('profile.aggregate is not set')
   })
 
+  it('accepts a federation profile for several assertions from one circle', () => {
+    const definition = validateUseCaseProfileDefinition(packageProfile({
+      federation: { minCircles: 1, requireScope: true },
+    }))
+
+    expect(definition.errors).toEqual([])
+    expect(definition.valid).toBe(true)
+  })
+
   it('checks contribution bounds, and asks for them when one contribution can move the result', () => {
     const ballot = { name: 'rank', meaning: 'Count of ayes.', direction: 'count' as const }
 

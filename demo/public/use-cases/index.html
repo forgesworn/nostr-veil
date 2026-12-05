@@ -596,7 +596,7 @@
               <span>NIP-85 subject routes</span>
             </span>
             <span class="hero-metric">
-              <strong>73</strong>
+              <strong>75</strong>
               <span>worked use cases</span>
             </span>
             <span class="hero-metric">
@@ -1449,6 +1449,40 @@
                   <div class="requirement">Requires a shared scope, a publisher per roster, and a minimum turnout in each organisation.</div>
                   <div class="case-links">
                     <a href="./coalition-head-counts/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill scope">Federation</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Sharded counts</h4>
+                  <p>Split a count into events that fit a relay's size limit. Every shard carries the full ring and each signing key counts once across them.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / round event id</span>
+                    <span>One roster across all shards</span>
+                  </div>
+                  <div class="requirement">Requires a shared scope and one final assertion from every appointed publisher.</div>
+                  <div class="case-links">
+                    <a href="./sharded-counts/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill scope">Federation</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Rolling rosters</h4>
+                  <p>Count participation across approved roster snapshots as members join. A retained key that signs in both snapshots counts once.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / round event id</span>
+                    <span>One scope across snapshots</span>
+                  </div>
+                  <div class="requirement">Requires approved snapshots, one publisher per roster and a policy for withdrawn eligibility.</div>
+                  <div class="case-links">
+                    <a href="./rolling-rosters/">Worked example</a>
                   </div>
                 </article>
 

@@ -241,6 +241,8 @@ security boundary, and policy choices for one use case:
 | Community list, labeler, and moderation-list reputation | Supported today | [list, labeler, and moderation-list reputation](./use-case-pages/list-labeler-moderation-list-reputation.md) |
 | Federated moderation | Supported today | [federated moderation](./use-case-pages/federated-moderation.md) |
 | Coalition head-counts | Supported today | [coalition head-counts](./use-case-pages/coalition-head-counts.md) |
+| Sharded counts | Supported today | [sharded counts](./use-case-pages/sharded-counts.md) |
+| Rolling rosters | Supported today | [rolling rosters](./use-case-pages/rolling-rosters.md) |
 | Privacy-preserving onboarding | Supported today | [privacy-preserving onboarding](./use-case-pages/privacy-preserving-onboarding.md) |
 | AI agent trust and vouching | Supported today | [AI agent trust and vouching](./use-case-pages/ai-agent-trust.md) |
 | Grant, funding, and proposal review | Supported today | [grant, funding, and proposal review](./use-case-pages/grant-funding-proposal-review.md) |
@@ -635,6 +637,21 @@ The worked verifier also checks the expected scope and the publisher assigned
 to each circle. Read the coalition total from the federation's distinct signer
 count. In the example, eight signatures represent seven participating keys.
 See [coalition head-counts](./use-case-pages/coalition-head-counts.md).
+
+### Sharded counts
+
+Use separate publisher keys to carry several kind 30383 assertions about the
+same count under one scope and one full roster. The policy requires one
+circle, and the example checks the complete shard publisher set. Read the
+distinct signer count once across all the shards. See
+[sharded counts](./use-case-pages/sharded-counts.md).
+
+### Rolling rosters
+
+When an approved roster expands during a round, publish one assertion for
+each snapshot under the same subject and scope. Require both circle IDs and
+their assigned publishers. A retained key that signs in both counts once.
+See [rolling rosters](./use-case-pages/rolling-rosters.md).
 
 ### Privacy-preserving onboarding
 

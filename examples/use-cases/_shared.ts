@@ -1,8 +1,12 @@
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import {
+  aggregateEventContributions,
   computeCircleId,
+  contributeEventAssertion,
+  signEvent,
   validateAssertionStrict,
+  verifyDeploymentPolicy,
   verifyFederation,
   verifyProof,
 } from 'nostr-veil'
@@ -12,7 +16,9 @@ import type {
   EventTemplate,
   FederationVerification,
   ProofVerification,
+  SignedEvent,
   TrustCircle,
+  UseCaseDeploymentPolicy,
   ValidationResult,
 } from 'nostr-veil'
 
@@ -178,6 +184,47 @@ export function verifyFederatedUseCase(
   }
 
   return { slug, proof, events }
+}
+
+export function signScopedCount(
+  circle: TrustCircle,
+  subject: string,
+  signers: readonly ExampleKey[],
+  publisher: ExampleKey,
+): SignedEvent {
+  const contributions = signers.map(signer => contributeEventAssertion(
+    circle, subject, { rank: 1 }, signer.priv, memberIndex(circle, signer.pub), { proofVersion },
+  ))
+  return signEvent({
+    ...aggregateEventContributions(circle, subject, contributions, {
+      proofVersion,
+      aggregate: 'sum',
+      contributionBounds: { rank: { min: 1, max: 1, integer: true, required: true } },
+    }),
+    created_at: exampleNow,
+  }, publisher.priv)
+}
+
+/** Apply a trusted round configuration to the complete set of final assertions. */
+export function verifyScopedCount(
+  assertions: readonly SignedEvent[],
+  policy: UseCaseDeploymentPolicy,
+  expectedScope: string,
+  circlesByPublisher: ReadonlyMap<string, string>,
+  now: number,
+): FederationVerification | undefined {
+  if (assertions.length !== circlesByPublisher.size) return undefined
+
+  const verification = verifyDeploymentPolicy(assertions, policy, { now })
+  const { events: checked, federation } = verification.profileVerification
+  if (!verification.valid || federation?.scope !== expectedScope) return undefined
+
+  const publishers = new Set(assertions.map(event => event.pubkey))
+  if (publishers.size !== circlesByPublisher.size) return undefined
+
+  return checked.every(({ circleId }, index) => circlesByPublisher.get(assertions[index].pubkey) === circleId)
+    ? federation
+    : undefined
 }
 
 export function printResult(result: UseCaseResult): void {

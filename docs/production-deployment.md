@@ -202,6 +202,13 @@ Run them with:
 npm run test:production-recipes
 ```
 
+The atlas recipes for [sharded counts](./use-case-pages/sharded-counts.md) and
+[rolling rosters](./use-case-pages/rolling-rosters.md) show how to verify the
+full set of publisher assignments and obtain one distinct count for a round.
+A sharded policy can set `minCircles` to `1` for several events from the same
+roster. A rolling policy can require both roster snapshots, with one publisher
+appointed to each.
+
 [`examples/admission-gate.ts`](../examples/admission-gate.ts) shows the
 reference relay/community admission handshake. It does not change the NIP-85
 kind 30382 vouch. The relay or community creates an admission challenge, the
