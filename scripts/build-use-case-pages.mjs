@@ -25,6 +25,12 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'anonymous-credential-attestation-cosigning',
+    file: 'anonymous-credential-attestation-cosigning.md',
+    group: 'People',
+    status: 'Supported today',
+  },
+  {
     slug: 'community-moderator-review',
     file: 'community-moderator-review.md',
     group: 'People in roles',
@@ -443,12 +449,6 @@ const cases = [
     file: 'claimable-anonymous-entries.md',
     group: 'Judging and assessment',
     status: 'Supported today',
-  },
-  {
-    slug: 'anonymous-credential-attestation-cosigning',
-    file: 'anonymous-credential-attestation-cosigning.md',
-    group: 'Future profiles',
-    status: 'Profile needed',
   },
   {
     slug: 'relay-community-admission',

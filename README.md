@@ -213,6 +213,7 @@ Passing `expectedKind` matters because v1 proofs are not bound to the event kind
 | `createProductionDecisionReport(result)`, `verifyProductionDeploymentReport(events, bundle, options?)` | Produce an audit/UI-ready decision report with recommended action, issue remediation, and control status |
 | `createAdmissionChallenge(options)`, `createAdmissionPresentation(challenge, privateKey, options?)` | Build and sign a pubkey-bound relay/community admission challenge outside the NIP-85 assertion |
 | `verifyAdmissionPresentation(presentation, challenge, options?)`, `verifyAdmissionRequest(events, bundle, challenge, presentation, options?)` | Verify the admission handshake plus the existing signed kind 30382 vouch and deployment bundle |
+| `buildCredentialPresentationRequest(challenge, now?)`, `verifyCredentialPresentation(request, options)` | Build a NIP-98 holder request and verify an endorsed NIP-VA credential against a trusted status observation and one-time challenge |
 | `VerificationIssue`, `VerificationIssueCode` | Stable machine-readable issue codes returned alongside human-readable errors |
 | `explainVerificationIssue(issueOrCode)`, `remediationForIssue(issueOrCode)` | Turn stable issue codes into concrete operator or verifier remediation guidance |
 | `CompanionEvidence`, `CompanionEvidenceRequirement` | Types for external resolver, provenance, service, and list checks that a deployment policy can require alongside the cryptographic proof |
@@ -604,6 +605,7 @@ Supported today:
 - Article, long-form note, research, grant, and proposal review with NIP-85 kind 30384 addressable event assertions via `aggregateAddressableContributions`.
 - Relay, service, vendor, marketplace, package, release, maintainer, NIP-05, and domain reputation with NIP-85 kind 30385 identifier assertions via `aggregateIdentifierContributions`.
 - Verifier and issuer legitimacy, so communities can decide which personhood, residency, credential, or witness verifiers they accept without exposing every reviewer.
+- Anonymous co-signing of direct NIP-VA credentials, with an endorsement of the exact credential revision, a private holder-signed presentation, and an issuer-authoritative freshness and revocation check.
 - Community list, labeler, and moderation-list reputation where users can compare curation sources without mapping every reviewer.
 - Federated moderation where scoped circles count overlapping contributors once, not once per circle.
 - Coalition head-counts for an authenticated roll call, with named rosters, a minimum turnout per organisation, and one count per participating key across overlapping rosters.
@@ -629,7 +631,6 @@ Supported today:
 
 Future profiles:
 
-- Anonymous credential or attestation co-signing, once endorsement event formats define subject, expiry, revocation, and presentation rules.
 - Full anonymous relay or community admission, once credential/session continuity, revocation, and transport privacy semantics are defined.
 - Anonymous group decisions, voting, and petitions: a verifiable one-vote-per-member tally ships as a building block today, with a full profile pending a ballot format and a coercion-resistance (receipt-freeness) decision. Petitions and open letters have a profile of their own.
 

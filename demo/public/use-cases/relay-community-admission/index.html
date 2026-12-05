@@ -675,6 +675,7 @@
       <nav class="side-nav" aria-label="All use cases">
         <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
 <a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
 <a href="../community-moderator-review/">Community moderators and admins</a>
 <a href="../employer-staff-review/">Employers</a>
 <a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
@@ -745,7 +746,6 @@
 <a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
-<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
 <a href="../relay-community-admission/" aria-current="page">Relay or community admission</a>
 <a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
       </nav>
@@ -928,7 +928,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-12-05T14:28:36.000Z</strong>
+    <strong>2026-12-05T16:05:06.000Z</strong>
   </div>
   <dl>
     <div>
@@ -941,7 +941,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
     </div>
     <div>
       <dt>Run</dt>
-      <dd><code>tpktjo-d9dfac89df</code></dd>
+      <dd><code>tpky0i-f67d7bb4ba</code></dd>
     </div>
   </dl>
   <ul class="relay-checks">
@@ -954,7 +954,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
     <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="579a0bf52e2c4ae049a6f1931979a47eab88e0062d4b1d9f753580936cecec2c">579a0bf52e2c...6cecec2c</code>
+    <code title="ca016daefb73e9c0a99ed35faf5fd8e539a9290f4ba425465ba7f3f8d4f12b05">ca016daefb73...d4f12b05</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
 </div>
@@ -1009,9 +1009,9 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
 <p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
         <h2>Next examples</h2>
         <div class="next-grid">
-          <a class="next-card" href="../anonymous-credential-attestation-cosigning/">
+          <a class="next-card" href="../claimable-anonymous-entries/">
             <span>Previous</span>
-            <strong>Anonymous credential or attestation co-signing</strong>
+            <strong>Anonymous entries, claimable later</strong>
           </a>
           <a class="next-card" href="../anonymous-group-decisions/">
             <span>Next</span>

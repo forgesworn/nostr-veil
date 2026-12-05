@@ -479,6 +479,7 @@ supporter give it. Settings: any route, count, circle or shared scope.
 | --- | --- | --- | --- | --- | --- |
 | Petitions and open letters | Staff, members, a faculty | The letter event | Signing is the risk | Atlas within the size limit. Shards beyond it (P10). Research for thousands | size |
 | Co-signed advisories and statements | Maintainers, a board | The statement event | Individual targeting | Atlas | curation |
+| Anonymous credential co-signing | Approved attestors | An immutable NIP-VA credential id | Reviewer exposure | Atlas for direct credentials, with a private holder presentation and current issuer record | issuer trust and fresh revocation state |
 | Release and merge sign-off quorums | Maintainers | The commit, as a git subject with its full commit id | "Who approved it" pressure | Atlas | curation |
 | Attendance, delivery and witness confirmations | Ticket holders, recipients | An event or order identifier | Attendance is private | Ready | curation |
 | Field confirmations of an incident | A press club, monitors | An incident identifier | Safety | Atlas, with the incident report event as the subject | transport |

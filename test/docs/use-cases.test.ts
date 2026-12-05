@@ -204,6 +204,19 @@ describe('public use-case pages', () => {
     expect(page).toContain(report.events.bundleEventId.slice(0, 12))
   })
 
+  it('records the new credential fixture as one public endorsement from a six-member circle', () => {
+    const report = JSON.parse(readText(relayChecksPath)) as { useCases: Array<{ slug: string }> }
+    const check = report.useCases.find(useCase => useCase.slug === 'anonymous-credential-attestation-cosigning')
+
+    expect(check).toMatchObject({
+      status: 'pass',
+      events: 1,
+      accepted: 1,
+      fetched: 1,
+      proof: { valid: true, distinctSigners: 3, circleSize: 6 },
+    })
+  })
+
   it('publishes the adversarial safety matrix on every worked example', () => {
     const requiredChecks = [
       'Tampered metric',

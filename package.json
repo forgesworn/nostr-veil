@@ -94,6 +94,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
+    "nostr-attestations": "3.0.1",
     "tsx": "^4.21.0",
     "typescript": "^5.7.0",
     "vitest": "^5.0.0"
