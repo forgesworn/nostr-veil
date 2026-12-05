@@ -749,6 +749,7 @@
             <a href="#machines">Machines</a>
             <a href="#providers">Providers</a>
             <a href="#measurement">Measurement</a>
+            <a href="#liveness">Liveness</a>
             <a href="#future">Future profiles</a>
           </nav>
 
@@ -1852,6 +1853,99 @@
                   <div class="requirement">Requires a subject for each question, published for members to copy, the first response kept for each key image, a roster small enough for one event, coarse responses, and collection that does not show the sender.</div>
                   <div class="case-links">
                     <a href="./member-surveys/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="liveness" class="case-group">
+              <div class="group-head">
+                <h3>Liveness and canaries</h3>
+                <p>Members sign each period, or each call, and the count of distinct signers is the message: a warrant canary, a dead-man quorum, a roster's check-ins, a renewal of confidence, and a call to pause a system. A count shows how many signed, not who, but one below the size of the ring shows that someone did not, and the trip point is the threshold the deployment sets, not the profile's three. A contribution signs no time, so each periodic subject ends with a value published only once the period opens.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Canaries</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Threshold warrant canaries</h4>
+                  <p>Staff who would know of an order of a named kind attest each month that they know of none, and the canary trips when any one of them stops, without showing which. It shows what members signed, not that no order was served.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / organisation, month, and opening value, k 40011</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a threshold equal to the size of the ring, each month's ring and threshold recorded from the run's schedule, a ring of 25 or fewer, an opening value published once each month opens, a fresh key for each month, a pinned publisher, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./threshold-warrant-canaries/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Dead-man</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Dead-man quorums</h4>
+                  <p>The trustees of an arrangement that needs a number of them to act confirm each week that they can still be reached, and the arrangement trips when too few do, without a log of which trustees checked in.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / arrangement, ISO week, and opening value, k 40012</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a threshold one more than the number of trustees the arrangement needs, below the number it has, trustees who sign by hand, a named person who checks before acting on a trip, and a pinned publisher.</div>
+                  <div class="case-links">
+                    <a href="./dead-man-quorums/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Liveness</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Circle liveness</h4>
+                  <p>Members of a roster check in each month, and the count shows a curator how many are still active, without a log of who checked in, so it knows when a circle should be formed again.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / roster, month, and opening value, k 40013</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a ring formed for liveness only, from keys enrolled before the run opens, a count kept within the roster where its other proofs need every member's cover, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./circle-liveness/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Confidence</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Confidence renewals</h4>
+                  <p>A body such as a board renews its confidence in a mandate each quarter, and confidence lapses unless enough members renew it. A member who withdraws confidence does not sign, so withdrawal and absence read the same.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / body, mandate, quarter, and opening value, k 40014</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a ring without whoever holds the mandate, a threshold set to the body's own rule, the count kept within the body, and a procedure for when confidence lapses.</div>
+                  <div class="case-links">
+                    <a href="./confidence-renewals/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Pause</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Emergency pause calls</h4>
+                  <p>Members of a security council call a pause on a named system, and a pause guard pauses it once enough distinct members have called. Their cover holds only among the members who could have signed.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30385 / system and the minute the call opens, k 40015</span>
+                    <span>Helper: aggregateIdentifierContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a guard that checks the system and the minute before pinning the subject and acts on each call once, keeping that record through restarts, a pinned collector, an operator who reviews every pause, and a new ring after each call and whenever a member leaves.</div>
+                  <div class="case-links">
+                    <a href="./emergency-pause-calls/">Worked example</a>
                   </div>
                 </article>
               </div>

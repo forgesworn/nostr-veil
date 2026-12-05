@@ -3937,6 +3937,485 @@ export const MEMBER_SURVEYS_PROFILE = profile({
   }),
 })
 
+/**
+ * The liveness and canary profiles count, for each period or each call, the
+ * members of a ring who signed its subject. An attestation, a check-in, a
+ * renewal, or a call can only say yes, so each signer contributes exactly 1
+ * and the published sum equals the count of distinct signers. A contribution
+ * signs no time, so a periodic subject ends with a value published only once
+ * the period opens.
+ */
+const openingValueControl = {
+  risk: 'Where a period\'s subject is known in advance, a member, or a script holding their key, can sign a later period\'s subject ahead of time: a contribution signs no time, so the count would not show that its signers signed during the period.',
+  control: 'End each period\'s subject with an opening value: 32 lower-case hex characters the curator draws at random and publishes, signed by its key, only once the period opens, where anyone can read it. Members copy the whole subject from that announcement and cannot sign it before the curator releases the value, so a count shows that its signers signed after the period opened only as far as the curator kept the value back. A verifier pins the subject with the value from the curator\'s announcement for that period.',
+}
+
+/**
+ * A ring key is a receipt of which periods its holder signed, and of which
+ * they did not. Who needs cover differs between the profiles: on a canary or
+ * a renewal it is the member who stayed silent. So the control names neither.
+ */
+const periodKeyControl = {
+  risk: 'A ring key is a receipt: whoever holds a member\'s key can tell from the key images which periods its holder signed and which they did not, and a member who keeps one can show either. Nobody can check that a key was destroyed, and one derived from a key the member keeps can be derived again.',
+  control: 'Have each member enrol, before a run of periods opens, a fresh random key for each period, not one derived from a key they keep, so that, within the run, enrolling is not itself a check-in. Publish each period\'s ring before the run opens, accept only the ring formed for the period in hand, and have members destroy each key once its period\'s count is published. Destroying keys protects members only while every member destroys theirs, as a member who keeps one can show whether they signed, which narrows down the rest. Where a member\'s key is seized or leaks, form a new run of rings, as the member holds the rest of the run\'s keys.',
+}
+
+/** The period in the subject, the window, and the pinned publisher decide together what a count means. */
+const periodFreshnessControl = {
+  risk: 'Under the profile\'s 300-second window a count goes stale five minutes after the created_at its publisher sets, and a NIP-40 expiration bounds its life only while the publisher is pinned, as the circle does not sign the tag.',
+  control: 'Publish in the schedule when each period\'s count is due, a time after it is published, and pin the subject of the latest period whose count is due, so that an earlier period\'s count never stands for this one. Raise maxAgeSeconds in the deployment policy to how long a period\'s count should stand, until the next one is due, set its NIP-40 expiration to that time, and name the publisher in acceptedPublishers, so that no other key can publish the count again with a new created_at, without its expiration, or with signatures left out. Read a stale count as no count.',
+}
+
+/** What a collector of check-ins must not keep. */
+const periodCollectionControl = {
+  risk: 'A collector that sees who sends each signature knows who signed and when, a signature sent from a member\'s own network, or at the time they always sign, can show who sent it, and whoever sees who fetches the opening value sees who is taking part.',
+  control: 'Collect signatures over a channel that does not show the sender, have members fetch the opening value over one that does not show the reader, keep no record of senders, network addresses, or arrival times, have members sign at varied times while the period is open, and publish the period\'s count once, after signing closes, not as each signature arrives.',
+}
+
+/** Every signature carries one response per ring member, so a ring and its signers must fit one event. */
+const countSizeControl = {
+  risk: 'Every signature carries one response per ring member, so the event grows with the size of the ring times the signers, and relays cap event size.',
+  control: 'Size the ring to the event limit of the relays in use, and do not promise a count that one event cannot carry.',
+}
+
+/** Each periodic count is exactly 1 per signer, and the profiles list no other metric. */
+const periodMetricControl = {
+  risk: 'Every contributed value is public, so a second metric in a contribution can single out its author.',
+  control: 'Refuse a contribution that carries any metric but rank when collecting. The profile bounds rank to exactly 1 and requires it of every signer, and the profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
+}
+
+/**
+ * Staff who would know of an order of the kind a canary names, such as a
+ * demand for users' data that comes with a bar on saying so, each attest each
+ * month that they know of none, and the count is published. A verifier reads
+ * the canary as alive while the latest month's count meets the deployment's
+ * threshold, and as tripped otherwise. Whoever serves an order knows whom it
+ * served.
+ */
+export const THRESHOLD_WARRANT_CANARIES_PROFILE = profile({
+  id: 'threshold-warrant-canaries',
+  title: 'Threshold warrant canaries',
+  group: 'Liveness and canaries',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // No kind in the NIPs registry names a warrant canary, and NIP-73 has no
+  // type for an organisation's attestations by month, so the profile takes the
+  // next number in nostr-veil's block from 40000.
+  subjectTagValue: '40011',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of attestations, so the profile pins sum and bounds each attestation to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of attestations for the month: a member who would know of an order of the kind the canary names, and knows of none, contributes exactly 1, and the sum is the number of distinct members who attested. A member who knows of one, or is away, does not sign. Bounded to 0-100 by rank validation, so suited to small rings.',
+      direction: 'count',
+      contribution: yesOnly,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Read the canary as tripped when the count for the latest month whose count is due falls short of the deployment\'s threshold, is stale, or is missing, and treat a tripped canary as a reason to ask, not as evidence that an order was served.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted ring attested for the same organisation and month, and the published count matches their attestations.',
+      'Each attestation is exactly 1, so the published count equals the number of distinct members who attested.',
+    ],
+    proofLimitations: [
+      'It does not show that no order was served: it shows only what members signed, and whoever serves an order can make a member attest anyway, or watch them attest.',
+      'It does not trip when one member stops attesting unless the deployment\'s threshold equals the size of the ring.',
+      'It does not show which member stopped attesting, but a count below the size of the ring shows that someone did, and anyone who knows who was away can point at them.',
+      'It does not show that a person attested: anyone or anything holding a member\'s key can sign with it.',
+      'It does not hide who stopped attesting from a collector that knows who sent each attestation, or from whoever holds a member\'s key.',
+      'It does not speak for the days after its attestations closed: an order served then first shows when the next month\'s count is due.',
+    ],
+    recommendedActions: [
+      'Show the canary as alive only while the latest month\'s count meets the threshold recorded for that month, say when the next count is due, and treat a short, stale, or missing count, or a changed ring, as a reason to ask the organisation, not as a finding.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so an attestation for another organisation or month passes the format check.',
+        control: 'Build the subject as canary:<organisation id>:<YYYY-MM>:<opening value>, with the UTC month in which members attest, and pin the one for the organisation and month the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'A canary that one member\'s silence cannot trip is not a canary for that member: under a threshold below the size of the ring, a member who stops attesting leaves the count above it.',
+        control: 'Set minDistinctSigners in the deployment policy to the size of the ring, so that any one member who stops attesting trips the canary. A member who is away, ill, or has lost their key then trips it too, so read a trip as a reason to ask. A threshold below the size of the ring trips only once enough members stop to take the count below it, so it is a canary only for an order that many of them learn of.',
+      },
+      {
+        risk: 'Whoever serves an order knows whom it served, and can make a member keep attesting, or watch them attest: a ring signature hides which member signed, not whether a member was made to sign.',
+        control: 'Read a live canary as what members signed, not as evidence that no order was served, and do not rely on it where members can be made to sign or to show their keys. Whether a canary may lawfully be kept up, or let lapse, once an order is served depends on the law that applies to the organisation and its staff.',
+      },
+      {
+        risk: 'The ring lists every member\'s key, and a month\'s ring or threshold can change after the run\'s schedule is published.',
+        control: 'Form the ring from the staff who would know of an order of the kind the canary names, publish who curates it rather than who is on it, and publish each month\'s ring and threshold before the run of months opens. Record each month\'s circle id and threshold from that schedule when it is published, and read any change to them as a trip to ask about, whatever reason is given, a new run of rings included.',
+      },
+      {
+        risk: 'A count shows how many members attested, not who, but a count below the size of the ring shows that some did not, and in a small ring, or to anyone who knows who was away, a shortfall points at a member.',
+        control: 'Use as many of the staff who would know as can attest each month: a member who stops attesting hides only among the ring. Publish a short count only where the circle accepts that it shows how many stopped; publishing nothing below the threshold trips the canary just the same.',
+      },
+      openingValueControl,
+      periodKeyControl,
+      periodFreshnessControl,
+      periodCollectionControl,
+      periodMetricControl,
+      countSizeControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Trustees of an arrangement that needs a number of them to act, such as the
+ * holders of shares of a key or of a sealed archive, each confirm every week
+ * that they can still be reached, and the count is published. The arrangement
+ * trips when the count falls below the number it needs, and whoever it names
+ * then acts.
+ */
+export const DEAD_MAN_QUORUMS_PROFILE = profile({
+  id: 'dead-man-quorums',
+  title: 'Dead-man quorums',
+  group: 'Liveness and canaries',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // No kind in the NIPs registry names a check-in by the trustees of an
+  // arrangement, and NIP-73 has no type for one by week, so the profile takes
+  // the next number in nostr-veil's block from 40000.
+  subjectTagValue: '40012',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of check-ins, so the profile pins sum and bounds each check-in to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of check-ins for the week: a trustee who confirms they can still be reached contributes exactly 1, and the sum is the number of distinct trustees who checked in. A trustee who does not check in is not counted. Bounded to 0-100 by rank validation, so suited to small sets of trustees.',
+      direction: 'count',
+      contribution: yesOnly,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Read the arrangement as tripped when the count for the latest week whose count is due falls below the deployment\'s threshold, is stale, or is missing, and check with the trustees by another route before acting on a trip.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted trustee ring checked in for the same arrangement and week, and the published count matches their check-ins.',
+      'Each check-in is exactly 1, so the published count equals the number of distinct trustees who checked in.',
+    ],
+    proofLimitations: [
+      'It does not show that the trustees are free to act: whoever holds a trustee can make them check in, or stop them.',
+      'It does not show that a person checked in: anyone or anything holding a trustee\'s key, such as a script, can sign with it.',
+      'It does not show which trustees checked in, so whoever acts on a trip must reach every trustee to find who can still act.',
+      'It does not hide who checked in from a collector that knows who sent each check-in, or once trustees come forward to act.',
+    ],
+    recommendedActions: [
+      'Have whoever the arrangement names watch each week\'s count, check with the trustees when it falls below the threshold, and act under the arrangement\'s own rules, such as by sharing a key again among the trustees who can still be reached.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so a check-in for another arrangement or week passes the format check.',
+        control: 'Build the subject as deadman:<arrangement id>:<YYYY-Www>:<opening value>, with the ISO week in UTC, and pin the one for the arrangement and week the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'At the bare number of trustees the arrangement needs to act, it trips only once fewer than that can be reached, when it may already be unable to act, and at the number of trustees it has, any one trustee who is away trips it.',
+        control: 'Set minDistinctSigners in the deployment policy to one more than the number of trustees the arrangement needs to act, and keep it below the number of trustees, so that one trustee who is away does not trip it. It then trips while those who can still be reached can act, as long as no more than one trustee is lost between two counts; set it higher for warning of more.',
+      },
+      {
+        risk: 'Whoever holds a trustee can make them check in, keeping the arrangement from tripping, or stop them, tripping it: a ring signature hides which trustee signed, not whether they were made to sign.',
+        control: 'Read a count as what trustees signed, not as evidence that they are free, and check with the trustees by another route before acting on a trip.',
+      },
+      {
+        risk: 'A trustee who leaves their key with a script, or with a device that signs on its own, keeps checking in after they can no longer be reached.',
+        control: 'Have each trustee sign by hand, from a device that asks them each time, and treat a key left to sign on its own as a breach of the arrangement.',
+      },
+      {
+        risk: 'Trustees who act on a trip must come forward, and the count does not show which of them can.',
+        control: 'Name in the arrangement who acts on a trip, how the trustees are reached, and what acting shows about them.',
+      },
+      {
+        risk: 'A count below the number of trustees shows that some did not check in, and to anyone who knows who was away, or unwell, a shortfall points at them, while a count equal to it shows that every trustee did.',
+        control: 'Keep more trustees than the arrangement needs, and read the count as trustees out of the size of the ring, never trustee by trustee.',
+      },
+      openingValueControl,
+      periodKeyControl,
+      periodFreshnessControl,
+      periodCollectionControl,
+      periodMetricControl,
+      countSizeControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Members of a roster, such as the members of a circle a curator runs, check
+ * in each month, and the count shows how many of the members enrolled for the
+ * run are still active, without a log of who checked in. The ring is formed
+ * for liveness only, so the count says nothing about the keys members hold in
+ * any other circle.
+ */
+export const CIRCLE_LIVENESS_PROFILE = profile({
+  id: 'circle-liveness',
+  title: 'Circle liveness',
+  group: 'Liveness and canaries',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // No kind in the NIPs registry names a roster's check-ins. The roster is a
+  // nostr-veil circle, not a NIP-29 group or a NIP-43 relay membership, whose
+  // member lists name who belongs, not who is active. NIP-73 has no type for
+  // check-ins by month, so the profile takes the next number in nostr-veil's
+  // block from 40000.
+  subjectTagValue: '40013',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of check-ins, so the profile pins sum and bounds each check-in to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of check-ins for the month: a member enrolled in the run who signs the month\'s subject contributes exactly 1, and the sum is the number of distinct members who checked in. A member who is away, has lost their key, or has left does not sign. Bounded to 0-100 by rank validation, so suited to small rosters.',
+      direction: 'count',
+      contribution: yesOnly,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Read the count as how many of the members enrolled for the run checked in for the month, not as what they did, and a month with no count as unknown, not as one with nobody active.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted ring checked in for the same roster and month, and the published count matches their check-ins.',
+      'Each check-in is exactly 1, so the published count equals the number of distinct members who checked in.',
+    ],
+    proofLimitations: [
+      'It does not show what members did, only that their keys signed the month\'s subject: anyone or anything holding a member\'s key can sign with it.',
+      'It does not show that members still hold their keys in any other circle: the ring is formed for liveness only.',
+      'It does not show which members checked in, or link one member\'s check-ins across months.',
+      'It does not keep the number of active members from anyone who reads it, and a low count narrows who could have signed the roster\'s other proofs that month.',
+      'It does not hide who checked in when every member of the ring does, or from a collector that knows who sent each check-in.',
+    ],
+    recommendedActions: [
+      'Read each month\'s count against the size of the ring, as a trend, and form the roster\'s circles again, or wind them down, when too few members remain active for them to give cover.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so a check-in for another roster or month passes the format check.',
+        control: 'Build the subject as liveness:<roster id>:<YYYY-MM>:<opening value>, with the UTC month in which members check in, and pin the one for the roster and month the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'A proof does not say which profile it was made for, so the circle gives it its meaning, and a ring drawn each month from those who enrol counts who enrolled, not who is active.',
+        control: 'Form the ring for liveness only, from member keys that no other circle uses, which every member of the roster enrols for the run before it opens, so that a member who goes quiet stays in the ring. Name the publisher in acceptedPublishers, and read the count as how many of the members enrolled for the run checked in.',
+      },
+      {
+        risk: 'A low count tells anyone who reads it how few members are active, which narrows who could have signed the roster\'s other proofs that month.',
+        control: 'Where the roster\'s other proofs rely on the cover of every member, keep the count within the roster, and publish it more widely only where the roster decides to.',
+      },
+      {
+        risk: 'A count below the size of the ring shows that some members did not check in, and to anyone who knows who was away, a shortfall points at them, while a count equal to the size of the ring shows that every member checked in.',
+        control: 'Keep the ring well above the threshold, read the count as members out of the size of the ring, and draw no conclusion about any one member from it.',
+      },
+      openingValueControl,
+      periodKeyControl,
+      periodFreshnessControl,
+      periodCollectionControl,
+      periodMetricControl,
+      countSizeControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Members of a body, such as a board, renew each quarter their confidence in
+ * a mandate, such as the chair's, and the count is published. Confidence
+ * lapses unless enough members renew it. A member who withdraws confidence
+ * does not sign, so withdrawal and absence read the same. The body is small,
+ * and its members know one another.
+ */
+export const CONFIDENCE_RENEWALS_PROFILE = profile({
+  id: 'confidence-renewals',
+  title: 'Confidence renewals',
+  group: 'Liveness and canaries',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // NIP-73 has no type for a renewal of a mandate by quarter. NIP-88's poll
+  // kind is the namespace of the team pulse profile, whose subjects overlap
+  // these, and its poll response kind names a response rather than a mandate,
+  // so the profile takes the next number in nostr-veil's block from 40000.
+  subjectTagValue: '40014',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of renewals, so the profile pins sum and bounds each renewal to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of renewals of the mandate for the quarter: a member of the body who renews their confidence contributes exactly 1, and the sum is the number of distinct members who renewed. A member who withdraws confidence, abstains, or is away does not sign, so the count cannot tell them apart. Bounded to 0-100 by rank validation, so suited to small bodies.',
+      direction: 'count',
+      contribution: yesOnly,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Read confidence in the mandate as lapsed when the count for the latest quarter whose count is due falls below the body\'s threshold, is stale, or is missing, and follow the body\'s own procedure from there, not the count alone.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted ring renewed their confidence in the same mandate for the same quarter, and the published count matches their renewals.',
+      'Each renewal is exactly 1, so the published count equals the number of distinct members who renewed.',
+    ],
+    proofLimitations: [
+      'It does not show how many members withdrew confidence: a member who withdraws it, abstains, or is away does not sign.',
+      'It does not hide who did not renew from members of a small body who know one another\'s views, or who was away.',
+      'It does not set a signature aside for whoever holds the mandate: the subject is an identifier, so the verifier cannot tell when they hold a ring key.',
+      'It is not receipt-free: a member can show whether they renewed, and whoever holds the mandate can press them to.',
+      'It does not hide who renewed when every member of the ring does, or from a collector that knows who sent each renewal.',
+    ],
+    recommendedActions: [
+      'Read each quarter\'s count against the body\'s own rule and the size of the ring, and where confidence lapses, follow the body\'s own procedure, such as a recorded vote, rather than act on the count alone.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, so a renewal for another body, mandate, or quarter passes the format check.',
+        control: 'Build the subject as confidence:<body id>:<mandate id>:<YYYY-Qn>:<opening value>, with the UTC quarter, name the mandate by its office, never by a person, and pin the one for the body, mandate, and quarter the verifier asks about as the expected subject.',
+      },
+      {
+        risk: 'A count of renewals cannot carry a vote against, so a member who withdraws confidence and one who is away read the same, and the count cannot show how many withdrew.',
+        control: 'Use the profile for a mandate that lapses unless enough members renew it. For a vote with ayes and noes, use a tally of ballots of 0 or 1, which works today while its profile is still to come, and which shows how many voted against, so that in a small body it points harder at those who did.',
+      },
+      {
+        risk: 'Under the profile\'s threshold of three, a count far below the body\'s own rule still verifies, and under a threshold equal to the size of the ring, any one member\'s silence ends the mandate.',
+        control: 'Set minDistinctSigners in the deployment policy to the body\'s own rule, such as a majority of its members, and keep it below the size of the ring, so that no one member\'s silence ends the mandate.',
+      },
+      {
+        risk: 'A body is small and its members know one another, so a count one short of the body shows that one member did not renew, and members who know who is unhappy, or who was away, can point at them, while a count equal to the size of the ring shows that every member renewed.',
+        control: 'Publish the count within the body, or on its own relay, read it against the body\'s rule rather than member by member, and treat every shortfall as visible to whoever holds the mandate.',
+      },
+      {
+        risk: 'Whoever holds the mandate may sit on the body, and the verifier cannot tell when they hold a ring key, so they could renew their own mandate.',
+        control: 'Form the ring from the body\'s members without whoever holds the mandate. Where they may hold a ring key, raise minDistinctSigners by one.',
+      },
+      {
+        risk: 'Whoever holds the mandate can press members to renew, or to show their keys, and a ring key shows whether its holder renewed.',
+        control: 'Treat a demand to show a ring key, or to say whether one renewed, as pressure under the body\'s own conduct rules, and do not rely on the count where members can be made to show their keys.',
+      },
+      openingValueControl,
+      periodKeyControl,
+      periodFreshnessControl,
+      periodCollectionControl,
+      periodMetricControl,
+      countSizeControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Members of a security council call a pause on a named system, and a pause
+ * guard that the system's operator runs pauses it once enough distinct
+ * members have called. Each call is a subject of its own, named by the system
+ * and the minute it opened. Whoever is hurt by a pause may go after whoever
+ * called it.
+ */
+export const EMERGENCY_PAUSE_CALLS_PROFILE = profile({
+  id: 'emergency-pause-calls',
+  title: 'Emergency pause calls',
+  group: 'Liveness and canaries',
+  status: 'supported',
+  kind: NIP85_KINDS.IDENTIFIER,
+  subjectTag: 'k',
+  // No kind in the NIPs registry names a call to pause a system, and NIP-73
+  // has no type for one, so the profile takes the next number in nostr-veil's
+  // block from 40000.
+  subjectTagValue: '40015',
+  subjectFormats: ['identifier'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of calls, so the profile pins sum and bounds each call to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'reaction_cnt',
+      meaning: 'Count of calls to pause the system: a member of the council who calls the pause contributes exactly 1, and the sum is the number of distinct members who called it. It is a count, not a score. The collector holds the calls and publishes only once the count reaches the threshold.',
+      direction: 'count',
+      contribution: oneFlag,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Pause only on a call that verifies under the deployment policy and opened within the pause guard\'s window, act on each call once, and have the operator review every pause.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct members of the accepted council ring called a pause on the same system in the same call, and the published count matches their calls.',
+      'Each call is exactly 1, so the published count equals the number of distinct members who called the pause.',
+    ],
+    proofLimitations: [
+      'It does not show that the pause is needed: as few members as the threshold can call one in error, or together.',
+      'It does not hide which members called from anyone who knows which members could be reached when the call opened: the cover holds only among the members who could have signed.',
+      'It does not hide who called from a collector that knows who sent each call, and a count published the moment it reaches the threshold shows when the last of them called.',
+      'It does not show that a person called: anyone or anything holding a member\'s key can sign with it, and whoever holds a member can make them call, or stop them.',
+      'It does not lift a pause: that is for the operator.',
+      'It does not show when the members called: a call can be signed for a later minute ahead of time, and the guard acts on it once that minute is in its window.',
+      'It does not hide who opened a call from anyone who reads the council\'s channel, where the opener announces it.',
+    ],
+    recommendedActions: [
+      'Have the pause guard pause the system on a call that passes its checks, tell the operator at once, and lift the pause only after the operator\'s review.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The identifier format accepts any string, and calls add up only where every member signs the same subject.',
+        control: 'Build the subject as pause:<system id>:<the UTC minute the call opens, as YYYYMMDDTHHMMZ>. The member who opens a call announces its exact subject to the council over the council\'s own channel, and members who agree copy it.',
+      },
+      {
+        risk: 'The pause guard cannot know a call\'s subject before the call opens, and the signatures are public, so an old call can be published again.',
+        control: 'Have the guard read the subject from the d tag, check that it names the guard\'s own system and a minute in the guard\'s window, such as the last 30 minutes by its clock, allowing 60 seconds ahead for clocks that differ, and that the minute is written as the UTC minute it names, refuse a call it has already acted on, keeping that record through restarts for the window and 60 seconds more, and only then verify the assertion with that subject pinned as the expected subject, the council\'s circle accepted, and the collector named in acceptedPublishers.',
+      },
+      {
+        risk: 'Under a low threshold, a member who errs, or whoever holds a stolen key, needs few others to pause the system, and under one equal to the size of the council, any one member\'s silence, or one member who cannot be reached, stops every call.',
+        control: 'Set minDistinctSigners in the deployment policy above the number of members who could err or be taken together, and below the number who can be reached at short notice, so that one member\'s silence does not stop a call the threshold of others make.',
+      },
+      {
+        risk: 'The created_at the guard reads is the collector\'s, and the ring signatures carry no time.',
+        control: 'Keep the profile\'s 300-second window, so that the guard acts only on a call published in the last five minutes, check the call\'s minute against the guard\'s own clock, and name the collector in acceptedPublishers so that no other key can publish a call.',
+      },
+      {
+        risk: 'Whoever is hurt by a pause may go after whoever called it, and the council\'s cover holds only among the members who could have signed when the call opened.',
+        control: 'Keep the council well above the threshold, collect calls over a channel that does not show the sender, keep no record of senders, network addresses, or arrival times, and publish nothing until the count reaches the threshold.',
+      },
+      {
+        risk: 'A ring key is a receipt: whoever holds a member\'s key can tell from the key images which calls they made. Nobody can check that a key was destroyed, and one derived from a key the member keeps can be derived again.',
+        control: 'Give the council fresh random keys used in its ring only, not derived from keys members keep, form a new ring after each call the guard acts on and whenever a member leaves, and have members destroy the old keys. Destroying keys protects those who called only while those who did not destroy theirs too, as a member who keeps one can clear themselves and narrow down the rest.',
+      },
+      {
+        risk: 'A call made in error, or by members acting together, pauses the system as surely as a sound one.',
+        control: 'Make a pause cheap to reverse, have the operator review each pause and lift it when no cause is found, and watch how often calls are made: key images do not link one member\'s calls to one another.',
+      },
+      {
+        risk: 'Every contributed value is public, so a second metric in a contribution can single out its author.',
+        control: 'Refuse a contribution that carries any metric but reaction_cnt when collecting. The profile bounds reaction_cnt to exactly 1 and requires it of every signer, and the profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
+      },
+      countSizeControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -4000,6 +4479,11 @@ export const USE_CASE_PROFILES = [
   ESTIMATION_ROUNDS_PROFILE,
   PEER_BONUS_SCORES_PROFILE,
   MEMBER_SURVEYS_PROFILE,
+  THRESHOLD_WARRANT_CANARIES_PROFILE,
+  DEAD_MAN_QUORUMS_PROFILE,
+  CIRCLE_LIVENESS_PROFILE,
+  CONFIDENCE_RENEWALS_PROFILE,
+  EMERGENCY_PAUSE_CALLS_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(

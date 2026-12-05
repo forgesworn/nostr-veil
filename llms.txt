@@ -275,7 +275,10 @@ of the cell that holds their entrance, one version of a research paper by its
 DOI, the medians of a team's monthly pulse by statement and month, of a panel's
 forecasting probabilities by question and round, of a team's estimates of an
 item of work by round, and of a roster's responses to a survey by question,
-and other external identifiers. The
+counts each period of staff attesting to a warrant canary, of trustees
+checking in to a dead-man quorum, of a roster's members checking in, and of a
+body's members renewing confidence in a mandate, counts of a security
+council's calls to pause a system, and other external identifiers. The
 confirmation, sign-off, concern, flag, report, sighting, and statement count
 profiles pin `sum` and bound each contribution to exactly 1
 (`{ min: 1, max: 1, integer: true, required: true }`), so the published count
@@ -294,8 +297,10 @@ agent tools, `40001` for rebuild confirmations, `40002` for sign-offs,
 `40003` for road hazard reports, `40004` for employers, `40005` for
 letting businesses, `40006` for trading platforms, `40007` for hardware,
 hosting, and VPN providers, `40008` for funders, `40009` for forecasting and
-Delphi panels, `40010` for member surveys, `1068` for team pulses, and `1621`
-for estimation rounds); the counterfeit and
+Delphi panels, `40010` for member surveys, `1068` for team pulses, `1621`
+for estimation rounds, `40011` for warrant canaries, `40012` for dead-man
+quorums, `40013` for circle liveness, `40014` for confidence renewals, and
+`40015` for pause calls); the counterfeit and
 product-safety profile uses `web`, because its subject is a plain URL, the
 venue profile `geo`, because its subject is a geohash, and the research paper
 profile `doi`, because its subject is a DOI (build them with
@@ -306,7 +311,16 @@ evaluator panels, agent fleet flags, road hazard reports, and
 threat-intelligence sightings) take machines as members: a machine key costs
 nothing to mint, so what a count or a median shows rests on the curator's rule
 for admitting keys, and distinct keys are not distinct machines, models,
-operators, or sensors.
+operators, or sensors. The liveness and canary profiles count signers the
+same way, under `sum` with each contribution exactly 1, and keep a threshold
+of three, so the trip point, such as a canary's threshold equal to the size of
+its ring, is set in the deployment policy. A live canary's count then equals
+the size of its ring and shows that every member attested: what the ring hides
+is which member stopped. A contribution signs no time, so
+each periodic subject ends with an opening value the curator publishes only
+once the period opens, and a pause call's subject carries the minute it
+opened, which the pause guard checks before it pins the subject. A canary
+shows what members signed, not that no order was served.
 Verifier and issuer legitimacy profiles answer "who verifies the verifier?" by
 scoring a method-scoped subject such as
 `verifier:proof-of-person:in-person:<pubkey>` before a community accepts
