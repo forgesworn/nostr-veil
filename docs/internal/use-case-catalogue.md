@@ -304,15 +304,15 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The sixty-seven atlas pages sit in eleven of the patterns:
+The seventy-two atlas pages sit in eleven of the patterns:
 
 | Pattern | Atlas pages |
 | --- | --- |
-| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images, classifieds and single listings, clients who post jobs and bounties, moderated communities, wiki entries and competing forks, protocol proposals, community moderators and admins, employers, letting agents, landlord businesses and contractors, courses and teachers, events and talks, exchanges, custodians and trading platforms, hardware, hosting and VPN providers, investors, funders and grant programmes, venues and places, research papers |
-| P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission |
+| P1 | User reputation and abuse reporting, source corroboration, event and claim verification, article and research review, relay and service reputation, vendor and marketplace signals, release and package reputation, NIP-05 and domain trust, verifier and issuer legitimacy, list and labeler reputation, grant and proposal review, ecash mint reliability, Lightning service providers and wallet back ends, DVMs and paid APIs, client apps and NIP-89 handlers, MCP servers, agent tools and skills, reproducible-build confirmations (built as a count), vulnerability confirmation before disclosure, model weights, data sets and firmware images, classifieds and single listings, clients who post jobs and bounties, moderated communities, wiki entries and competing forks, protocol proposals, community moderators and admins, employers, letting agents, landlord businesses and contractors, courses and teachers, events and talks, exchanges, custodians and trading platforms, hardware, hosting and VPN providers, investors, funders and grant programmes, venues and places, research papers, competition and hackathon entries, blind marking and peer assessment |
+| P2 | Privacy-preserving onboarding, AI agent trust, relay or community admission, reference checks |
 | P3 | Concerns about a maintainer or a key, misconduct reports, scam payee flags, hazard and near-miss reports, counterfeit and product-safety reports, censorship and outage sightings, threat-intelligence sightings, emergency pause calls |
 | P4 | Anonymous group decisions |
-| P6 | Leak authentication, multi-source confirmation |
+| P6 | Leak authentication, multi-source confirmation, referee reports with a proven reviewer pool, anonymous entries claimable later |
 | P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums, petitions and open letters, co-signed advisories and statements, field confirmations of an incident |
 | P8 | Morale, safety-culture and satisfaction pulses, forecasting and Delphi panels, estimation rounds, peer bonus scores |
 | P9 | Member surveys |
@@ -374,8 +374,8 @@ Places and works:
 | --- | --- | --- | --- | --- | --- |
 | Venues and places: safety, accessibility | A local community group | A `geo` identifier, or the venue URL | A review shows where you go | Atlas, rescoped to one checklist per score: kind 30385 has one score metric, so safety and access are scored apart, each from a ring of its own and under a publisher key of its own. The subject is the NIP-73 geohash, at precision 8, of the cell that holds the entrance, from a list the circle publishes, under `k` `geo`; two venues precision 9 does not separate are not scored. A venue URL or domain is not taken, as `geo` names a geohash. NIP-73 added `osm` types on 2026-11-16, which name a mapped venue rather than a cell, but anyone can edit, merge or delete one and many venues have none, so the profile keeps the cell from the circle's published list | curation; a score shows the members know the place |
 | Papers and data sets | Society members, an editorial board | A `doi` identifier | Junior researchers criticising senior ones | Atlas, for papers only: one version by a DOI that names it, under `k` `doi`. Data sets stay with the model, data set and firmware page, which binds a score to the file's hash; a DOI names a registration record, not bytes | curation; the authors can know who in their field read it |
-| Competition and hackathon entries | Judges | The entry event | Lobbying of judges | Ready | A trimmed mean is a custom aggregate, so the verifier needs the function (run) |
-| Blind double-marking and peer assessment | Markers | The submission event | Marker independence | Ready | Very small rings |
+| Competition and hackathon entries | Judges | The entry event | Lobbying of judges | Atlas: the id of the event the organiser publishes for an entry when a round's judging opens, naming the entry and holding a value drawn at random, on kind 30383, the median of scores in steps of 25, under a threshold the page raises to five. The profile pins the median, not a trimmed mean, which is a custom aggregate every verifier must be given as code (run); the median needs half the judges to move it | Very small rings; an entrant who knows the panel can match a value to a judge |
+| Blind double-marking and peer assessment | Markers | The submission event | Marker independence | Atlas, rescoped to at least three markers for each submission, as two is below the threshold and each of two markers can read the other's mark: the id of the event the school publishes for a submission under a candidate number when a round of marking opens, on kind 30383, the median of bands in steps of 25. A cohort is split into groups, each marking only other groups' work | Very small rings; a mark is personal data about the student |
 
 ### P2. Vouch for a key
 
@@ -385,7 +385,7 @@ Settings: pubkey route, circle scope.
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
 | Skill and trade endorsement | Guild masters | The apprentice's pubkey | Small guilds, awkward refusals | Ready | curation |
-| Reference checks | Referees the candidate nominated | The candidate's pubkey | Honest references | Ready | Very small rings; values |
+| Reference checks | Referees the candidate nominated | The candidate's pubkey | Honest references | Atlas: the candidate's key on kind 30382, outside a ring formed for the check from fresh keys the employer took from each referee, the median of answers in steps of 50, from at least five referees under a threshold the page raises to four | Very small rings; values: the candidate knows every referee in the ring |
 | Contributor access | Maintainers | The contributor's pubkey | Nobody becomes "the one who let them in" | Ready | curation |
 | Seller or merchant onboarding | Existing sellers | The seller's pubkey | Commercial rivalry | Ready | curation |
 | Savings groups and peer lending | Group members | The borrower's pubkey | Social pressure on guarantors | Ready | legal |
@@ -463,10 +463,10 @@ Limits 6 and 8 bite hardest here.
 | Leak authentication: "someone inside wrote this" | An ad-hoc ring of insiders' keys | The statement event | Career, liberty | Atlas, asking for three signers. A lone source needs a policy that lowers the threshold to one | raw key; coercion by alibi; the other ring members did not consent |
 | Two-source confirmation | The insider ring | The claim event, with `distinctSigners` of at least 2 | As above | Atlas as multi-source confirmation, asking for three. Two needs a policy that lowers the threshold | As above |
 | Verified-profession posts: "a registered nurse wrote this" | Credential holders | The post event | Professional sanction | Companion | Someone must issue the ring from a register |
-| Referee reports with a proven reviewer pool | A programme committee | The report event | Author retaliation | Ready | Very small rings |
+| Referee reports with a proven reviewer pool | A programme committee | The report event | Author retaliation | Atlas: the report's event id on kind 30383, from a ring of the round's whole reviewer pool, each signature exactly 1 under `sum`. A report written alone verifies under a deployment that lowers the threshold to one | Very small rings; the chair knows who wrote each report |
 | Staff questions to leadership | The staff roster | The question event | Candour | Ready per question. Extension to cap questions per person | one-per-subject |
 | Insider-only tip inbox | The staff roster | The tip event, sent privately | Source protection | Ready | transport. Pair it with a private carrier such as `nostr-deaddrop` |
-| Anonymous now, claimable later: contest entries, blind auditions, bounty reports | Entrants or members | The submission event | Being judged on the work | Ready | A second signature on the same subject shares the key image, which ties the claim to the entry (run) |
+| Anonymous now, claimable later: contest entries, blind auditions, bounty reports | Entrants or members | The submission event | Being judged on the work | Atlas: the submission's event id on kind 30383, each entrant key exactly 1 under `sum`, from a circle formed with a scope of the contest's own. A claim is a second signature on the same subject with the same ring key, from a circle of that key and the claimant's key under the same scope, published by the claimant, whose key image matches the entry's (run). A solo entry verifies under a deployment that lowers the threshold to one | coercion: a claim can be compelled, and an entrant who did not sign can prove it; a lost ring key can never claim |
 
 ### P7. Count distinct supporters
 
@@ -764,6 +764,24 @@ Added on 2026-11-28, with the locked dependencies:
 - **External signer.** `contributeAssertionAsync` against a local stand-in
   signer only (`test/proof/contribute-async.test.ts`). No third-party signer
   offers LSAG, so none was tried.
+
+Added on 2026-12-05, against nostr-veil 0.58.0:
+
+- **Claims (P6).** A submission signed by three of eight entrant keys from a
+  circle with a scope, then a claim: one of the three signed the same subject
+  from a circle of their ring key and a second key under the same scope, and
+  the second key signed the claim event. The claim's key image was one of the
+  entry's. A claim signed by the second key, from a circle without the scope
+  or with another scope, by an entrant who did not sign, or about another
+  submission did not match. Two claims from one ring key naming different
+  second keys both matched. Aggregating with the scoped circle refused a
+  contribution signed under no scope or another scope, and a deployment policy
+  accepted an entry from the same ring without a scope, so the check reads
+  `veil-scope` itself.
+- **Custom aggregate, again.** Five judges' scores aggregated with a trimmed
+  mean were published as `veil-agg: custom`. A bare `verifyProof` refused them
+  without the function and accepted them with it, and the competition profile,
+  which pins the median, refused them.
 
 Not run: the lottery idea in P9, weight classes in P4, the poll and feedback
 rows of P12, any P12 row inside a host app, and any measurement on a phone or

@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reference checks | nostr-veil use cases</title>
+  <meta name="description" content="Use this when a prospective employer asks referees the candidate nominated whether they would recommend the candidate for a role, and wants the median without the proof showing which referee gave which answer, so that a referee can answer candidly. The candidate nominated every referee, so it knows the ring: the proof hides only which of them gave which value. Read what that leaves the candidate able to tell before you rely on it." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Reference checks" />
+  <meta property="og:description" content="Use this when a prospective employer asks referees the candidate nominated whether they would recommend the candidate for a role, and wants the median without the proof showing which referee gave which answer, so that a referee can answer candidly. The candidate nominated every referee, so it knows the ring: the proof hides only which of them gave which value. Read what that leaves the candidate able to tell before you rely on it." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #111820;
+      --ink-2: #2b3844;
+      --muted: #627180;
+      --paper: #f7f8f5;
+      --paper-2: #eef2ed;
+      --white: #ffffff;
+      --line: #d9e0db;
+      --line-strong: #b7c4bc;
+      --dark: #07100f;
+      --dark-line: #213238;
+      --mint: #40c7aa;
+      --mint-dark: #0e7462;
+      --blue: #3d6fd9;
+      --shadow: 0 24px 70px rgba(17, 24, 32, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: 36px 36px, 36px 36px, auto;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .eyebrow {
+      color: var(--mint-dark);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 248, 245, 0.9);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .nav-shell {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--dark);
+    }
+    .brand-mark::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 18px rgba(64, 199, 170, 0.7);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--ink-2);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    .nav .install {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0 13px;
+      color: var(--white);
+      background: var(--ink);
+    }
+    .hero {
+      color: var(--white);
+      background: linear-gradient(135deg, var(--dark), #0b1319 58%, #12161c);
+      border-bottom: 1px solid var(--dark-line);
+    }
+    .hero-inner {
+      min-height: 430px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 0.34fr);
+      gap: 54px;
+      align-items: end;
+      padding: 64px 0 58px;
+    }
+    .hero h1 {
+      max-width: 12ch;
+      margin-top: 16px;
+      font-size: clamp(42px, 6.4vw, 82px);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+    .hero p {
+      max-width: 66ch;
+      margin-top: 22px;
+      color: #c7d2d9;
+      font-size: clamp(17px, 1.8vw, 20px);
+    }
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dark-line);
+      border-radius: 999px;
+      padding: 0 15px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); text-decoration: none; }
+    .button.primary { background: var(--mint); border-color: var(--mint); color: #031412; }
+    .button.primary:hover { color: #031412; background: #6be0c9; }
+    .status-panel {
+      border: 1px solid var(--dark-line);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      padding: 20px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .status-pill.today { background: rgba(64, 199, 170, 0.18); color: #a7f1e0; }
+    .status-pill.future { background: rgba(243, 178, 75, 0.18); color: #ffd58b; }
+    .status-panel dl {
+      display: grid;
+      gap: 14px;
+      margin-top: 20px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .status-panel dt { color: #879ca6; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-panel dd { margin-top: 3px; color: #e6eef2; }
+    .layout {
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 42px;
+      align-items: start;
+      padding: 74px 0;
+    }
+    .hero-inner > *,
+    .layout > *,
+    .next-grid > * {
+      min-width: 0;
+    }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 6px;
+      border-left: 3px solid var(--ink);
+      padding-left: 14px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .side-nav a {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+    }
+    .side-nav a[aria-current="page"] { color: var(--ink); }
+    .side-nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    article {
+      max-width: 880px;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 46px);
+    }
+    article h2 {
+      scroll-margin-top: 88px;
+      margin-top: 42px;
+      padding-top: 34px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    article h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    article h3 {
+      margin-top: 26px;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+    article p,
+    article li {
+      color: var(--ink-2);
+      font-size: 16px;
+    }
+    article p { margin-top: 16px; }
+    article ul,
+    article ol {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0 1.25rem;
+    }
+    article code {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper-2);
+      padding: 0.08rem 0.28rem;
+      color: var(--mint-dark);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+      padding: 20px;
+      color: #e8f4f1;
+      font-size: 13px;
+      line-height: 1.62;
+    }
+    pre code {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .code-sample {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+    }
+    .code-sample pre {
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .code-sample-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--dark-line);
+      background: #0b1716;
+      padding: 10px 12px;
+      color: #b7c5cc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-sample-path {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .code-sample-actions {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+      gap: 8px;
+    }
+    .code-sample-actions a,
+    .code-copy {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #31464b;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      color: #e6eef2;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .code-sample-actions a:hover,
+    .code-copy:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      text-decoration: none;
+    }
+    .code-copy {
+      cursor: pointer;
+    }
+    .code-copy[hidden] { display: none; }
+    .tok-comment { color: #7f9993; font-style: italic; }
+    .tok-keyword { color: #7dd3fc; font-weight: 700; }
+    .tok-string { color: #a7f3d0; }
+    .tok-number,
+    .tok-literal { color: #f9d36d; }
+    .tok-type { color: #d8b4fe; }
+    .tok-fn { color: #f7c873; }
+    .table-wrap {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .relay-evidence {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .relay-evidence.pass { border-color: rgba(14, 116, 98, 0.34); }
+    .relay-evidence.fail { border-color: rgba(190, 18, 60, 0.34); }
+    .relay-evidence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .relay-evidence-head span {
+      color: var(--mint-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence-head strong {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .relay-evidence dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+    .relay-evidence dl div {
+      min-width: 0;
+      background: var(--paper);
+      padding: 14px 16px;
+    }
+    .relay-evidence dt {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence dd {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .relay-checks {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+    .relay-checks li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .relay-checks li span {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      margin-top: 8px;
+      border-radius: 50%;
+      background: #be123c;
+    }
+    .relay-checks li.pass span { background: var(--mint-dark); }
+    .relay-event-ids {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .relay-event-ids code,
+    .relay-command code {
+      overflow-wrap: anywhere;
+    }
+    .relay-command {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .safety-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .safety-item span {
+      display: block;
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .safety-item p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .kind-reference {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .kind-reference-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .kind-reference-item span {
+      color: var(--accent);
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    .kind-reference-item strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .kind-reference-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: var(--paper-2);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--ink-2); }
+    .next-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .next-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+    .next-card span {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .next-card strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+    footer {
+      color: var(--white);
+      background: var(--dark);
+      border-top: 1px solid var(--dark-line);
+      padding: 42px 0;
+    }
+    footer p { color: #b7c5cc; }
+    @media (max-width: 980px) {
+      .hero-inner,
+      .layout { grid-template-columns: 1fr; }
+      .side-nav {
+        position: static;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-left: 0;
+        border-top: 3px solid var(--ink);
+        padding: 14px 0 0;
+      }
+    }
+    @media (max-width: 680px) {
+      html, body { overflow-x: hidden; }
+      .wrap { width: calc(100vw - 28px); }
+      h1, h2, h3, p, li, a, span, code { overflow-wrap: anywhere; }
+      .nav a:not(.install) { display: none; }
+      .hero-inner { min-height: auto; gap: 24px; padding: 34px 0 30px; }
+      .button { width: 100%; }
+      .layout { padding: 52px 0; gap: 28px; }
+      article { order: 1; padding: 22px; }
+      .side-nav { order: 2; }
+      .side-nav,
+      .next-grid,
+      .relay-evidence dl,
+      .safety-grid,
+      .kind-reference { grid-template-columns: 1fr; }
+      .code-sample-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .code-sample-actions {
+        width: 100%;
+      }
+      .code-sample-actions a,
+      .code-copy {
+        flex: 1 1 140px;
+      }
+      table { min-width: 560px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav-shell">
+      <a class="brand" href="../../" aria-label="nostr-veil demo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>nostr-veil</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../">Use cases</a>
+        <a href="https://github.com/forgesworn/nostr-veil">GitHub</a>
+        <a class="install" href="https://www.npmjs.com/package/nostr-veil">npm</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <span class="eyebrow">Judging and assessment</span>
+          <h1>Reference checks</h1>
+          <p>Use this when a prospective employer asks referees the candidate nominated whether they would recommend the candidate for a role, and wants the median without the proof showing which referee gave which answer, so that a referee can answer candidly. The candidate nominated every referee, so it knows the ring: the proof hides only which of them gave which value. Read what that leaves the candidate able to tell before you rely on it.</p>
+          <div class="button-row">
+            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button" href="../">Back to atlas</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Use-case status">
+          <span class="status-pill today">Supported today</span>
+          <dl>
+            <div>
+              <dt>Includes</dt>
+              <dd>Fit, recipe, proof checks, and controls</dd>
+            </div>
+            <div>
+              <dt>Profile</dt>
+              <dd>Judging and assessment</dd>
+            </div>
+            <div>
+              <dt>Pages</dt>
+              <dd>72 worked examples</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <nav class="side-nav" aria-label="All use cases">
+        <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
+<a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../community-moderator-review/">Community moderators and admins</a>
+<a href="../employer-staff-review/">Employers</a>
+<a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
+<a href="../course-run-review/">Courses and teachers</a>
+<a href="../event-talk-review/">Events and talks</a>
+<a href="../ai-agent-trust/">AI agent trust and vouching</a>
+<a href="../mcp-agent-tool-skill-review/">MCP servers, agent tools, and skills</a>
+<a href="../source-corroboration/">Source corroboration</a>
+<a href="../event-claim-verification/">Event and claim verification</a>
+<a href="../article-research-review/">Article, research, and long-form review</a>
+<a href="../wiki-entry-fork-review/">Wiki entries and competing forks</a>
+<a href="../relay-service-reputation/">Relay and service reputation</a>
+<a href="../nip05-domain-service-provider-trust/">NIP-05, domain, and service-provider trust</a>
+<a href="../verifier-issuer-legitimacy/">Verifier and issuer legitimacy</a>
+<a href="../list-labeler-moderation-list-reputation/">Community list, labeler, and moderation-list reputation</a>
+<a href="../release-package-maintainer-reputation/">Release, package, and maintainer reputation</a>
+<a href="../client-app-nip89-handler-review/">Client apps and NIP-89 handlers</a>
+<a href="../reproducible-build-confirmations/">Reproducible-build confirmations</a>
+<a href="../vulnerability-confirmation-before-disclosure/">Vulnerability confirmation before disclosure</a>
+<a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
+<a href="../model-dataset-firmware-review/">Model weights, data sets, and firmware images</a>
+<a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../misconduct-reports-threshold/">Misconduct reports that surface at a threshold</a>
+<a href="../scam-payee-flags/">Scam payee flags</a>
+<a href="../hazard-near-miss-reports/">Hazard and near-miss reports</a>
+<a href="../counterfeit-product-safety-reports/">Counterfeit and product-safety reports</a>
+<a href="../censorship-outage-sightings/">Censorship and outage sightings</a>
+<a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
+<a href="../ecash-mint-reliability/">Ecash mint reliability</a>
+<a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
+<a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
+<a href="../classified-listing-review/">Classifieds and single listings</a>
+<a href="../job-bounty-client-reputation/">Clients who post jobs and bounties</a>
+<a href="../federated-moderation/">Federated moderation</a>
+<a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../petitions-open-letters/">Petitions and open letters</a>
+<a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
+<a href="../leak-authentication/">Leak authentication</a>
+<a href="../multi-source-confirmation/">Multi-source confirmation</a>
+<a href="../field-incident-confirmations/">Field confirmations of an incident</a>
+<a href="../moderated-community-review/">Moderated communities</a>
+<a href="../protocol-proposal-review/">Protocol proposals</a>
+<a href="../relay-probe-committees/">Relay reachability probe committees</a>
+<a href="../evaluator-panels/">Evaluator panels for model outputs</a>
+<a href="../agent-fleet-flags/">Agent fleet flags</a>
+<a href="../vehicle-sensor-hazard-reports/">Road hazard reports from vehicles and sensors</a>
+<a href="../threat-intel-sightings/">Threat-intelligence sightings</a>
+<a href="../exchange-custodian-review/">Exchanges, custodians, and trading platforms</a>
+<a href="../hardware-hosting-vpn-provider-review/">Hardware, hosting, and VPN providers</a>
+<a href="../funder-grant-programme-review/">Investors, funders, and grant programmes</a>
+<a href="../venue-safety-access-review/">Venues and places</a>
+<a href="../research-paper-review/">Research papers</a>
+<a href="../team-pulses/">Morale, safety-culture, and satisfaction pulses</a>
+<a href="../forecasting-delphi-panels/">Forecasting and Delphi panels</a>
+<a href="../estimation-rounds/">Estimation rounds</a>
+<a href="../peer-bonus-scores/">Peer bonus scores</a>
+<a href="../member-surveys/">Member surveys</a>
+<a href="../threshold-warrant-canaries/">Threshold warrant canaries</a>
+<a href="../dead-man-quorums/">Dead-man quorums</a>
+<a href="../circle-liveness/">Circle liveness</a>
+<a href="../confidence-renewals/">Confidence renewals</a>
+<a href="../emergency-pause-calls/">Emergency pause calls</a>
+<a href="../competition-hackathon-entries/">Competition and hackathon entries</a>
+<a href="../blind-marking-peer-assessment/">Blind marking and peer assessment</a>
+<a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
+<a href="../reference-checks/" aria-current="page">Reference checks</a>
+<a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
+<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
+      </nav>
+      <article>
+        <p>Use this when a prospective employer asks referees the candidate nominated whether they would recommend the candidate for a role, and wants the median without the proof showing which referee gave which answer, so that a referee can answer candidly. The candidate nominated every referee, so it knows the ring: the proof hides only which of them gave which value. Read what that leaves the candidate able to tell before you rely on it.</p>
+<h2>Fit</h2>
+<ul><li>Status: supported today.</li><li>NIP-85 kind: 30382 user assertion.</li><li>Subject: the candidate's own key, in both <code>d</code> and <code>p</code>, outside the ring.</li><li>Canonical helper: <code>canonicalPubkeySubject</code>.</li><li>Helpers: <code>contributeAssertion</code>, <code>aggregateContributions</code>.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> as whether the referee, from their own work with the candidate, would recommend them for the role the check names, in coarse steps: 100 would recommend, 50 would with reservations, 0 would not. The profile bounds each score to a whole number from 0 to 100 and requires it, and checks the range, not the steps, so the collector refuses any other value. With an even number of scores the median can fall between two steps: 100, 100, 50, and 50 publish 75. Refuse a contribution that carries any other metric when collecting. The profile verifier refuses an assertion that holds one, as it refuses any signed metric the profile does not list unless the deployment policy names it in <code>metricPolicies</code>.</li><li>Threshold: three distinct referees in the profile. The page's deployment raises it to four, as below.</li></ul>
+<p>This is not <a href="../employer-staff-review/">employers</a>, where staff score an organisation that knows its staff but did not choose the ring, nor <a href="../peer-bonus-scores/">peer bonus scores</a>, where teammates score one another from a ring that holds the teammate scored. Here the candidate chose every referee in the ring, the candidate's own key stays out of it, and the score goes to one employer for one decision.</p>
+<h2>What the candidate can tell</h2>
+<p>The candidate nominated the referees, so it knows every key in the ring belongs to someone it named, and every contributed value is public. It follows that:</p>
+<ul><li>Every referee's value is in the assertion beside the median. A 0 among three 100s does not move the median, but the candidate can see it, and knows it came from one of the people it named.</li><li>A value hides only among the referees, and a candidate who knows which referee had cause to give it can match it. Coarse steps hide a value only from those who do not know the facts behind it.</li><li>The count shows how many of the referees answered, and an answer from every referee in the ring shows that each took part.</li><li>A ring key is a receipt: it shows whether its holder scored and what they gave, so a candidate who can press a referee to show their key can find their answer. Nobody can check that a key was destroyed, and a key derived from one the referee keeps can be derived again.</li></ul>
+<p>So ask for at least five referees, where many checks ask for two or three: with three, each value hides among only three people the candidate chose. Read a score only once at least four have answered, which the page's deployment does by raising the threshold to four, so that a ring of five or more is never filled by the least a score needs. Treat every value as visible to the candidate, and have each referee answer with a fresh random key for the check and destroy it once the answers are collected. That protects those who answered only while those who did not destroy theirs too: a referee who keeps a key can clear themselves, which narrows down the rest.</p>
+<h2>Subject design</h2>
+<ul><li>The subject is the candidate's own key, as 64 lowercase hex characters from <code>canonicalPubkeySubject</code>, in both <code>d</code> and <code>p</code>.</li><li>Form a ring for each check from fresh random keys the referees enrol, used in that ring only, and accept only the circle formed for the check in hand. A key a referee used in another ring would link the two.</li><li>The candidate chooses the referees, so it can nominate friends, or keys it holds itself under other names. Have the employer, not the candidate, reach each referee through an organisation where they worked with the candidate, ask how each knows the candidate, check that each is a different person, and take each referee's fresh key from the referee.</li><li>The ring hides which referee gave which answer, a referee with a conflict of interest included, such as a relative or a business partner of the candidate, so the proof cannot show that such a referee stayed out. Ask each referee to declare one when the employer reaches them, and leave out of the ring a referee who does.</li><li>Keep the candidate's key out of the ring. The profile verifier reports whether the subject is a ring member, and sets one signature aside where it is, as it may be the candidate's own. A check formed as this page says never holds the candidate's key, so check that <code>proof.subjectInRing</code> is false, and treat a ring that holds it as formed wrongly. The verifier looks only for the candidate's own key, so it sets nothing aside for a fresh key the candidate holds under another name: that rests on the employer's checks.</li><li>A proof does not say which profile it was made for, so the circle gives it its meaning. Give the ring member keys that no other circle uses, and name the publisher in the deployment policy's <code>acceptedPublishers</code>.</li></ul>
+<h2>Personal data</h2>
+<p>A score of the candidate's key is personal data about the candidate, and can read as a judgement of them. It is the referees' opinion of the candidate for one role, one input to a hiring decision that hears the candidate, not a finding. Hand each check's assertion to the employer that asked for it over a private channel rather than a public relay, and keep it with the hiring decision it was for: a publisher's next check of the same candidate replaces its last one on relays, as an assertion is addressed by its kind, its publisher, and its <code>d</code> tag. Give the candidate a route to respond before acting on a low value. Nobody can open a signature to find who gave a value, the employer included.</p>
+<h2>Size</h2>
+<p>Each signature carries one ring-signature response for every ring member, so the event grows with the ring's size times the answers, and relays cap event size: a stock strfry relay turns away an event over 64 KiB. With this page's subject and three-digit answers, 24 answers from a ring of 24 came to 61,552 bytes as a signed event, within that cap, and 25 from a ring of 25 to 65,817 bytes, over it. A reference check's ring is a handful of referees, so size does not limit it.</p>
+<h2>What to publish</h2>
+<ul><li>A kind 30382 assertion for each check from <code>aggregateContributions</code>, with the candidate's key in <code>d</code> and <code>p</code>, <code>veil-agg</code> set to <code>median</code>, and <code>rank</code> equal to the median answer. The aggregator lists the contributions in key-image order.</li><li>Handed to the employer only once at least four referees have answered, under a key used for this profile only, named in the deployment policy's <code>acceptedPublishers</code>.</li><li>The profile allows 300 seconds after <code>created_at</code>, so a score goes stale five minutes after it is published. Set <code>maxAgeSeconds</code> in the deployment policy to how long the score should stand, such as until the hiring decision. A NIP-40 <code>expiration</code> bounds its life only while the publisher is named in <code>acceptedPublishers</code>, as the circle does not sign the tag.</li><li>No names, no comments, and no free text in the assertion: a referee's wording can show who wrote it.</li></ul>
+<h2>Implementation recipe</h2>
+<ol><li>The candidate nominates at least five referees. The employer reaches each through an organisation where they worked with the candidate, checks that each is a different person, and takes a fresh random key from each, forming a ring for this check without the candidate's key.</li><li>Each referee answers with <code>contributeAssertion</code> about the candidate's key, over a channel that does not show the sender. The collector refuses any rank but 0, 50, or 100.</li><li>Once at least four have answered, the collector aggregates with proof v2 and <code>contributionBounds: { rank: REFERENCE_CHECKS_PROFILE.metrics[0].contribution }</code>, which refuses a contribution without a rank rather than let it void the proof, and hands the assertion to the employer.</li><li>The employer verifies it under the deployment policy below, checks that <code>proof.subjectInRing</code> is false, hears the candidate before acting on a low value, and never decides on the score alone.</li><li>Referees destroy their keys once the answers are collected.</li></ol>
+<h2 id="worked-example">Worked example</h2>
+<p>The candidate's key and the referees' keys in this example are stand-ins, which is why the example can go to a public relay. A real check goes to the employer alone. Four of the six referees answer.</p>
+<div class="code-sample" data-example-slug="reference-checks">
+  <div class="code-sample-toolbar">
+    <span class="code-sample-path">examples/use-cases/reference-checks.ts</span>
+    <div class="code-sample-actions">
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/reference-checks.ts" target="_blank" rel="noreferrer">Runnable source</a>
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/_shared.ts" target="_blank" rel="noreferrer">Shared harness</a>
+      <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
+    </div>
+  </div>
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  NIP85_KINDS,
+  REFERENCE_CHECKS_PROFILE,
+  aggregateContributions,
+  canonicalPubkeySubject,
+  contributeAssertion,
+  createTrustCircle,
+} <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> {
+  exampleKeys,
+  memberIndex,
+  proofVersion,
+  verifyUseCaseAssertion,
+  withCreatedAt,
+} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+
+<span class="tok-keyword">const</span> slug = <span class="tok-string">'reference-checks'</span>
+
+<span class="tok-comment">// The subject is the candidate's own key, which is not in the ring. The ring</span>
+<span class="tok-comment">// is formed for this one check from the referees the candidate nominated: the</span>
+<span class="tok-comment">// employer reached each of them itself, through an organisation where they</span>
+<span class="tok-comment">// worked with the candidate, and took a fresh random key from each, used in</span>
+<span class="tok-comment">// this ring only. The candidate knows every referee in the ring, so a value</span>
+<span class="tok-comment">// hides only among them. Each referee scores whether they would recommend the</span>
+<span class="tok-comment">// candidate for the role, in coarse steps because every score is public: 100</span>
+<span class="tok-comment">// would recommend, 50 would with reservations, 0 would not. The bound checks</span>
+<span class="tok-comment">// only the range, so the collector refuses any other value, and the</span>
+<span class="tok-comment">// aggregator takes the same bound, which refuses a contribution without a</span>
+<span class="tok-comment">// rank. Four of the six referees score here, the least the page's deployment</span>
+<span class="tok-comment">// accepts: a score from every one of them would show that each took part, and</span>
+<span class="tok-comment">// a collector that saw who sent each score would know who gave it. The</span>
+<span class="tok-comment">// candidate's key and the referees' keys are stand-ins.</span>
+<span class="tok-keyword">const</span> candidate = <span class="tok-fn">canonicalPubkeySubject</span>(<span class="tok-fn">exampleKeys</span>([<span class="tok-string">'68'</span>])[<span class="tok-number">0</span>].pub)
+<span class="tok-keyword">const</span> scoreBound = REFERENCE_CHECKS_PROFILE.metrics[<span class="tok-number">0</span>].contribution
+<span class="tok-keyword">if</span> (scoreBound === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the reference check profile bounds each rank'</span>)
+<span class="tok-keyword">const</span> scoreBounds = { rank: scoreBound }
+<span class="tok-keyword">const</span> referees = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'61'</span>, <span class="tok-string">'62'</span>, <span class="tok-string">'63'</span>, <span class="tok-string">'64'</span>, <span class="tok-string">'65'</span>, <span class="tok-string">'67'</span>])
+<span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(referees.<span class="tok-fn">map</span>(referee =&gt; referee.pub))
+<span class="tok-keyword">const</span> scoring = [referees[<span class="tok-number">0</span>], referees[<span class="tok-number">2</span>], referees[<span class="tok-number">3</span>], referees[<span class="tok-number">5</span>]]
+
+<span class="tok-keyword">const</span> scores = [<span class="tok-number">100</span>, <span class="tok-number">100</span>, <span class="tok-number">50</span>, <span class="tok-number">100</span>]
+<span class="tok-keyword">const</span> contributions = scoring.<span class="tok-fn">map</span>((referee, index) =&gt;
+  <span class="tok-fn">contributeAssertion</span>(
+    circle,
+    candidate,
+    { rank: scores[index] },
+    referee.priv,
+    <span class="tok-fn">memberIndex</span>(circle, referee.pub),
+    { proofVersion },
+  ),
+)
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">withCreatedAt</span>(<span class="tok-fn">aggregateContributions</span>(
+  circle,
+  candidate,
+  contributions,
+  { proofVersion, contributionBounds: scoreBounds },
+))
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
+  kind: NIP85_KINDS.USER,
+  subject: candidate,
+  subjectTag: <span class="tok-string">'p'</span>,
+  circleId: circle.circleId,
+  minDistinctSigners: <span class="tok-number">4</span>,
+  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+  contributionBounds: scoreBounds,
+})
+
+<span class="tok-comment">// The profile reports whether the candidate's own key is in the ring, and a</span>
+<span class="tok-comment">// check formed as the page says never holds it, so the verifier checks it</span>
+<span class="tok-keyword">if</span> (result.proof.subjectInRing) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">`${slug}: the candidate's key is in the ring`</span>)</code></pre>
+</div>
+<h2>Deployment policy</h2>
+<p>A verifier names the check's circle, the publisher, the candidate's key, how long a score stands, the one metric it accepts, and a threshold of four:</p>
+<pre><code class="language-ts"><span class="tok-keyword">const</span> policy = <span class="tok-fn">createDeploymentPolicy</span>(REFERENCE_CHECKS_PROFILE, {
+  acceptedCircleIds: [checkCircleId],
+  acceptedPublishers: [publisherPubkey],
+  expectedSubject: candidatePubkey,
+  maxAgeSeconds: <span class="tok-number">30</span> * <span class="tok-number">24</span> * <span class="tok-number">60</span> * <span class="tok-number">60</span>,
+  metricPolicies: { rank: { required: <span class="tok-literal">true</span>, min: <span class="tok-number">0</span>, max: <span class="tok-number">100</span>, integer: <span class="tok-literal">true</span> } },
+  minDistinctSigners: <span class="tok-number">4</span>,
+  rejectUnknownMetrics: <span class="tok-literal">true</span>,
+})
+<span class="tok-keyword">const</span> decision = <span class="tok-fn">verifyDeploymentPolicy</span>(signedAssertion, policy, { now })
+<span class="tok-keyword">const</span> accepted = decision.decision === <span class="tok-string">'accept'</span>
+  &amp;&amp; decision.profileVerification.events.<span class="tok-fn">every</span>(event =&gt; !event.proof.subjectInRing)</code></pre>
+<p>The worked example's four answers meet this policy, and three would not, failing with <code>proof.threshold_not_met</code>. The policy does not refuse a ring that holds the candidate's key, so the check beside it reads <code>subjectInRing</code> from the profile's verification. A score stands for 30 days here, until the hiring decision. <code>rejectUnknownMetrics: true</code> refuses every metric that <code>metricPolicies</code> does not name, so <code>rank</code> must be named there: set alone, it refuses the profile's own metric too. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless <code>metricPolicies</code> names it, whether or not the switch is set. Each check uses a new ring of fresh keys, so name its circle in <code>acceptedCircleIds</code>.</p>
+<h2>What to verify</h2>
+<ul><li>Strict syntax and a valid proof v2.</li><li>Kind 30382, with <code>d</code> and <code>p</code> equal to the candidate's key.</li><li>The circle is the one formed for this check, and the assertion came from the publisher named in <code>acceptedPublishers</code>.</li><li><code>proof.subjectInRing</code> is false.</li><li>The aggregate is the median the profile pins, <code>rank</code> is the only metric, and the assertion is fresh under the deployment policy's window.</li><li>Every signature carries a <code>rank</code>, a whole number from 0 to 100. The profile bounds each contribution and requires it, so it turns away the whole proof when any signature lacks one. A bare <code>verifyProof</code> checks that only when passed the same <code>contributionBounds</code>.</li><li><code>distinctSigners</code> meets the deployment's threshold of four.</li></ul>
+<h2>What this proves</h2>
+<ul><li>At least the threshold of distinct members of the check's ring answered about the same candidate key, each counted once.</li><li>The published <code>rank</code> is the median of the answers they signed.</li><li>Proof v2 binds each answer to kind 30382 and the <code>p</code> subject hint.</li></ul>
+<h2>What not to claim</h2>
+<ul><li>Do not claim how the candidate works. The score is the opinion of referees the candidate chose.</li><li>Do not claim the referees are different people who worked with the candidate. That rests on the employer's checks.</li><li>Do not claim the candidate cannot tell who gave which value. It named every referee, and can match a value where it knows who had cause to give it.</li><li>Do not claim nobody can learn which referees answered. Answers from every key in the ring show that each did, and a collector that knows who sent each answer knows who gave it.</li></ul>
+<h2>Failure handling</h2>
+<ul><li>Reject an assertion about another key, from a circle other than the check's or an unknown one, below the deployment's threshold, with an aggregate other than <code>median</code>, from a publisher not in <code>acceptedPublishers</code>, stale, or whose ring holds the candidate's key.</li><li>Treat a check with too few answers as incomplete, not as a poor reference.</li><li>Hear the candidate before acting on a low value, and never decide on the score alone.</li></ul>
+<h2>Operational requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>A score names a person, can read as an accusation, and is personal data.</td><td>Present it as the referees' opinion, keep evidence and appeal in the hiring process, and give the candidate a route to respond.</td></tr><tr><td>The candidate nominated every referee, so a value hides only among them.</td><td>Ask for at least five referees, read a score only once at least four have answered, and treat every value as visible to the candidate.</td></tr><tr><td>A panel is small and known, so a median over a few answers can be matched to its authors.</td><td>Publish only once well more have answered than the threshold, and treat every value as visible to whoever knows the referees.</td></tr><tr><td>The candidate can nominate friends, or keys it holds under other names.</td><td>Have the employer reach each referee through an organisation where they worked with the candidate, check each is a different person, and take each fresh key from the referee.</td></tr><tr><td>The profile sets one signature aside where the candidate's key is in the ring.</td><td>Keep the candidate's key out of the ring, check that <code>proof.subjectInRing</code> is false, and treat a ring that holds it as formed wrongly.</td></tr><tr><td>A ring formed for one check shows how many referees it has, and a key shared with another ring links the two.</td><td>Accept only the circle formed for the check in hand, with keys used in that ring only.</td></tr><tr><td>A ring key is a receipt, and a derived key can be derived again.</td><td>Use a fresh random key for each check, destroy it once the answers are collected, and treat a demand to show one as retaliation.</td></tr><tr><td>A score could follow the candidate to every later employer.</td><td>Hand each check to the employer that asked for it over a private channel, and keep it with the hiring decision it was for.</td></tr><tr><td>Every value is public, and the bound checks only the range.</td><td>Refuse any metric but <code>rank</code> and any rank but 0, 50, or 100 when collecting.</td></tr><tr><td>A score goes stale five minutes after its <code>created_at</code>.</td><td>Raise <code>maxAgeSeconds</code> to how long a score should stand, and name the publisher in <code>acceptedPublishers</code>.</td></tr><tr><td>Answers from every referee show who took part, and a collector who sees each sender learns who gave each answer.</td><td>Keep the ring well above the threshold, and collect over a channel that does not show the sender.</td></tr><tr><td>A proof does not say which profile it was made for.</td><td>Give the ring member keys that no other circle uses, and publish under a key used for this profile only, named in <code>acceptedPublishers</code>.</td></tr></tbody></table></div>
+<h2>Policy choices</h2>
+<ul><li>How many referees does the candidate nominate, and how many must answer?</li><li>How does the employer reach and check each referee?</li><li>Who sees the score: the employer alone, or the candidate too?</li><li>How long is a check kept, and when is it deleted?</li></ul>
+        <h2>NIP-85 kind reference</h2>
+<p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
+<div class="kind-reference">
+  <div class="kind-reference-item">
+    <span>30382</span>
+    <strong>User assertion</strong>
+    <p>Nostr pubkey subjects. Subject hint: <code>p</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30383</span>
+    <strong>Event assertion</strong>
+    <p>Nostr event id subjects. Subject hint: <code>e</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30384</span>
+    <strong>Addressable event assertion</strong>
+    <p>NIP-33 address subjects. Subject hint: <code>a</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30385</span>
+    <strong>NIP-73/external identifier assertion</strong>
+    <p>packages, relays, domains, vendors, and other identifiers. Subject hint: <code>k</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>10040</span>
+    <strong>Trusted service provider declaration</strong>
+    <p>provider metadata, not a score assertion. Subject hint: <code>provider tags</code>.</p>
+  </div>
+</div>
+<p>Spec: <a href="https://nips.nostr.com/85">NIP-85 trusted assertions</a>.</p>
+        
+        <h2>Safety checks</h2>
+<p>Each canonical use-case example is also exercised by an adversarial test harness. These are the failure modes a production verifier should reject before acting on the score.</p>
+<div class="safety-grid">
+  <div class="safety-item">
+    <span>Tampered metric</span>
+    <p>Published scores must still match the signed contribution aggregate.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong subject</span>
+    <p>The d tag and subject hint must stay bound to the signed v2 proof.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong kind</span>
+    <p>The assertion kind must match the profile and the signed v2 context.</p>
+  </div>
+  <div class="safety-item">
+    <span>Proof downgrade</span>
+    <p>New deployment profiles require proof v2.</p>
+  </div>
+  <div class="safety-item">
+    <span>Duplicate signer</span>
+    <p>Repeated key images must not increase the signer count.</p>
+  </div>
+  <div class="safety-item">
+    <span>Aggregate swap</span>
+    <p>The same signatures republished under another aggregate function, such as max, must fail the profile.</p>
+  </div>
+  <div class="safety-item">
+    <span>Insufficient threshold</span>
+    <p>Removing a signature must fail the profile threshold.</p>
+  </div>
+  <div class="safety-item">
+    <span>Stale assertion</span>
+    <p>created_at must remain inside the freshness window.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unknown circle</span>
+    <p>The circle ID must be accepted by deployment policy.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unsigned policy</span>
+    <p>verifyProductionDeployment() should require a signed deployment bundle from a trusted publisher.</p>
+  </div>
+  <div class="safety-item">
+    <span>Relay mutation</span>
+    <p>Fetched event content and tags must match the Nostr signature.</p>
+  </div>
+</div>
+<p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
+        <h2>Next examples</h2>
+        <div class="next-grid">
+          <a class="next-card" href="../referee-reports-reviewer-pool/">
+            <span>Previous</span>
+            <strong>Referee reports with a proven reviewer pool</strong>
+          </a>
+          <a class="next-card" href="../claimable-anonymous-entries/">
+            <span>Next</span>
+            <strong>Anonymous entries, claimable later</strong>
+          </a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>nostr-veil: verifiable threshold-backed trust scores without naming the contributors.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('[data-copy-code]').forEach((button) => {
+      const sample = button.closest('.code-sample')
+      const code = sample ? sample.querySelector('code') : null
+
+      if (!code || !navigator.clipboard) {
+        button.hidden = true
+        return
+      }
+
+      const originalLabel = button.textContent || 'Copy'
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || '')
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Unavailable'
+        }
+        window.setTimeout(() => {
+          button.textContent = originalLabel
+        }, 1400)
+      })
+    })
+  </script>
+</body>
+</html>

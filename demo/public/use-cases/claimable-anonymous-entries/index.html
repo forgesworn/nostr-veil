@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anonymous entries, claimable later | nostr-veil use cases</title>
+  <meta name="description" content="Use this when entries to a contest, a blind audition, or a bounty programme should be judged without their authors' names, and an author should be able to show later, if they choose, that an entry was theirs. Each entry shows that keys of the entrants' ring stand behind it, without showing which. A claim is a second signature made with the same ring key, which only its holder can make and anyone can check against the entry. Read what a claim reveals, and what keeping the key costs, before you use it." />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Anonymous entries, claimable later" />
+  <meta property="og:description" content="Use this when entries to a contest, a blind audition, or a bounty programme should be judged without their authors' names, and an author should be able to show later, if they choose, that an entry was theirs. Each entry shows that keys of the entrants' ring stand behind it, without showing which. A claim is a second signature made with the same ring key, which only its holder can make and anyone can check against the entry. Read what a claim reveals, and what keeping the key costs, before you use it." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #111820;
+      --ink-2: #2b3844;
+      --muted: #627180;
+      --paper: #f7f8f5;
+      --paper-2: #eef2ed;
+      --white: #ffffff;
+      --line: #d9e0db;
+      --line-strong: #b7c4bc;
+      --dark: #07100f;
+      --dark-line: #213238;
+      --mint: #40c7aa;
+      --mint-dark: #0e7462;
+      --blue: #3d6fd9;
+      --shadow: 0 24px 70px rgba(17, 24, 32, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 32, 0.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: 36px 36px, 36px 36px, auto;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .eyebrow {
+      color: var(--mint-dark);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 248, 245, 0.9);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+    }
+    .nav-shell {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--dark);
+    }
+    .brand-mark::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 18px rgba(64, 199, 170, 0.7);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: var(--ink-2);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    .nav .install {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0 13px;
+      color: var(--white);
+      background: var(--ink);
+    }
+    .hero {
+      color: var(--white);
+      background: linear-gradient(135deg, var(--dark), #0b1319 58%, #12161c);
+      border-bottom: 1px solid var(--dark-line);
+    }
+    .hero-inner {
+      min-height: 430px;
+      display: grid;
+      grid-template-columns: minmax(0, 0.72fr) minmax(280px, 0.34fr);
+      gap: 54px;
+      align-items: end;
+      padding: 64px 0 58px;
+    }
+    .hero h1 {
+      max-width: 12ch;
+      margin-top: 16px;
+      font-size: clamp(42px, 6.4vw, 82px);
+      line-height: 0.96;
+      letter-spacing: 0;
+    }
+    .hero p {
+      max-width: 66ch;
+      margin-top: 22px;
+      color: #c7d2d9;
+      font-size: clamp(17px, 1.8vw, 20px);
+    }
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--dark-line);
+      border-radius: 999px;
+      padding: 0 15px;
+      background: rgba(255,255,255,0.06);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: var(--mint); color: var(--mint); text-decoration: none; }
+    .button.primary { background: var(--mint); border-color: var(--mint); color: #031412; }
+    .button.primary:hover { color: #031412; background: #6be0c9; }
+    .status-panel {
+      border: 1px solid var(--dark-line);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.04);
+      padding: 20px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      color: var(--white);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .status-pill.today { background: rgba(64, 199, 170, 0.18); color: #a7f1e0; }
+    .status-pill.future { background: rgba(243, 178, 75, 0.18); color: #ffd58b; }
+    .status-panel dl {
+      display: grid;
+      gap: 14px;
+      margin-top: 20px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+    }
+    .status-panel dt { color: #879ca6; text-transform: uppercase; letter-spacing: 0.08em; }
+    .status-panel dd { margin-top: 3px; color: #e6eef2; }
+    .layout {
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 42px;
+      align-items: start;
+      padding: 74px 0;
+    }
+    .hero-inner > *,
+    .layout > *,
+    .next-grid > * {
+      min-width: 0;
+    }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 6px;
+      border-left: 3px solid var(--ink);
+      padding-left: 14px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .side-nav a {
+      min-height: 30px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+    }
+    .side-nav a[aria-current="page"] { color: var(--ink); }
+    .side-nav a:hover { color: var(--mint-dark); text-decoration: none; }
+    article {
+      max-width: 880px;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 46px);
+    }
+    article h2 {
+      scroll-margin-top: 88px;
+      margin-top: 42px;
+      padding-top: 34px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    article h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    article h3 {
+      margin-top: 26px;
+      font-size: 21px;
+      line-height: 1.2;
+    }
+    article p,
+    article li {
+      color: var(--ink-2);
+      font-size: 16px;
+    }
+    article p { margin-top: 16px; }
+    article ul,
+    article ol {
+      display: grid;
+      gap: 10px;
+      margin: 16px 0 0 1.25rem;
+    }
+    article code {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper-2);
+      padding: 0.08rem 0.28rem;
+      color: var(--mint-dark);
+      font-size: 0.92em;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+      padding: 20px;
+      color: #e8f4f1;
+      font-size: 13px;
+      line-height: 1.62;
+    }
+    pre code {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .code-sample {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #07100f;
+    }
+    .code-sample pre {
+      margin-top: 0;
+      border: 0;
+      border-radius: 0;
+    }
+    .code-sample-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--dark-line);
+      background: #0b1716;
+      padding: 10px 12px;
+      color: #b7c5cc;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .code-sample-path {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .code-sample-actions {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 0 0 auto;
+      gap: 8px;
+    }
+    .code-sample-actions a,
+    .code-copy {
+      min-height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #31464b;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.04);
+      color: #e6eef2;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 11px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .code-sample-actions a:hover,
+    .code-copy:hover {
+      border-color: var(--mint);
+      color: var(--mint);
+      text-decoration: none;
+    }
+    .code-copy {
+      cursor: pointer;
+    }
+    .code-copy[hidden] { display: none; }
+    .tok-comment { color: #7f9993; font-style: italic; }
+    .tok-keyword { color: #7dd3fc; font-weight: 700; }
+    .tok-string { color: #a7f3d0; }
+    .tok-number,
+    .tok-literal { color: #f9d36d; }
+    .tok-type { color: #d8b4fe; }
+    .tok-fn { color: #f7c873; }
+    .table-wrap {
+      max-width: 100%;
+      margin-top: 18px;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .relay-evidence {
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .relay-evidence.pass { border-color: rgba(14, 116, 98, 0.34); }
+    .relay-evidence.fail { border-color: rgba(190, 18, 60, 0.34); }
+    .relay-evidence-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
+      padding: 14px 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .relay-evidence-head span {
+      color: var(--mint-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence-head strong {
+      color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+    .relay-evidence dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+    .relay-evidence dl div {
+      min-width: 0;
+      background: var(--paper);
+      padding: 14px 16px;
+    }
+    .relay-evidence dt {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .relay-evidence dd {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .relay-checks {
+      margin: 0;
+      padding: 16px;
+      list-style: none;
+      border-top: 1px solid var(--line);
+    }
+    .relay-checks li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: var(--ink-2);
+      font-size: 14px;
+    }
+    .relay-checks li span {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      margin-top: 8px;
+      border-radius: 50%;
+      background: #be123c;
+    }
+    .relay-checks li.pass span { background: var(--mint-dark); }
+    .relay-event-ids {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+    .relay-event-ids code,
+    .relay-command code {
+      overflow-wrap: anywhere;
+    }
+    .relay-command {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      padding: 14px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .safety-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .safety-item span {
+      display: block;
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .safety-item p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .kind-reference {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .kind-reference-item {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 14px;
+    }
+    .kind-reference-item span {
+      color: var(--accent);
+      display: block;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 17px;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+    .kind-reference-item strong {
+      color: var(--ink);
+      display: block;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .kind-reference-item p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th,
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      text-align: left;
+    }
+    th {
+      background: var(--paper-2);
+      color: var(--ink);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td { color: var(--ink-2); }
+    .next-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .next-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      padding: 18px;
+    }
+    .next-card span {
+      color: var(--muted);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .next-card strong {
+      display: block;
+      margin-top: 8px;
+      line-height: 1.25;
+    }
+    footer {
+      color: var(--white);
+      background: var(--dark);
+      border-top: 1px solid var(--dark-line);
+      padding: 42px 0;
+    }
+    footer p { color: #b7c5cc; }
+    @media (max-width: 980px) {
+      .hero-inner,
+      .layout { grid-template-columns: 1fr; }
+      .side-nav {
+        position: static;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-left: 0;
+        border-top: 3px solid var(--ink);
+        padding: 14px 0 0;
+      }
+    }
+    @media (max-width: 680px) {
+      html, body { overflow-x: hidden; }
+      .wrap { width: calc(100vw - 28px); }
+      h1, h2, h3, p, li, a, span, code { overflow-wrap: anywhere; }
+      .nav a:not(.install) { display: none; }
+      .hero-inner { min-height: auto; gap: 24px; padding: 34px 0 30px; }
+      .button { width: 100%; }
+      .layout { padding: 52px 0; gap: 28px; }
+      article { order: 1; padding: 22px; }
+      .side-nav { order: 2; }
+      .side-nav,
+      .next-grid,
+      .relay-evidence dl,
+      .safety-grid,
+      .kind-reference { grid-template-columns: 1fr; }
+      .code-sample-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .code-sample-actions {
+        width: 100%;
+      }
+      .code-sample-actions a,
+      .code-copy {
+        flex: 1 1 140px;
+      }
+      table { min-width: 560px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav-shell">
+      <a class="brand" href="../../" aria-label="nostr-veil demo">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>nostr-veil</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="../">Use cases</a>
+        <a href="https://github.com/forgesworn/nostr-veil">GitHub</a>
+        <a class="install" href="https://www.npmjs.com/package/nostr-veil">npm</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <span class="eyebrow">Judging and assessment</span>
+          <h1>Anonymous entries, claimable later</h1>
+          <p>Use this when entries to a contest, a blind audition, or a bounty programme should be judged without their authors' names, and an author should be able to show later, if they choose, that an entry was theirs. Each entry shows that keys of the entrants' ring stand behind it, without showing which. A claim is a second signature made with the same ring key, which only its holder can make and anyone can check against the entry. Read what a claim reveals, and what keeping the key costs, before you use it.</p>
+          <div class="button-row">
+            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button" href="../">Back to atlas</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Use-case status">
+          <span class="status-pill today">Supported today</span>
+          <dl>
+            <div>
+              <dt>Includes</dt>
+              <dd>Fit, recipe, proof checks, and controls</dd>
+            </div>
+            <div>
+              <dt>Profile</dt>
+              <dd>Judging and assessment</dd>
+            </div>
+            <div>
+              <dt>Pages</dt>
+              <dd>72 worked examples</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <nav class="side-nav" aria-label="All use cases">
+        <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
+<a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
+<a href="../community-moderator-review/">Community moderators and admins</a>
+<a href="../employer-staff-review/">Employers</a>
+<a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
+<a href="../course-run-review/">Courses and teachers</a>
+<a href="../event-talk-review/">Events and talks</a>
+<a href="../ai-agent-trust/">AI agent trust and vouching</a>
+<a href="../mcp-agent-tool-skill-review/">MCP servers, agent tools, and skills</a>
+<a href="../source-corroboration/">Source corroboration</a>
+<a href="../event-claim-verification/">Event and claim verification</a>
+<a href="../article-research-review/">Article, research, and long-form review</a>
+<a href="../wiki-entry-fork-review/">Wiki entries and competing forks</a>
+<a href="../relay-service-reputation/">Relay and service reputation</a>
+<a href="../nip05-domain-service-provider-trust/">NIP-05, domain, and service-provider trust</a>
+<a href="../verifier-issuer-legitimacy/">Verifier and issuer legitimacy</a>
+<a href="../list-labeler-moderation-list-reputation/">Community list, labeler, and moderation-list reputation</a>
+<a href="../release-package-maintainer-reputation/">Release, package, and maintainer reputation</a>
+<a href="../client-app-nip89-handler-review/">Client apps and NIP-89 handlers</a>
+<a href="../reproducible-build-confirmations/">Reproducible-build confirmations</a>
+<a href="../vulnerability-confirmation-before-disclosure/">Vulnerability confirmation before disclosure</a>
+<a href="../release-merge-signoff-quorums/">Release and merge sign-off quorums</a>
+<a href="../model-dataset-firmware-review/">Model weights, data sets, and firmware images</a>
+<a href="../maintainer-key-concerns/">Concerns about a maintainer or a key</a>
+<a href="../misconduct-reports-threshold/">Misconduct reports that surface at a threshold</a>
+<a href="../scam-payee-flags/">Scam payee flags</a>
+<a href="../hazard-near-miss-reports/">Hazard and near-miss reports</a>
+<a href="../counterfeit-product-safety-reports/">Counterfeit and product-safety reports</a>
+<a href="../censorship-outage-sightings/">Censorship and outage sightings</a>
+<a href="../vendor-marketplace-signals/">Vendor and marketplace signals</a>
+<a href="../ecash-mint-reliability/">Ecash mint reliability</a>
+<a href="../lightning-service-providers-wallet-backends/">Lightning service providers and wallet back ends</a>
+<a href="../dvm-paid-api-reputation/">DVMs and paid APIs</a>
+<a href="../classified-listing-review/">Classifieds and single listings</a>
+<a href="../job-bounty-client-reputation/">Clients who post jobs and bounties</a>
+<a href="../federated-moderation/">Federated moderation</a>
+<a href="../grant-funding-proposal-review/">Grant, funding, and proposal review</a>
+<a href="../petitions-open-letters/">Petitions and open letters</a>
+<a href="../co-signed-advisories-statements/">Co-signed advisories and statements</a>
+<a href="../leak-authentication/">Leak authentication</a>
+<a href="../multi-source-confirmation/">Multi-source confirmation</a>
+<a href="../field-incident-confirmations/">Field confirmations of an incident</a>
+<a href="../moderated-community-review/">Moderated communities</a>
+<a href="../protocol-proposal-review/">Protocol proposals</a>
+<a href="../relay-probe-committees/">Relay reachability probe committees</a>
+<a href="../evaluator-panels/">Evaluator panels for model outputs</a>
+<a href="../agent-fleet-flags/">Agent fleet flags</a>
+<a href="../vehicle-sensor-hazard-reports/">Road hazard reports from vehicles and sensors</a>
+<a href="../threat-intel-sightings/">Threat-intelligence sightings</a>
+<a href="../exchange-custodian-review/">Exchanges, custodians, and trading platforms</a>
+<a href="../hardware-hosting-vpn-provider-review/">Hardware, hosting, and VPN providers</a>
+<a href="../funder-grant-programme-review/">Investors, funders, and grant programmes</a>
+<a href="../venue-safety-access-review/">Venues and places</a>
+<a href="../research-paper-review/">Research papers</a>
+<a href="../team-pulses/">Morale, safety-culture, and satisfaction pulses</a>
+<a href="../forecasting-delphi-panels/">Forecasting and Delphi panels</a>
+<a href="../estimation-rounds/">Estimation rounds</a>
+<a href="../peer-bonus-scores/">Peer bonus scores</a>
+<a href="../member-surveys/">Member surveys</a>
+<a href="../threshold-warrant-canaries/">Threshold warrant canaries</a>
+<a href="../dead-man-quorums/">Dead-man quorums</a>
+<a href="../circle-liveness/">Circle liveness</a>
+<a href="../confidence-renewals/">Confidence renewals</a>
+<a href="../emergency-pause-calls/">Emergency pause calls</a>
+<a href="../competition-hackathon-entries/">Competition and hackathon entries</a>
+<a href="../blind-marking-peer-assessment/">Blind marking and peer assessment</a>
+<a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
+<a href="../reference-checks/">Reference checks</a>
+<a href="../claimable-anonymous-entries/" aria-current="page">Anonymous entries, claimable later</a>
+<a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
+<a href="../anonymous-group-decisions/">Anonymous group decisions, voting, and petitions</a>
+      </nav>
+      <article>
+        <p>Use this when entries to a contest, a blind audition, or a bounty programme should be judged without their authors' names, and an author should be able to show later, if they choose, that an entry was theirs. Each entry shows that keys of the entrants' ring stand behind it, without showing which. A claim is a second signature made with the same ring key, which only its holder can make and anyone can check against the entry. Read what a claim reveals, and what keeping the key costs, before you use it.</p>
+<h2>Fit</h2>
+<ul><li>Status: supported today.</li><li>NIP-85 kind: 30383 event assertion.</li><li>Subject: the submission's event id, in both <code>d</code> and <code>e</code>.</li><li>Canonical helper: <code>canonicalEventSubject</code>.</li><li>Helpers: <code>contributeEventAssertion</code>, then <code>aggregateEventContributions</code> with <code>{ aggregate: 'sum' }</code>, from a circle created with a <code>scope</code> of the contest's own.</li><li>Proof version: v2.</li><li>Metric: <code>rank</code> as a signature. Each entrant who made the submission contributes exactly 1, so the published <code>rank</code> is the number of entrant keys that stand behind it and equals <code>distinctSigners</code>. Refuse a contribution that carries any other metric when collecting. The profile verifier refuses an assertion that holds one, as it refuses any signed metric the profile does not list unless the deployment policy names it in <code>metricPolicies</code>.</li><li>Threshold: three signatures in the profile, as a team of three gives. A solo entry carries one, and verifies under a deployment policy that sets <code>minDistinctSigners: 1</code>, as below. One signature shows that one key of the ring stands behind the entry, and no more.</li></ul>
+<p>This is not <a href="../leak-authentication/">leak authentication</a>, where insiders sign a statement from a ring they chose and coming forward is what they fear: here the ring is formed from a contest's entrants, and an author keeps the choice to come forward. Nor is it <a href="../job-bounty-client-reputation/">clients who post jobs and bounties</a>, where freelancers score a client: here nobody is scored, and the proof stands behind a submission while it is judged. The judges' scores are a separate assertion, as on <a href="../competition-hackathon-entries/">competition and hackathon entries</a>.</p>
+<h2>How a claim works</h2>
+<ul><li>Each signature carries a key image, fixed by the signer's private key and the election id it was signed under. The election id names the circle's scope, the kind, the subject hint, and the subject. Signed again with the same key under the same election id, a signature carries the same key image, whatever ring it is made in.</li><li>The entrants' circle has a scope of the contest's own, so an entry's election id does not depend on who is in the ring. Each author signs their submission with their ring key, and the entry holds that signature's key image.</li><li>To claim, an author signs the same subject again with the same ring key, from a circle of two keys under the same scope: the ring key, and the key they want to be known by, such as their own Nostr key. They aggregate that one signature into an assertion of the same kind and subject, and publish it signed by the key they named.</li><li>A claim's signature can only be from one of its two ring keys. The key that published it is not in the entry's ring, and a key image is fixed by the key that made it, so where the entry holds the claim's key image, the claim was signed with the other key: a ring key that signed the entry. The claim's ring, which its signature covers, names the claimant, and the claimant published it, so no other key can present it as theirs.</li><li>So a claim that passes shows that the holder of a ring key that signed the entry named the claimant's key, and that the claimant published it. It does not show that the claimant made the work.</li></ul>
+<h2>What a claim reveals, and who can make one</h2>
+<ul><li>A claim shows which ring key is the claimant's. Each claim narrows down who made the entries nobody has claimed: where each entrant made one entry, once every entrant but one has claimed, the entry left is the last entrant's.</li><li>Only whoever holds the ring key can claim, and a lost ring key can never claim. A ring key shared, seized, or stolen can claim an entry for someone else. Two claims of one entry that name different keys were both made with one ring key, and the proof cannot order them, as a claim's <code>created_at</code> is its publisher's: the contest's own rule settles them.</li><li>A claim is a choice the author makes, and it can be compelled. Anyone who can press the author can make them claim, and an entrant who did not sign an entry can prove it by showing their ring key, so whoever can press every entrant can find an author.</li><li>Keeping the ring key is what makes a claim possible, and the key is a receipt: anyone who seizes it, or can press its holder, can show which entries it signed. An entrant who will never claim can destroy theirs once judging closes, which protects them only while the others do too, as an entrant who keeps one can clear themselves and narrow down the rest. Nobody can check that a key was destroyed, and a key derived from one the entrant keeps can be derived again, so ring keys are fresh and random.</li></ul>
+<h2>Subject design</h2>
+<ul><li>Post each submission as an ordinary Nostr event under a throwaway key, with names and metadata taken out of the work, and fix its id with <code>canonicalEventSubject</code>. The id goes in both <code>d</code> and <code>e</code>.</li><li>Do not edit a submission after signing. A revised submission is a new event and needs signing again.</li><li>Each entrant enrols a fresh random key for the contest only, and the curator forms one circle of those keys with <code>createTrustCircle(keys, { scope })</code>. The scope is a lower-case name used for this contest only, such as <code>entries.prize.example-2026</code>. Aggregating with that circle refuses a contribution signed under any other scope. The deployment policy does not check the scope, so a verifier checks that an entry's <code>veil-scope</code> is the contest's before accepting it.</li><li>A key image stops one key signing a submission twice, not signing several submissions, so nothing in the proof holds an entrant to one entry. Where the rules allow one entry each, check it outside the proof, such as when prizes are claimed.</li><li>A new contest is a new scope and a new ring of fresh keys.</li><li>A proof does not say which profile it was made for, so the circle gives it its meaning. Give the circle member keys that no other circle uses, and name the publisher in the deployment policy's <code>acceptedPublishers</code>. An author's claim is the one exception: its circle of two keys holds their ring key again, after judging. A claim's ring is not the entrants' circle, and the claimant is not the organiser, so a policy that accepts only that circle and that publisher refuses a claim as an entry.</li></ul>
+<h2>Who can see what</h2>
+<ul><li>The ring is public. It lists every entrant's key for the contest and, with keys used in that ring only, not who holds them. The curator that admitted the keys knows whose each is.</li><li>A team that signs with every key in the ring shows that each of them signed. The ring needs more keys than any team that signs, at least four for a team of three, and a solo entry hides only among the ring, so keep it well wider than any team.</li><li>A collector that sees who sends a submission or a signature knows who entered it. Take both over a channel that does not show the sender, and keep no record of senders, network addresses, or arrival times.</li><li>The work's wording, the metadata of its files, and when it was sent can name its author whatever the ring hides.</li></ul>
+<h2>Conflicts of interest</h2>
+<p>A judge cannot declare a conflict with an entry whose author is hidden. Have judges declare their conflicts with the entrants, by name, before judging opens. Once a claim names an author, check the claimant against those declarations before giving credit or a prize, and where a judge declared a conflict with the claimant, let the contest's own rule decide, such as judging the entry again without that judge. Neither the entry nor the judges' scores show a conflict, or which judge scored the entry.</p>
+<h2>Size</h2>
+<p>Each signature carries one ring-signature response for every ring member, so the event grows with the ring's size times the signatures, and relays cap event size: a stock strfry relay turns away an event over 64 KiB. With this page's subject and scope, one signature fits from a ring of up to 471 entrants, so a solo entry hides among at most 471 on such a relay. A team of three fits a ring of 100 with room to spare, and a ring of 100 carries at most 7 signatures, a ring of 50 14, and a ring of 30 22. A claim's ring is two keys, so a claim is small: about 1.7 KB with this page's subject. Size the ring to the event limit of the relays in use.</p>
+<h2>What to publish</h2>
+<ul><li>Before entries open, the curator publishes the ring and the contest's scope.</li><li>For each submission, a kind 30383 assertion from <code>aggregateEventContributions</code>, with the submission's id in <code>d</code> and <code>e</code>, <code>veil-scope</code> set to the contest's scope, <code>veil-agg</code> set to <code>sum</code>, and <code>rank</code> equal to the number of entrant keys that signed. The aggregator lists the contributions in key-image order.</li><li>Published by the organiser, under a key used for this profile only, named in the deployment policy's <code>acceptedPublishers</code>. <code>k</code> is not part of an event's relay address, which is its kind, its publisher, and its <code>d</code> tag.</li><li>A submission that must stay private, such as a bounty report, goes to the programme over a private channel with its assertion, not to a public relay.</li><li>No names, no comments, and no free text in the assertion.</li></ul>
+<h2>Implementation recipe</h2>
+<ol><li>The curator admits a fresh random key from each entrant, forms the circle with the contest's scope, and publishes it.</li><li>An entrant posts their submission under a throwaway key. Each entrant who made it contributes <code>{ rank: 1 }</code> with <code>contributeEventAssertion</code>, over a channel that does not show the sender.</li><li>The organiser aggregates with that circle, <code>{ aggregate: 'sum' }</code>, and <code>contributionBounds: { rank: CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE.metrics[0].contribution }</code>, which refuses a signature other than 1, or one signed under another scope, rather than let it void the proof, and publishes the assertion.</li><li>A verifier accepts the entry under the deployment policy below, checks its <code>veil-scope</code>, and keeps a copy. The judges judge the submission without a name.</li><li>An author who chooses to claim signs the same subject with the same ring key, from a circle of that key and the key they claim under, with the same scope, aggregates the one signature, and publishes it signed by the key they named. Anyone can run the claim check below.</li></ol>
+<h2 id="worked-example">Worked example</h2>
+<p>The contest, its scope, the submission, and the keys in this example are stand-ins, which is why the example can go to a public relay. Three entrants who made the submission together sign it, from a ring of eight, and one of them later claims it under a key of their own. The claim is checked here, not published.</p>
+<div class="code-sample" data-example-slug="claimable-anonymous-entries">
+  <div class="code-sample-toolbar">
+    <span class="code-sample-path">examples/use-cases/claimable-anonymous-entries.ts</span>
+    <div class="code-sample-actions">
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/claimable-anonymous-entries.ts" target="_blank" rel="noreferrer">Runnable source</a>
+      <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/use-cases/_shared.ts" target="_blank" rel="noreferrer">Shared harness</a>
+      <button class="code-copy" type="button" data-copy-code aria-label="Copy example source">Copy</button>
+    </div>
+  </div>
+  <pre><code class="language-ts"><span class="tok-keyword">import</span> {
+  CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE,
+  NIP85_KINDS,
+  aggregateEventContributions,
+  canonicalEventSubject,
+  contributeEventAssertion,
+  createTrustCircle,
+  signEvent,
+  verifyProof,
+  verifySignedEvent,
+} <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> <span class="tok-keyword">type</span> { EventTemplate, SignedEvent } <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> {
+  exampleKeys,
+  exampleNow,
+  memberIndex,
+  proofVersion,
+  verifyUseCaseAssertion,
+  withCreatedAt,
+} <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
+
+<span class="tok-keyword">const</span> slug = <span class="tok-string">'claimable-anonymous-entries'</span>
+
+<span class="tok-comment">// The subject is the id of a submission event, posted under a throwaway key</span>
+<span class="tok-comment">// with no name in it, and judged without its author's name. The ring is the</span>
+<span class="tok-comment">// contest's entrants: each enrolled a fresh random key for this contest only,</span>
+<span class="tok-comment">// and the curator formed the circle with a scope used for this contest only,</span>
+<span class="tok-comment">// which a later claim needs. Three entrants who made the submission together</span>
+<span class="tok-comment">// each contribute { rank: 1 }, bounded to exactly 1, so the summed rank is the</span>
+<span class="tok-comment">// number of entrant keys that stand behind it. A solo entry carries one</span>
+<span class="tok-comment">// signature, and verifies under a deployment policy that lowers the threshold</span>
+<span class="tok-comment">// to one. Three of the ring's eight sign here: a team that filled the ring</span>
+<span class="tok-comment">// would show that each of them signed. The contest, its scope, the</span>
+<span class="tok-comment">// submission's id, and the keys are stand-ins.</span>
+<span class="tok-keyword">const</span> scope = <span class="tok-string">'entries.prize.example-2026'</span>
+<span class="tok-keyword">const</span> submission = <span class="tok-fn">canonicalEventSubject</span>(<span class="tok-string">'c7'</span>.<span class="tok-fn">repeat</span>(<span class="tok-number">32</span>))
+<span class="tok-keyword">const</span> signatureBound = CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE.metrics[<span class="tok-number">0</span>].contribution
+<span class="tok-keyword">if</span> (signatureBound === <span class="tok-literal">undefined</span>) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">'the entry profile bounds each signature'</span>)
+<span class="tok-keyword">const</span> signatureBounds = { rank: signatureBound }
+<span class="tok-keyword">const</span> entrants = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'71'</span>, <span class="tok-string">'72'</span>, <span class="tok-string">'73'</span>, <span class="tok-string">'74'</span>, <span class="tok-string">'75'</span>, <span class="tok-string">'76'</span>, <span class="tok-string">'78'</span>, <span class="tok-string">'79'</span>])
+<span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(entrants.<span class="tok-fn">map</span>(member =&gt; member.pub), { scope })
+<span class="tok-keyword">const</span> team = [entrants[<span class="tok-number">1</span>], entrants[<span class="tok-number">4</span>], entrants[<span class="tok-number">6</span>]]
+
+<span class="tok-keyword">const</span> contributions = team.<span class="tok-fn">map</span>(member =&gt;
+  <span class="tok-fn">contributeEventAssertion</span>(
+    circle,
+    submission,
+    { rank: <span class="tok-number">1</span> },
+    member.priv,
+    <span class="tok-fn">memberIndex</span>(circle, member.pub),
+    { proofVersion },
+  ),
+)
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> assertion = <span class="tok-fn">withCreatedAt</span>(<span class="tok-fn">aggregateEventContributions</span>(
+  circle,
+  submission,
+  contributions,
+  { proofVersion, aggregate: <span class="tok-string">'sum'</span>, contributionBounds: signatureBounds },
+))
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> result = <span class="tok-fn">verifyUseCaseAssertion</span>(slug, assertion, {
+  kind: NIP85_KINDS.EVENT,
+  subject: submission,
+  subjectTag: <span class="tok-string">'e'</span>,
+  circleId: circle.circleId,
+  minDistinctSigners: <span class="tok-number">3</span>,
+  freshAfter: assertion.created_at - <span class="tok-number">300</span>,
+  requireAggregate: <span class="tok-string">'sum'</span>,
+  contributionBounds: signatureBounds,
+})
+
+<span class="tok-comment">// After judging, one of the team chooses to claim the entry under a key of</span>
+<span class="tok-comment">// their own: they sign the same subject again with the same ring key, from a</span>
+<span class="tok-comment">// ring of that key and the key they claim under, with the contest's scope, so</span>
+<span class="tok-comment">// the signature's key image is the one the entry already holds. They publish</span>
+<span class="tok-comment">// the claim signed by the key they named. The claimant's key is a stand-in,</span>
+<span class="tok-comment">// and the claim is checked here, not published.</span>
+<span class="tok-keyword">const</span> author = team[<span class="tok-number">1</span>]
+<span class="tok-keyword">const</span> claimant = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'7a'</span>])[<span class="tok-number">0</span>]
+<span class="tok-keyword">const</span> claimCircle = <span class="tok-fn">createTrustCircle</span>([author.pub, claimant.pub], { scope })
+<span class="tok-keyword">export</span> <span class="tok-keyword">const</span> claim = <span class="tok-fn">signEvent</span>({
+  ...<span class="tok-fn">aggregateEventContributions</span>(
+    claimCircle,
+    submission,
+    [<span class="tok-fn">contributeEventAssertion</span>(claimCircle, submission, { rank: <span class="tok-number">1</span> }, author.priv, <span class="tok-fn">memberIndex</span>(claimCircle, author.pub), { proofVersion })],
+    { proofVersion, aggregate: <span class="tok-string">'sum'</span>, contributionBounds: signatureBounds },
+  ),
+  created_at: exampleNow + <span class="tok-number">30</span> * <span class="tok-number">24</span> * <span class="tok-number">60</span> * <span class="tok-number">60</span>,
+}, claimant.priv)
+
+<span class="tok-keyword">const</span> tagOf = (event: EventTemplate, name: string) =&gt; event.tags.<span class="tok-fn">find</span>(tag =&gt; tag[<span class="tok-number">0</span>] === name)?.[<span class="tok-number">1</span>]
+<span class="tok-keyword">const</span> ringOf = (event: EventTemplate) =&gt; event.tags.<span class="tok-fn">find</span>(tag =&gt; tag[<span class="tok-number">0</span>] === <span class="tok-string">'veil-ring'</span>)?.<span class="tok-fn">slice</span>(<span class="tok-number">1</span>) ?? []
+<span class="tok-keyword">const</span> keyImages = (event: EventTemplate) =&gt; event.tags.<span class="tok-fn">filter</span>(tag =&gt; tag[<span class="tok-number">0</span>] === <span class="tok-string">'veil-sig'</span>).<span class="tok-fn">map</span>(tag =&gt; tag[<span class="tok-number">2</span>])
+<span class="tok-keyword">const</span> verifies = (event: EventTemplate) =&gt;
+  <span class="tok-fn">verifyProof</span>(event, { requireProofVersion: proofVersion, requireAggregate: <span class="tok-string">'sum'</span>, contributionBounds: signatureBounds }).valid
+
+<span class="tok-comment">/**
+ * Whether a signed claim ties an accepted entry to the key that published the
+ * claim: both verify, the claim names the entry's kind and subject under the
+ * contest's scope, its ring is two keys, one from the entry's ring and the
+ * other the publisher, which is not in the entry's ring, and its one
+ * signature carries a key image the entry holds.
+ */</span>
+<span class="tok-keyword">export</span> <span class="tok-keyword">function</span> <span class="tok-fn">claimLinks</span>(entry: EventTemplate, signedClaim: SignedEvent): boolean {
+  <span class="tok-keyword">if</span> (!<span class="tok-fn">verifySignedEvent</span>(signedClaim) || !<span class="tok-fn">verifies</span>(entry) || !<span class="tok-fn">verifies</span>(signedClaim)) <span class="tok-keyword">return</span> <span class="tok-literal">false</span>
+  <span class="tok-keyword">if</span> (signedClaim.kind !== entry.kind || <span class="tok-fn">tagOf</span>(signedClaim, <span class="tok-string">'d'</span>) !== <span class="tok-fn">tagOf</span>(entry, <span class="tok-string">'d'</span>)) <span class="tok-keyword">return</span> <span class="tok-literal">false</span>
+  <span class="tok-keyword">if</span> (<span class="tok-fn">tagOf</span>(entry, <span class="tok-string">'veil-scope'</span>) !== scope || <span class="tok-fn">tagOf</span>(signedClaim, <span class="tok-string">'veil-scope'</span>) !== scope) <span class="tok-keyword">return</span> <span class="tok-literal">false</span>
+  <span class="tok-keyword">const</span> ring = <span class="tok-fn">ringOf</span>(signedClaim)
+  <span class="tok-keyword">const</span> entryRing = <span class="tok-fn">ringOf</span>(entry)
+  <span class="tok-keyword">if</span> (ring.length !== <span class="tok-number">2</span> || !ring.<span class="tok-fn">includes</span>(signedClaim.pubkey) || entryRing.<span class="tok-fn">includes</span>(signedClaim.pubkey)) <span class="tok-keyword">return</span> <span class="tok-literal">false</span>
+  <span class="tok-keyword">const</span> ringKey = ring.<span class="tok-fn">find</span>(member =&gt; member !== signedClaim.pubkey)
+  <span class="tok-keyword">if</span> (ringKey === <span class="tok-literal">undefined</span> || !entryRing.<span class="tok-fn">includes</span>(ringKey)) <span class="tok-keyword">return</span> <span class="tok-literal">false</span>
+  <span class="tok-keyword">const</span> signatures = <span class="tok-fn">keyImages</span>(signedClaim)
+  <span class="tok-keyword">return</span> signatures.length === <span class="tok-number">1</span> &amp;&amp; <span class="tok-fn">keyImages</span>(entry).<span class="tok-fn">includes</span>(signatures[<span class="tok-number">0</span>])
+}
+
+<span class="tok-keyword">if</span> (!<span class="tok-fn">claimLinks</span>(assertion, claim)) <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">`${slug}: the claim does not link to the entry`</span>)</code></pre>
+</div>
+<h2>Deployment policy</h2>
+<p>A verifier names the entrants' circle, the organiser, the submission, how long an entry stands, the one metric it accepts, and, where entries may be solo, a threshold of one, and reads the scope beside the policy:</p>
+<pre><code class="language-ts"><span class="tok-keyword">const</span> policy = <span class="tok-fn">createDeploymentPolicy</span>(CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE, {
+  acceptedCircleIds: [entrantsCircleId],
+  acceptedPublishers: [organiserPubkey],
+  expectedSubject: submissionEventId,
+  maxAgeSeconds: <span class="tok-number">60</span> * <span class="tok-number">24</span> * <span class="tok-number">60</span> * <span class="tok-number">60</span>,
+  metricPolicies: { rank: { required: <span class="tok-literal">true</span>, min: <span class="tok-number">0</span>, max: <span class="tok-number">100</span>, integer: <span class="tok-literal">true</span> } },
+  minDistinctSigners: <span class="tok-number">1</span>,
+  rejectUnknownMetrics: <span class="tok-literal">true</span>,
+})
+<span class="tok-keyword">const</span> decision = <span class="tok-fn">verifyDeploymentPolicy</span>(signedEntry, policy, { now })
+<span class="tok-keyword">const</span> accepted = decision.decision === <span class="tok-string">'accept'</span>
+  &amp;&amp; signedEntry.tags.<span class="tok-fn">some</span>(tag =&gt; tag[<span class="tok-number">0</span>] === <span class="tok-string">'veil-scope'</span> &amp;&amp; tag[<span class="tok-number">1</span>] === contestScope)</code></pre>
+<p>The worked example's three signatures meet this policy, and so would a solo entry's one. Without <code>minDistinctSigners: 1</code>, the profile's threshold of three refuses a solo entry with <code>proof.threshold_not_met</code>. A claim is not an entry: this policy refuses the worked example's claim with <code>circle.unaccepted</code>, as its ring is not the entrants' circle, and with <code>event.publisher_unaccepted</code>, as the claimant is not the organiser. An entry stands for 60 days here, through judging. <code>rejectUnknownMetrics: true</code> refuses every metric that <code>metricPolicies</code> does not name, so <code>rank</code> must be named there: set alone, it refuses the profile's own metric too. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless <code>metricPolicies</code> names it, whether or not the switch is set. The policy does not read <code>veil-scope</code>, so the check beside it does.</p>
+<h2>Claim check</h2>
+<p><code>claimLinks</code> in the worked example is the check. Run it against the copy of the entry the verifier accepted. It accepts a claim only where:</p>
+<ul><li>the claim's Nostr signature is valid, and the claim and the entry both verify with proof v2, the <code>sum</code> aggregate, and the profile's bound;</li><li>the claim names the entry's kind and subject, and both carry the contest's <code>veil-scope</code>;</li><li>the claim's ring is exactly two keys: one from the entry's ring, and the key that published the claim, which is not in the entry's ring;</li><li>the claim carries one signature, whose key image the entry holds.</li></ul>
+<p>It refuses a claim signed by an entrant who did not sign the entry, a claim under another scope or about another submission, a claim published by a key its ring does not name or by the ring key itself, a claim with a third ring key, and a claim altered after it was signed. It passes two claims of one entry that name different keys, both made with one ring key: treat those as disputed. Each member of a team claims their own signature.</p>
+<h2>What to verify</h2>
+<ul><li>The entry: strict syntax and a valid proof v2, kind 30383, with <code>d</code> and <code>e</code> equal to the submission's id, from the contest's circle with the contest's <code>veil-scope</code>, and from the organiser named in <code>acceptedPublishers</code>.</li><li><code>veil-agg</code> is <code>sum</code>, every signature is exactly 1, and <code>rank</code> matches the recomputed sum. The profile bounds each signature and requires it, so it turns away the whole proof when any signature lacks a <code>rank</code> or gives another value. A bare <code>verifyProof</code> checks that only when passed the same <code>contributionBounds</code> and <code>requireAggregate: 'sum'</code>.</li><li>The count meets the deployment's threshold, and the entry is fresh under the policy's window.</li><li>A claim: the claim check above.</li></ul>
+<h2>What this proves</h2>
+<ul><li>At least the threshold of distinct keys of the entrants' ring signed the submission event, each counted once, and the published count matches.</li><li>Proof v2 binds each signature to kind 30383 and the submission's id.</li><li>A claim that passes the check shows that the holder of a ring key that signed the entry named the claimant's key, and that the claimant published it.</li></ul>
+<h2>What not to claim</h2>
+<ul><li>Do not claim an entry's author cannot be found. A collector that sees the senders, the work's own wording, and anyone who can press the entrants can each find them.</li><li>Do not claim a claimant made the work. A claim shows that a ring key which signed the entry named the claimant: an entrant can sign, and claim, work someone else made.</li><li>Do not claim each entrant made one entry. Nothing in the proof holds an entrant to one.</li><li>Do not claim the first claim to arrive is the right one. One ring key makes every claim of its entries, and a claim's <code>created_at</code> is its publisher's.</li><li>Do not claim an author can always claim later. A lost ring key can never claim.</li></ul>
+<h2>Failure handling</h2>
+<ul><li>Reject an entry about another submission, from another circle or an unknown one, without the contest's <code>veil-scope</code>, below the threshold, with an aggregate other than <code>sum</code>, with a signature other than exactly 1, from a publisher not in <code>acceptedPublishers</code>, or stale.</li><li>Refuse a claim that fails the claim check, and treat two claims of one entry that name different keys as disputed.</li><li>If a ring key is seized or leaks, assume the entries it signed are known, and that it can claim them.</li><li>An entry nobody claims has no named author. Nobody can open a signature, the curator included.</li></ul>
+<h2>Operational requirements</h2>
+<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>A claim can be checked only against an entry signed under the contest's scope, and the deployment policy does not check the scope.</td><td>Form the circle with a scope used for this contest only, aggregate with it, and check each entry's <code>veil-scope</code> before accepting it.</td></tr><tr><td>A claim ties an entry to its claimant only where its signature was made with a ring key that signed the entry, and the claimant published it.</td><td>Run the claim check: both verify, same kind, subject, and scope, a ring of two keys with the publisher outside the entry's ring, and one signature whose key image the entry holds.</td></tr><tr><td>A claim is a choice, and it can be compelled, and a lost ring key can never claim.</td><td>Never require a claim, do not rely on an entry's cover where entrants can be made to show their keys, and tell entrants that a lost key can never claim.</td></tr><tr><td>A ring key is a receipt, and an author must keep theirs to claim.</td><td>Use a fresh random key for the contest only. An entrant who will never claim destroys theirs once judging closes; an author who keeps one guards it as a signing key.</td></tr><tr><td>A key shared or stolen can claim an entry, and the proof cannot order two claims.</td><td>Treat two claims of one entry that name different keys as disputed, and settle them by the contest's own rule.</td></tr><tr><td>Each claim narrows down who made the entries nobody has claimed.</td><td>Keep the ring well wider than the claims expected, and publish who entered only where entrants accept that.</td></tr><tr><td>A solo entry carries one signature, below the profile's threshold.</td><td>Lower <code>minDistinctSigners</code> to 1 where entries may be solo, and say so beside each entry.</td></tr><tr><td>Nothing in the proof holds an entrant to one entry.</td><td>Check one entry each outside the proof where the rules require it.</td></tr><tr><td>A judge cannot declare a conflict with an entry whose author is hidden.</td><td>Take judges' conflicts with the entrants by name before judging, check each claimant against them, and let the contest's own rule decide where a judge declared one.</td></tr><tr><td>A collector that sees who sends a submission knows who entered it, and the work can name its author.</td><td>Collect over a channel that does not show the sender, keep no record of senders, and take names and metadata out of the work.</td></tr><tr><td>Every value is public, so a second metric could single out its author.</td><td>Refuse any metric but <code>rank</code> when collecting. The profile bounds <code>rank</code> to exactly 1 and requires it.</td></tr><tr><td>The event grows with the ring's size times the signatures.</td><td>Size the ring to the event limit of the relays in use.</td></tr><tr><td>An entry goes stale five minutes after its <code>created_at</code>, while judging and claims come later.</td><td>Raise <code>maxAgeSeconds</code> to cover judging, name the organiser in <code>acceptedPublishers</code>, and check a later claim against the copy of the entry accepted.</td></tr><tr><td>A proof does not say which profile it was made for.</td><td>Give the circle member keys that no other circle uses, and publish under a key used for this profile only, named in <code>acceptedPublishers</code>.</td></tr></tbody></table></div>
+<h2>Policy choices</h2>
+<ul><li>Are solo entries allowed, with the threshold lowered to one for them?</li><li>Does a prize or credit need a claim, and how is a disputed claim settled?</li><li>Is the list of entrants published, knowing that claims narrow down the rest?</li><li>How long should entrants keep their ring keys, and who tells them what that costs?</li></ul>
+        <h2>NIP-85 kind reference</h2>
+<p>NIP-85 defines the assertion kind by the subject being scored. The kind number is part of the proof v2 context, so deployments should verify both the number and the subject hint tag.</p>
+<div class="kind-reference">
+  <div class="kind-reference-item">
+    <span>30382</span>
+    <strong>User assertion</strong>
+    <p>Nostr pubkey subjects. Subject hint: <code>p</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30383</span>
+    <strong>Event assertion</strong>
+    <p>Nostr event id subjects. Subject hint: <code>e</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30384</span>
+    <strong>Addressable event assertion</strong>
+    <p>NIP-33 address subjects. Subject hint: <code>a</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>30385</span>
+    <strong>NIP-73/external identifier assertion</strong>
+    <p>packages, relays, domains, vendors, and other identifiers. Subject hint: <code>k</code>.</p>
+  </div>
+  <div class="kind-reference-item">
+    <span>10040</span>
+    <strong>Trusted service provider declaration</strong>
+    <p>provider metadata, not a score assertion. Subject hint: <code>provider tags</code>.</p>
+  </div>
+</div>
+<p>Spec: <a href="https://nips.nostr.com/85">NIP-85 trusted assertions</a>.</p>
+        
+        <h2>Safety checks</h2>
+<p>Each canonical use-case example is also exercised by an adversarial test harness. These are the failure modes a production verifier should reject before acting on the score.</p>
+<div class="safety-grid">
+  <div class="safety-item">
+    <span>Tampered metric</span>
+    <p>Published scores must still match the signed contribution aggregate.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong subject</span>
+    <p>The d tag and subject hint must stay bound to the signed v2 proof.</p>
+  </div>
+  <div class="safety-item">
+    <span>Wrong kind</span>
+    <p>The assertion kind must match the profile and the signed v2 context.</p>
+  </div>
+  <div class="safety-item">
+    <span>Proof downgrade</span>
+    <p>New deployment profiles require proof v2.</p>
+  </div>
+  <div class="safety-item">
+    <span>Duplicate signer</span>
+    <p>Repeated key images must not increase the signer count.</p>
+  </div>
+  <div class="safety-item">
+    <span>Aggregate swap</span>
+    <p>The same signatures republished under another aggregate function, such as max, must fail the profile.</p>
+  </div>
+  <div class="safety-item">
+    <span>Insufficient threshold</span>
+    <p>Removing a signature must fail the profile threshold.</p>
+  </div>
+  <div class="safety-item">
+    <span>Stale assertion</span>
+    <p>created_at must remain inside the freshness window.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unknown circle</span>
+    <p>The circle ID must be accepted by deployment policy.</p>
+  </div>
+  <div class="safety-item">
+    <span>Unsigned policy</span>
+    <p>verifyProductionDeployment() should require a signed deployment bundle from a trusted publisher.</p>
+  </div>
+  <div class="safety-item">
+    <span>Relay mutation</span>
+    <p>Fetched event content and tags must match the Nostr signature.</p>
+  </div>
+</div>
+<p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
+        <h2>Next examples</h2>
+        <div class="next-grid">
+          <a class="next-card" href="../reference-checks/">
+            <span>Previous</span>
+            <strong>Reference checks</strong>
+          </a>
+          <a class="next-card" href="../anonymous-credential-attestation-cosigning/">
+            <span>Next</span>
+            <strong>Anonymous credential or attestation co-signing</strong>
+          </a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>nostr-veil: verifiable threshold-backed trust scores without naming the contributors.</p>
+    </div>
+  </footer>
+  <script>
+    document.querySelectorAll('[data-copy-code]').forEach((button) => {
+      const sample = button.closest('.code-sample')
+      const code = sample ? sample.querySelector('code') : null
+
+      if (!code || !navigator.clipboard) {
+        button.hidden = true
+        return
+      }
+
+      const originalLabel = button.textContent || 'Copy'
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent || '')
+          button.textContent = 'Copied'
+        } catch {
+          button.textContent = 'Unavailable'
+        }
+        window.setTimeout(() => {
+          button.textContent = originalLabel
+        }, 1400)
+      })
+    })
+  </script>
+</body>
+</html>

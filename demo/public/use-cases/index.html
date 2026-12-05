@@ -750,6 +750,7 @@
             <a href="#providers">Providers</a>
             <a href="#measurement">Measurement</a>
             <a href="#liveness">Liveness</a>
+            <a href="#judging">Judging</a>
             <a href="#future">Future profiles</a>
           </nav>
 
@@ -1946,6 +1947,99 @@
                   <div class="requirement">Requires a guard that checks the system and the minute before pinning the subject and acts on each call once, keeping that record through restarts, a pinned collector, an operator who reviews every pause, and a new ring after each call and whenever a member leaves.</div>
                   <div class="case-links">
                     <a href="./emergency-pause-calls/">Worked example</a>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <section id="judging" class="case-group">
+              <div class="group-head">
+                <h3>Judging and assessment</h3>
+                <p>Judges, markers, reviewers, and referees score or stand behind a piece of work without the proof showing which of them gave which value. A panel is small and often known, so whoever knows it can match a value to its author, and the ring cannot show that a member with a conflict stayed out. An entry judged without its author's name can be claimed later with a second signature from the same ring key.</p>
+              </div>
+              <div class="case-grid">
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Contests</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Competition and hackathon entries</h4>
+                  <p>A contest's judges score each entry in a round under published criteria, and the median is published without showing which judge gave which score. The profile pins the median, which half the judges must agree to move, rather than a trimmed mean.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / the event the organiser publishes for an entry when judging opens</span>
+                    <span>Helper: aggregateEventContributions</span>
+                  </div>
+                  <div class="requirement">Requires a round's event released when judging opens, a new event and ring for each round, declared conflicts, a published score only once well more judges than the threshold have scored, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./competition-hackathon-entries/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Marking</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Blind marking and peer assessment</h4>
+                  <p>Three markers or more mark each submission under a candidate number, a staff panel or a group of a cohort marking other groups' work, and the median goes to the examining board without showing which marker gave which mark.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / the event the school publishes for a submission when marking opens</span>
+                    <span>Helper: aggregateEventContributions</span>
+                  </div>
+                  <div class="requirement">Requires at least three markers for each submission where double marking has two, candidate numbers with no names, a cohort split so no student marks their own work, marks kept with the school, and a new event and ring for each round.</div>
+                  <div class="case-links">
+                    <a href="./blind-marking-peer-assessment/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Reviews</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Referee reports with a proven reviewer pool</h4>
+                  <p>A reviewer signs their report with a ring of the round's whole reviewer pool, so readers can check that it came from the pool without learning who wrote it. The chair, which assigned the paper, still knows.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / report event id</span>
+                    <span>Helper: aggregateEventContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a ring of the whole pool, not a paper's reviewers, assignments kept within the committee, a threshold of one for reports written alone, reports published by the chair after the decision, and a fresh key for each round.</div>
+                  <div class="case-links">
+                    <a href="./referee-reports-reviewer-pool/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">References</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Reference checks</h4>
+                  <p>Referees the candidate nominated say whether they would recommend the candidate for a role, and the employer gets the median without showing which referee gave which answer. The candidate knows every referee, so a value hides only among them.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30382 / the candidate's key, outside the ring</span>
+                    <span>Helper: aggregateContributions</span>
+                  </div>
+                  <div class="requirement">Requires at least five referees reached by the employer itself, a threshold of four, a ring formed for the check without the candidate's key, and a score handed privately to the employer that asked.</div>
+                  <div class="case-links">
+                    <a href="./reference-checks/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Claims</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Anonymous entries, claimable later</h4>
+                  <p>Entrants to a contest, a blind audition, or a bounty programme stand behind their submissions from a ring of the entrants, so the work is judged without a name, and an author who keeps their ring key can later prove an entry was theirs, if they choose.</p>
+                  <div class="case-meta">
+                    <span>NIP-85 kind 30383 / submission event id, from a circle with the contest's scope</span>
+                    <span>Helper: aggregateEventContributions, sum</span>
+                  </div>
+                  <div class="requirement">Requires a scope used for this contest only, checked on every entry, the claim check, a fresh ring key each entrant guards if they may claim, a threshold of one where entries may be solo, and collection that does not show the sender.</div>
+                  <div class="case-links">
+                    <a href="./claimable-anonymous-entries/">Worked example</a>
                   </div>
                 </article>
               </div>

@@ -240,9 +240,10 @@ circle, pubkey-backed trade reputation, customer scores for a DVM or paid API
 with a Nostr service key, counts of concerns about a maintainer's or a
 release-signing key, misconduct reports about a person, freelancers' scores
 of a client who posts jobs and bounties, members' scores of a community
-moderator or admin, and teammates' peer bonus scores of one another by the
+moderator or admin, teammates' peer bonus scores of one another by the
 fresh key each enrolled in the ring that scores them, for which the verifier
-sets one signature aside. Use
+sets one signature aside, and the answers of referees a candidate nominated,
+by the candidate's key outside the ring. Use
 `aggregateEventContributions` for event and claim verification, vulnerability
 confirmation on a private advisory event id before disclosure, review of model
 weights, data sets, and firmware images through their NIP-94 file metadata
@@ -251,8 +252,13 @@ petitions and open letters, co-signed advisories and statements, leaked
 statements, multi-source confirmation of a claim, and field confirmations of an
 incident report, implementers' stances on a protocol proposal sent as a
 NIP-34 patch or pull request, evaluator panels' scores for a model output by the
-id of the event that carries it, such as a NIP-90 job result, and an agent
-fleet's flags on an event. Use `aggregateAddressableContributions` for
+id of the event that carries it, such as a NIP-90 job result, an agent
+fleet's flags on an event, contest judges' scores of an entry and markers'
+marks of a submission, by the event the organiser or the school publishes for
+it when judging or marking opens, counts of a reviewer pool's keys that stand
+behind a referee report, and counts of entrant keys that stand behind a
+submission judged without its author's name, which its author can later claim
+with a second signature from the same ring key under the contest's scope. Use `aggregateAddressableContributions` for
 long-form review, research, proposals, lists, labeler profiles, client apps by
 NIP-89 handler record, NIP-99 classified listings, NIP-72 moderated
 communities, NIP-54 wiki entries and their competing forks, NIP-52 calendars
@@ -320,7 +326,15 @@ is which member stopped. A contribution signs no time, so
 each periodic subject ends with an opening value the curator publishes only
 once the period opens, and a pause call's subject carries the minute it
 opened, which the pause guard checks before it pins the subject. A canary
-shows what members signed, not that no order was served.
+shows what members signed, not that no order was served. The judging and
+assessment profiles take a small panel that is often known, so every value
+stays visible to whoever knows it, the ring cannot show that a member with a
+conflict stayed out, and marking asks for three markers where double marking
+has two. A claim of an anonymous entry is a second signature on the same
+subject with the same ring key, from a ring of that key and the claimant's,
+under the scope the entrants' circle was formed with, so its key image matches
+the entry's: it is the author's choice, can be compelled, and is impossible
+once the ring key is lost.
 Verifier and issuer legitimacy profiles answer "who verifies the verifier?" by
 scoring a method-scoped subject such as
 `verifier:proof-of-person:in-person:<pubkey>` before a community accepts

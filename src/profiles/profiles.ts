@@ -4416,6 +4416,452 @@ export const EMERGENCY_PAUSE_CALLS_PROFILE = profile({
   }),
 })
 
+/**
+ * The judging and assessment profiles: judges, markers, reviewers, and
+ * referees score or stand behind a piece of work, or a person, from a panel
+ * that is small and often known, so whoever knows it, and how each member
+ * sees the work, can match a value to its author.
+ */
+const panelKnownControl = {
+  risk: 'A panel of judges, markers, or referees is small and often published, so a median over a few scores can be matched to its authors by anyone who knows the panel.',
+  control: 'Publish a score only once well more members have scored than the threshold, and treat every value as visible to whoever knows the panel: coarse steps hide a value only from those who do not know the facts behind it.',
+}
+
+/** The ring hides which member scored, so a recusal is a record kept outside the proof. */
+const conflictControl = {
+  risk: 'The ring hides which member gave which score, a member with a conflict of interest included, so the proof cannot show that a member recused.',
+  control: 'Have each member declare their conflicts before scoring opens and score no subject they declared a conflict with, and record each recusal outside the proof. Where a recusal must be shown, form that subject\'s ring without the member, from keys used in that ring only.',
+}
+
+/** A score of a piece of work can read as a judgement of whoever made it. */
+const workOpinionControl = {
+  risk: 'A score of an entry or a submission can read as a judgement of whoever made it, and is personal data where that is an identifiable person.',
+  control: 'Present the score as the panel\'s opinion, not a finding. Keep the evidence behind it and any appeal in a governed process, publish on public relays only where that process decides to, and give whoever made the work a route to respond.',
+}
+
+/** Five coarse steps, which the collector holds each score to, as the bound checks only the range. */
+const fiveStepMetricControl = {
+  risk: 'Every contributed value is public and the profile\'s bound checks only the range, so a second metric, or a rank between the steps such as 37, can single out its author, and shows whoever told a member which value to give whether they gave it.',
+  control: 'Refuse a contribution that carries any metric but rank, or any rank but 0, 25, 50, 75, or 100, when collecting. The profile verifier refuses an assertion that holds a signed metric the profile does not list, unless the deployment policy names it in metricPolicies.',
+}
+
+/**
+ * The judges of a contest, such as a hackathon, score each entry in a round
+ * under the criteria the contest publishes, by the id of an event the
+ * organiser publishes for the entry when the round's judging opens, and the
+ * median is published. Contests often take a trimmed mean, which drops the
+ * highest and lowest scores; that is a custom aggregate, which every verifier
+ * must be given as code, so the profile pins the median, which half the
+ * judges must agree to move.
+ */
+export const COMPETITION_HACKATHON_ENTRIES_PROFILE = profile({
+  id: 'competition-hackathon-entries',
+  title: 'Competition and hackathon entries',
+  group: 'Judging and assessment',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'The judge\'s score of the entry under the criteria the contest publishes, in coarse steps because every contributed value is public: 100 outstanding, 75 strong, 50 sound, 25 weak, 0 does not meet the criteria. The published rank is the median of the scores.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the round\'s event for the entry the verifier asked about, and treat the median as the panel\'s opinion of the entry in that round, not as a finding about whoever made it.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted judging panel scored the same round event for an entry, and the published rank is the median of the scores they signed.',
+    ],
+    proofLimitations: [
+      'It does not show the entry is good, or the result fair: the median is the opinion of the judges who scored it.',
+      'It does not show that a judge with a conflict of interest stayed out: the ring hides which judge gave which score.',
+      'It does not show that the judges scored after judging opened, or that they read the entry: a contribution signs no time, so that rests on the organiser keeping the round\'s event back until then.',
+      'It does not hide who scored from an entrant who knows the panel and how each judge sees its work, where few judges scored: coarse steps hide a value only from those who do not know the facts behind it.',
+      'It does not hide who scored when every member of the ring scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Rank entries by their medians beside the number of judges who scored each, publish the criteria and the declared conflicts, and settle ties and appeals by the contest\'s own rules.',
+    ],
+    requiredControls: [
+      {
+        risk: 'An entry\'s own event id is known from the moment it is posted, and a contribution signs no time, so a judge could sign a score before judging opens.',
+        control: 'Have the organiser publish, when a round\'s judging opens, one event for each entry in the round, holding the entry\'s own event id or the hash of its files, which each entrant can check, and a value drawn at random, so that nobody can know the event\'s id before then. Judges score that event. That the organiser kept it back until judging opened is the organiser\'s promise.',
+      },
+      {
+        risk: 'The subject is an event id, so a score of another entry, or of another round\'s event for the same entry, passes the format check.',
+        control: 'Pin the id of the round\'s event for the entry the verifier asks about as the expected subject, and judge each round under a new event and a new ring.',
+      },
+      panelKnownControl,
+      conflictControl,
+      {
+        risk: 'Entrants and sponsors can lobby or retaliate against a judge they can tie to a score, and a judge\'s notes can show who wrote them.',
+        control: 'Publish the panel and the criteria, not which judge scored which entry, and keep the judges\' notes out of the assertion.',
+      },
+      separateValuesControl,
+      workOpinionControl,
+      scorerKeyControl,
+      fiveStepMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Markers mark each submission to an assessment, by the id of an event the
+ * school publishes for it, under a candidate number with no name, when a
+ * round of marking opens, and the median is published. Double marking has
+ * two markers, below the threshold of three, so at least three mark each
+ * submission: a staff panel, or a group of a cohort marking other groups'
+ * work. A mark is personal data about the student.
+ */
+export const BLIND_MARKING_PEER_ASSESSMENT_PROFILE = profile({
+  id: 'blind-marking-peer-assessment',
+  title: 'Blind marking and peer assessment',
+  group: 'Judging and assessment',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'The band the submission falls in under the marking scheme the course publishes, from the marker\'s own reading, in coarse steps because every contributed value is public: 100 excellent, 75 good, 50 satisfactory, 25 weak, 0 fail. The published rank is the median of the marks.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Reject an assertion whose subject is not the marking event for the submission and round the verifier asked about, and treat the median as the markers\' opinion, one input to the mark the examining board confirms.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the accepted marking ring marked the same marking event, and the published rank is the median of the marks they signed.',
+    ],
+    proofLimitations: [
+      'It does not show the mark is right, or that the markers marked independently: the median is the opinion of the markers who marked.',
+      'It does not show which marker gave which mark, so a marker cannot be asked to explain their own mark unless they choose to say.',
+      'It does not show that a marker with a conflict of interest stayed out, that no student marked their own work, or that markers did not agree to lift one another\'s friends: that rests on how rings are formed and submissions shared out.',
+      'It does not hide who marked from a student or a module leader who knows the markers and how each marks, where few marked: coarse steps hide a value only from those who do not know the facts behind it.',
+      'It does not hide who marked when every member of the ring marks, or from a collector that knows who sent each mark.',
+    ],
+    recommendedActions: [
+      'Hand each median and its number of marks to the examining board with the marking scheme, moderate a sample as the course\'s rules require, and confirm marks there, never on the median alone.',
+    ],
+    requiredControls: [
+      {
+        risk: 'Double marking has two markers, below the profile\'s threshold of three, and each of two markers can read the other\'s mark from the pair.',
+        control: 'Have at least three markers mark each submission, which is half as much marking again as double marking, and settle a wide spread by marking again in a new round, not by asking who gave which mark.',
+      },
+      {
+        risk: 'The subject is an event id, so a mark of another submission, or of another round\'s event for the same submission, passes the format check.',
+        control: 'Have the school publish, when a round of marking opens, one event for each submission, holding its candidate number, the hash of the submitted file, and a value drawn at random, so that nobody can know its id before then. Markers mark that event, a verifier pins it as the expected subject, and each round of marking has a new event and a new ring.',
+      },
+      {
+        risk: 'A marker who learns whose submission it is no longer marks blind, and a name in the marking event or the file shows it.',
+        control: 'Put only the candidate number in the marking event, keep the list of whose number is whose with the school, out of the markers\' reach, and take names out of the files.',
+      },
+      {
+        risk: 'In peer assessment the markers are the cohort, so a student could mark their own submission, and the verifier cannot tell, as the subject is an event.',
+        control: 'Split the cohort into groups, form a ring of fresh keys for each group, and give each group only other groups\' submissions to mark, so that no student is in the ring that marks their own work.',
+      },
+      {
+        risk: 'A key image stops a marker marking one submission twice, not marking every friend\'s submission high, and markers can agree to lift one another.',
+        control: 'Share submissions out at random among the markers of a ring, keep the share-out from the students until marks are confirmed, and moderate a sample.',
+      },
+      panelKnownControl,
+      conflictControl,
+      separateValuesControl,
+      workOpinionControl,
+      scorerKeyControl,
+      fiveStepMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * A reviewer on a programme committee or an editorial board signs their
+ * report on a paper with the ring of the round's reviewer pool, so readers
+ * can check that it came from the pool without learning who wrote it. The
+ * count is the number of pool keys that stand behind the report: one for a
+ * report a reviewer writes alone, more for one the paper's reviewers write
+ * together.
+ */
+export const REFEREE_REPORTS_REVIEWER_POOL_PROFILE = profile({
+  id: 'referee-reports-reviewer-pool',
+  title: 'Referee reports with a proven reviewer pool',
+  group: 'Judging and assessment',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of pool keys, so the profile pins sum and bounds each signature to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of pool keys that stand behind the report: a reviewer who wrote it, alone or with others, contributes exactly 1, and the sum is the number of distinct pool keys that signed. Bounded to 0-100 by rank validation.',
+      direction: 'count',
+      contribution: yesOnly,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the proof as showing that keys of the round\'s reviewer pool signed the report, not who wrote it, that its writers had the paper, or that the report is right.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys of the accepted reviewer pool signed the same report event, and the published count matches their signatures.',
+      'Each signature is exactly 1, so the published count equals the number of distinct pool keys that signed.',
+    ],
+    proofLimitations: [
+      'It does not show who wrote the report, that its writer had the paper, or that the report is right: any key of the pool can sign any report.',
+      'It does not hide the writer from the chair, who assigned the paper and received the report, or from anyone who knows which reviewers had the paper: the ring hides them only among the pool.',
+      'It does not show that a reviewer with a conflict of interest stayed out: the ring hides which key signed.',
+      'It does not hide a writer whose wording, expertise, or sources point to them, and a reviewer who did not sign a report can prove it.',
+      'It does not hide who signed from a collector that knows who sent each signature.',
+    ],
+    recommendedActions: [
+      'Publish each report beside its count and the pool it came from, as its writers\' opinion of the paper, and keep decisions, responses, and appeals in the venue\'s own process.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The proof names the report only by its event id, while readers are shown its text.',
+        control: 'Fetch the report event, check that its id is the subject and its signature is valid, check that it names the paper and the round, and show readers that event, not a copy or an edited version.',
+      },
+      {
+        risk: 'A report a reviewer writes alone carries one signature, below the profile\'s threshold of three, and one signature is one pool key\'s word.',
+        control: 'Lower minDistinctSigners to 1 in the deployment policy for reports written alone, say so beside each report, and keep the threshold of three for a report the paper\'s reviewers write together.',
+      },
+      {
+        risk: 'The chair assigns papers and receives reports, so it knows who wrote each one, and anyone who knows which reviewers had a paper can narrow its reports to those few.',
+        control: 'Form the ring from the whole pool for the round, not from a paper\'s reviewers, and keep paper assignments within the committee.',
+      },
+      {
+        risk: 'The ring hides which pool key signed, a reviewer with a conflict of interest included, so the proof cannot show that a conflicted reviewer stayed out, and any key of the pool can sign any report.',
+        control: 'Take conflict declarations before assigning papers, assign no paper to a reviewer with a declared conflict, and publish only reports the chair received from a paper\'s assigned reviewers, under a key named in acceptedPublishers.',
+      },
+      {
+        risk: 'A report\'s wording, expertise, and sources can point to its writer whatever the ring hides, and a paper\'s authors can retaliate against a writer they identify.',
+        control: 'Have reviewers keep names, citations of their own work, and phrases they are known for out of a report, and publish reports only after the venue\'s decision.',
+      },
+      {
+        risk: 'A ring key is a receipt: a reviewer who did not sign a report can prove it, and a key seized later shows which reports it signed, so whoever can press every reviewer in the pool can find who signed. Nobody can check that a key was destroyed, and one derived from a key the member keeps can be derived again.',
+        control: 'Have each reviewer enrol a fresh random key for the round\'s pool, not one derived from a key they keep, form a new pool ring for each round, and have reviewers destroy their keys once the round\'s reports are published. Destroying keys protects those who signed only while those who did not destroy theirs too, as a member who keeps one can clear themselves and narrow down the rest. Do not rely on the proof where reviewers can be made to show their keys.',
+      },
+      {
+        risk: 'One ring signs many reports in a round, and a collector that receives a reviewer\'s signatures together, or sees who sends each, can link them.',
+        control: 'Collect signatures through the chair, which already knows who wrote each report, over a channel no one else can watch, and keep no record of them outside the review system.',
+      },
+      {
+        risk: 'A report is its writers\' opinion of a paper and can read as a judgement of its authors, who are identifiable people.',
+        control: 'Present a report as its writers\' opinion, not a finding, publish it with the venue\'s decision and the authors\' response where the venue takes one, and keep appeals in the venue\'s own process.',
+      },
+      periodMetricControl,
+      countSizeControl,
+      {
+        risk: 'Under the profile\'s 300-second window a report\'s count goes stale five minutes after its created_at, and a NIP-40 expiration bounds its life only while the publisher is pinned, as the circle does not sign the tag.',
+        control: 'Raise maxAgeSeconds in the deployment policy to how long a report should stand, such as while the review is open to readers, and name the chair\'s publishing key in acceptedPublishers.',
+      },
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Referees a candidate nominated score the candidate for a prospective
+ * employer, by the candidate's own key, from a ring formed for that check of
+ * fresh keys the referees enrol, with the candidate's key outside it. The
+ * candidate knows every referee in the ring, so the proof hides only which of
+ * them gave which value.
+ */
+export const REFERENCE_CHECKS_PROFILE = profile({
+  id: 'reference-checks',
+  title: 'Reference checks',
+  group: 'Judging and assessment',
+  status: 'supported',
+  kind: NIP85_KINDS.USER,
+  subjectTag: 'p',
+  subjectFormats: ['pubkey'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Whether the referee, from their own work with the candidate, would recommend the candidate for the role the check names, in coarse steps because every contributed value is public: 100 would recommend, 50 would with reservations, 0 would not. The published rank is the median of the scores.',
+      direction: 'higher-is-better',
+      contribution: roleScore,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat the median as the opinion of referees the candidate chose, for one role, one input to a hiring decision that hears the candidate, not a finding about them.',
+  ],
+  ...safety({
+    proofClaims: [
+      'A threshold of distinct members of the ring formed for the check scored the same candidate key, with one signature set aside from the count where that key is a ring member, as it may be the candidate\'s own.',
+    ],
+    proofLimitations: [
+      'It does not show how the candidate works: the score is the opinion of referees the candidate chose.',
+      'It does not show the referees are different people who worked with the candidate: that rests on the employer\'s checks before it took their keys.',
+      'It does not hide from the candidate who could have scored: the candidate nominated every referee in the ring, so a value hides only among them, and a candidate who knows which referee had cause to give it can match it.',
+      'It does not set a signature aside for a ring key the candidate holds under another name: the verifier looks for the candidate\'s own key in the ring, and cannot tell which fresh key is whose.',
+      'It does not hide who scored when every referee scores, or from a collector that knows who sent each score.',
+    ],
+    recommendedActions: [
+      'Read the median beside the number of referees who scored, hear the candidate before acting on a low value, and never decide on the score alone.',
+    ],
+    requiredControls: [
+      roleOpinionControl,
+      {
+        risk: 'The candidate nominated every referee in the ring, so a value hides only among those it named, the count shows how many of them scored, and a candidate who knows which referee had cause to give a low value can match it.',
+        control: 'Ask for at least five referees, as with three each value hides among only three people the candidate chose, and read a score only once at least four have scored.',
+      },
+      panelKnownControl,
+      {
+        risk: 'The candidate chooses the referees, so it can nominate friends, or keys it holds itself under other names, and the verifier sets no signature aside for a fresh key the candidate holds.',
+        control: 'Have the employer, not the candidate, reach each referee through an organisation where they worked with the candidate, ask how each knows the candidate, check that each is a different person, and take each referee\'s fresh key from the referee.',
+      },
+      {
+        risk: 'The profile reports whether the candidate\'s own key is in the ring, and sets one signature aside where it is, as it may be the candidate\'s own.',
+        control: 'Keep the candidate\'s key out of the ring, check that proof.subjectInRing is false, and treat a check whose ring holds the candidate\'s key as formed wrongly.',
+      },
+      subjectRingControl,
+      scorerKeyControl,
+      {
+        risk: 'A score of a candidate\'s key is personal data that could follow them to every later employer, and a publisher\'s next check of the same candidate replaces its last one on relays.',
+        control: 'Hand each check\'s assertion to the employer that asked for it over a private channel rather than a public relay, and keep it with the hiring decision it was for.',
+      },
+      stepsMetricControl,
+      roleFreshnessControl,
+      publicRingControl,
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
+/**
+ * Entrants to a contest, a blind audition, or a bounty programme stand behind
+ * their own submissions with a ring of the entrants' fresh keys, so that each
+ * submission is judged without its author's name. The circle carries a scope
+ * of the contest's own, so an author who keeps their ring key can later claim
+ * a submission with a second signature on the same subject, from a ring of
+ * that key and the key they claim under, whose key image matches the first.
+ */
+export const CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE = profile({
+  id: 'claimable-anonymous-entries',
+  title: 'Anonymous entries, claimable later',
+  group: 'Judging and assessment',
+  status: 'supported',
+  kind: NIP85_KINDS.EVENT,
+  subjectTag: 'e',
+  subjectFormats: ['event'],
+  proofVersion: 'v2',
+  minDistinctSigners: 3,
+  maxAgeSeconds: 300,
+  // A count of entrant keys, so the profile pins sum and bounds each signature to exactly 1
+  aggregate: 'sum',
+  metrics: [
+    {
+      name: 'rank',
+      meaning: 'Count of entrant keys that stand behind the submission: each entrant who made it contributes exactly 1, and the sum is the number of distinct entrant keys that signed, one for a solo entry. Bounded to 0-100 by rank validation.',
+      direction: 'count',
+      contribution: yesOnly,
+    },
+  ],
+  failurePolicy: [
+    ...commonFailurePolicy,
+    'Treat an entry as signed by keys of the entrants\' ring, not by a named author, and a claim as the holder of one of those keys naming another key, not as proof of who made the work.',
+  ],
+  ...safety({
+    proofClaims: [
+      'At least the threshold of distinct keys of the accepted entrants\' ring signed the same submission event, and the published count matches their signatures.',
+      'Each signature is exactly 1, so the published count equals the number of distinct entrant keys that signed.',
+    ],
+    proofLimitations: [
+      'It does not show who made the work: a claim shows that a ring key which signed the entry named another key, and an entrant can sign, and claim, work that someone else made.',
+      'It does not hold an entrant to one entry: a key image stops one key signing a submission twice, not signing several.',
+      'It does not hide the author from anyone who can make the entrants show their keys: the author can be made to claim, and an entrant who did not sign can prove it.',
+      'It does not let anyone claim without the ring key: a lost key can never claim, and whoever holds the key can claim in the author\'s place.',
+      'It does not order two claims of one entry: one ring key makes both, and a claim\'s created_at is its publisher\'s.',
+      'It does not hide the author from a collector that knows who sent the submission or its signature, or from the work\'s own wording, metadata, or timing.',
+    ],
+    recommendedActions: [
+      'Judge each entry without its author\'s name, show it as from the entrants\' ring, and give credit or a prize only on a claim that passes the claim check, under the contest\'s own rules.',
+    ],
+    requiredControls: [
+      {
+        risk: 'The proof names the submission only by its event id, while the judges are shown its content.',
+        control: 'Post each submission under a throwaway key, fetch the submission event, check that its id is the subject and its signature is valid, and show the judges that event, not a copy.',
+      },
+      {
+        risk: 'A claim can be checked only against an entry signed under the contest\'s scope, and the deployment policy does not check the scope.',
+        control: 'Form the entrants\' circle with a scope used for this contest only, aggregate with that circle, which refuses a contribution signed under any other, and check that an entry\'s veil-scope is the contest\'s before accepting it.',
+      },
+      {
+        risk: 'A claim ties an entry to its claimant only where its one signature was made with a ring key that signed the entry, and the claimant published it.',
+        control: 'Accept a claim only where it verifies with proof v2, the sum aggregate, and the profile\'s bound, names the entry\'s kind and subject under the contest\'s scope, has a ring of exactly two keys, one from the entry\'s ring and the other the key that published the claim, which is not in the entry\'s ring, and carries one signature, whose key image the entry holds.',
+      },
+      {
+        risk: 'A claim is a choice the author makes, and anyone who can press the author can make them claim, or make an entrant who did not sign prove it, while a lost ring key can never claim.',
+        control: 'Never require a claim, do not rely on an entry\'s cover where entrants can be made to show their keys, and tell entrants before they enter that a lost ring key can never claim.',
+      },
+      {
+        risk: 'A ring key is a receipt: whoever holds an entrant\'s key can show which entries it signed, or that it signed none, and an author must keep theirs to claim. Nobody can check that a key was destroyed, and one derived from a key the member keeps can be derived again.',
+        control: 'Have each entrant sign with a fresh random key enrolled for the contest only, not one derived from a key they keep. An entrant who will never claim can destroy theirs once judging closes, which protects them only while the others do too, as an entrant who keeps one can clear themselves and narrow down the rest. An author who keeps theirs to claim later keeps a receipt that anyone who seizes it, or can press them, can use, so guard it as a signing key.',
+      },
+      {
+        risk: 'Whoever holds a ring key can claim its entries, so a key shared or stolen can claim an entry for someone else, and the proof cannot order two claims of one entry.',
+        control: 'Treat two claims of one entry that name different keys as disputed, as one ring key made both, and settle them by the contest\'s own rule, outside the proof.',
+      },
+      {
+        risk: 'Each claim shows which ring key is the claimant\'s, which narrows down who made the entries nobody has claimed.',
+        control: 'Keep the ring well wider than the claims expected, and publish who entered only where entrants accept that each claim narrows down the rest.',
+      },
+      {
+        risk: 'A solo entry carries one signature, below the profile\'s threshold of three.',
+        control: 'Lower minDistinctSigners to 1 in the deployment policy where entries may be solo, and say so beside each entry: one signature shows that one key of the ring stands behind it, and no more.',
+      },
+      {
+        risk: 'A key image stops one key signing a submission twice, not signing several, so nothing in the proof holds an entrant to one entry.',
+        control: 'Where the rules allow one entry each, check it outside the proof, such as when prizes are claimed, and do not read the number of entries as the number of entrants.',
+      },
+      {
+        risk: 'A collector that sees who sends a submission or a signature knows who entered it, and the work\'s wording, metadata, or timing can name its author.',
+        control: 'Take submissions and signatures over a channel that does not show the sender, keep no record of senders, network addresses, or arrival times, and take names and metadata out of the work.',
+      },
+      periodMetricControl,
+      countSizeControl,
+      {
+        risk: 'Under the profile\'s 300-second window an entry goes stale five minutes after its created_at, while judging, and any claim, come later.',
+        control: 'Raise maxAgeSeconds in the deployment policy to cover judging, name the organiser\'s key in acceptedPublishers, keep a copy of each entry as accepted, and check a later claim against that copy.',
+      },
+      rolesOwnCircleControl,
+    ],
+  }),
+})
+
 export const USE_CASE_PROFILES = [
   USER_REPUTATION_ABUSE_REPORTING_PROFILE,
   PRIVACY_PRESERVING_ONBOARDING_PROFILE,
@@ -4484,6 +4930,11 @@ export const USE_CASE_PROFILES = [
   CIRCLE_LIVENESS_PROFILE,
   CONFIDENCE_RENEWALS_PROFILE,
   EMERGENCY_PAUSE_CALLS_PROFILE,
+  COMPETITION_HACKATHON_ENTRIES_PROFILE,
+  BLIND_MARKING_PEER_ASSESSMENT_PROFILE,
+  REFEREE_REPORTS_REVIEWER_POOL_PROFILE,
+  REFERENCE_CHECKS_PROFILE,
+  CLAIMABLE_ANONYMOUS_ENTRIES_PROFILE,
 ] as const satisfies readonly UseCaseProfile[]
 
 export const USE_CASE_PROFILE_BY_ID = Object.freeze(
