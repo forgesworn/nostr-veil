@@ -41,6 +41,7 @@ const LIMIT_FIELDS = [
   'maxMetricNameLength',
   'maxTagCount',
   'maxSubjectLength',
+  'maxSignatureWork',
 ] as const
 
 /** The limits with every field set, as the verifiers apply them. */
@@ -80,6 +81,9 @@ export function resolveLimits(defaults: VerifyLimits, override?: Partial<VerifyL
     maxMetricNameLength: pick('maxMetricNameLength'),
     maxTagCount: given.maxTagCount === undefined ? derivedTagCount : given.maxTagCount as number,
     maxSubjectLength: pick('maxSubjectLength'),
+    maxSignatureWork: given.maxSignatureWork === undefined
+      ? (optionalField(defaults, 'maxSignatureWork') as number | undefined) ?? Infinity
+      : given.maxSignatureWork as number,
   }
 }
 
@@ -97,6 +101,11 @@ export function limitsProblem(limits: ResolvedLimits): string | undefined {
   // The derived tag count is malformed only where the ring or metric limit is, which is named first
   const field = LIMIT_FIELDS.find(name => !isLimit(limits[name]))
   return field === undefined ? undefined : `limits.${field} must be a non-negative number`
+}
+
+export function signatureWorkProblem(ringSize: number, signatureCount: number, limits: ResolvedLimits): string | undefined {
+  const work = ringSize * signatureCount
+  if (work > limits.maxSignatureWork) return `Proof signature work ${work} exceeds the limit of ${limits.maxSignatureWork}`
 }
 
 /**

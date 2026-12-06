@@ -1,5 +1,5 @@
 import { lsagVerify, hasDuplicateKeyImage } from '@forgesworn/ring-sig'
-import { DEFAULT_VERIFY_LIMITS, eventLimitExcess, givenLimits, limitExcessText, limitsProblem, resolveLimits } from './limits.js'
+import { DEFAULT_VERIFY_LIMITS, eventLimitExcess, givenLimits, limitExcessText, limitsProblem, resolveLimits, signatureWorkProblem } from './limits.js'
 import type { ResolvedLimits } from './limits.js'
 import { isReadableTag, shown } from '../nip85/shape.js'
 import { field, optionalField } from '../field.js'
@@ -71,6 +71,8 @@ export interface VerifyLimits {
    * election id holds the subject and is itself limited to 512 bytes.
    */
   maxSubjectLength?: number
+  /** Per-proof ceiling on ring size times the number of signature tags. */
+  maxSignatureWork?: number
 }
 
 // Defined beside the other limit helpers, where the aggregators read it too
@@ -718,6 +720,11 @@ export function verifyProof(event: {
   // Cap sig tags at ring size -- legitimate events cannot have more sigs than members
   if (sigTags.length > ring.length) {
     errors.push(`Too many veil-sig tags (${sigTags.length}) for ring of size ${ring.length}`)
+    return failure(errors, { circleSize, threshold, subjectInRing })
+  }
+  const workProblem = signatureWorkProblem(ring.length, sigTags.length, limits)
+  if (workProblem !== undefined) {
+    errors.push(workProblem)
     return failure(errors, { circleSize, threshold, subjectInRing })
   }
 

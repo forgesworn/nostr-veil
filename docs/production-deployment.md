@@ -462,6 +462,19 @@ A production verifier should reject, or move to manual review, when:
 
 ## Operational controls
 
+Bound the size of incoming events at your transport and choose a signature
+verification budget for the devices that consume them. Pass
+`limits.maxSignatureWork` to your verifier to bound ring members times
+signature tags per proof. Use a worker for interactive browser verification
+and bound concurrent requests or batches at the application boundary.
+
+On a Pixel 10 Pro XL running Vanadium, three valid proof runs per size gave
+median worker round-trip times of 127 ms for 5 members and 3 signers,
+1.7 seconds for 25 members and 10 signers, and 4.4 seconds for 25 members and
+25 signers. The respective JSON event sizes were 4,407, 27,676 and 65,791 bytes.
+Measure your expected proof sizes on the slowest supported device before
+choosing the limit.
+
 These checks do not replace governance. Keep a separate policy for circle
 admission, rotation, revocation, evidence handling, appeals, and incident
 response. See [circle governance](./circle-governance.md).

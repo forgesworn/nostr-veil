@@ -15,6 +15,39 @@ const contributions = keys.map((key, i) =>
 const sound = aggregateContributions(circle, subject, contributions, { proofVersion: 'v2' })
 const withTags = (count: number) => ({ ...sound, tags: [...sound.tags, ...Array.from({ length: count - sound.tags.length }, () => ['t', 'x'])] })
 
+describe('the signature verification work budget', () => {
+  const error = 'Proof signature work 9 exceeds the limit of 8'
+
+  it('accepts the budget exactly and preserves verification when it is unset', () => {
+    expect(verifyProof(sound).valid).toBe(true)
+    expect(verifyProof(sound, { limits: { maxSignatureWork: 9 } }).valid).toBe(true)
+    const limited = verifyProof(sound, { limits: { maxSignatureWork: 8 } })
+    expect(limited.errors).toEqual([error])
+    expect(limited.distinctSigners).toBe(0)
+  })
+
+  it('checks the budget before parsing the signatures and after the circle pin', () => {
+    const unreadable = {
+      ...sound,
+      tags: sound.tags.map(tag => tag[0] === 'veil-sig' ? [tag[0], 'unreadable', tag[2]] : tag),
+    }
+    expect(verifyProof(unreadable, { limits: { maxSignatureWork: 8 } }).errors).toEqual([error])
+    expect(verifyProof(unreadable, {
+      limits: { maxSignatureWork: 8 },
+      acceptedCircleIds: ['00'.repeat(32)],
+    }).errors).toEqual(['Circle is not accepted'])
+  })
+
+  it('applies the same budget to callers that pass limits to the aggregator', () => {
+    expect(() => aggregateContributions(circle, subject, contributions, {
+      proofVersion: 'v2', limits: { maxSignatureWork: 8 },
+    })).toThrow(error)
+    expect(aggregateContributions(circle, subject, contributions, {
+      proofVersion: 'v2', limits: { maxSignatureWork: 9 },
+    })).toEqual(sound)
+  })
+})
+
 describe('the number of tags', () => {
   it('turns away an event with more tags than the limit, before reading them', () => {
     const proof = verifyProof(withTags(1_201))
@@ -97,6 +130,7 @@ describe('the length of the subject', () => {
 
 describe('a limit that is not a limit', () => {
   it.each([
+    ['maxSignatureWork', Number.NaN], ['maxSignatureWork', '8'], ['maxSignatureWork', -1], ['maxSignatureWork', null],
     ['maxTagCount', Number.NaN], ['maxTagCount', 'abc'], ['maxTagCount', -1], ['maxTagCount', null],
     ['maxSubjectLength', Number.NaN], ['maxSubjectLength', '600'], ['maxSubjectLength', -1], ['maxSubjectLength', Number.NEGATIVE_INFINITY],
     // null is not left out: it is a value, and not a limit

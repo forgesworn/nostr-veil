@@ -8,7 +8,7 @@ import { fromNsec, derive } from 'nsec-tree/core'
 import { journalists } from '../data/journalists.js'
 import { Tip } from '../components/Tooltip.js'
 import { useRelay } from '../components/RelayProvider.js'
-import type { useVeilFlow } from '../hooks/useVeilFlow.js'
+import { CONTRIBUTOR_COUNT, type useVeilFlow } from '../hooks/useVeilFlow.js'
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
 
@@ -17,14 +17,14 @@ interface Step {
   status: 'pending' | 'running' | 'done' | 'error'
 }
 
-async function verifyInWorker(event: EventTemplate, circleId: string): Promise<ProofVerification> {
+async function verifyInWorker(event: EventTemplate, circleId: string, maxSignatureWork: number): Promise<ProofVerification> {
   const worker = new Worker(new URL('../verify-worker.ts', import.meta.url), { type: 'module' })
   try {
     return await new Promise<ProofVerification>((resolve, reject) => {
       worker.onmessage = ({ data }) => resolve(data)
       worker.onerror = () => reject(new Error('The proof worker failed.'))
       worker.onmessageerror = () => reject(new Error('The proof worker returned an unreadable result.'))
-      worker.postMessage({ event, circleId })
+      worker.postMessage({ event, circleId, maxSignatureWork })
     })
   } finally {
     worker.terminate()
@@ -91,7 +91,7 @@ export function Verification({ flow }: Props) {
 
       const event = flow.state.aggregatedEvent as EventTemplate
       const circle = createTrustCircle(journalists.map(journalist => journalist.publicKey))
-      const verification = await verifyInWorker(event, circle.circleId)
+      const verification = await verifyInWorker(event, circle.circleId, circle.members.length * CONTRIBUTOR_COUNT)
       setResult(verification)
       flow.setProofResult(verification)
 
