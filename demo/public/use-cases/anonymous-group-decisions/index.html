@@ -676,6 +676,7 @@
         <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
 <a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
 <a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
 <a href="../community-moderator-review/">Community moderators and admins</a>
 <a href="../employer-staff-review/">Employers</a>
 <a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
@@ -747,12 +748,11 @@
 <a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
-<a href="../relay-community-admission/">Relay or community admission</a>
       </nav>
       <article>
         <p>A committee signs a motion, collects one anonymous ballot per enrolled key and publishes a verifiable count after the vote closes. The worked example records two ayes and one no from a circle of six.</p>
 <h2>Fit</h2>
-<ul><li>Use this flow for voluntary binary advisory votes. Each ballot is an aye (<code>rank: 1</code>) or a no (<code>rank: 0</code>). A member who submits neither is counted under <code>notVoting</code>.</li><li>The organiser signs a [NIP-78 app motion](https://nips.nostr.com/78) for one fixed, unscoped electorate of up to 100 keys. Set quorum to the minimum turnout the group agreed to require.</li><li>The final assertion is a kind 30383 proof v2 <code>sum</code> about the motion's exact event id. For an approval-only petition, use the <a href="../petitions-open-letters/">petitions and open letters profile</a>.</li></ul>
+<ul><li>Use this flow for voluntary binary advisory votes. Each ballot is an aye (<code>rank: 1</code>) or a no (<code>rank: 0</code>). A member who submits neither is counted under <code>notVoting</code>.</li><li>The organiser signs a <a href="https://nips.nostr.com/78">NIP-78 app motion</a> for one fixed, unscoped electorate of up to 100 keys. Set quorum to the minimum turnout the group agreed to require.</li><li>The final assertion is a kind 30383 proof v2 <code>sum</code> about the motion's exact event id. For an approval-only petition, use the <a href="../petitions-open-letters/">petitions and open letters profile</a>.</li></ul>
 <h2>Subject design</h2>
 <p><code>buildAdvisoryMotion()</code> creates a kind 30078 event. Its <code>content</code> holds the question and <code>created_at</code> opens voting. The organiser's signature covers these tags.</p>
 <div class="table-wrap"><table><thead><tr><th>Tag</th><th>Value</th></tr></thead><tbody><tr><td><code>d</code></td><td><code>nostr-veil:advisory-motion:&lt;roundId&gt;</code></td></tr><tr><td><code>circle</code></td><td>The electorate's <code>circleId</code></td></tr><tr><td><code>quorum</code></td><td>Minimum turnout as a decimal integer</td></tr><tr><td><code>endsAt</code></td><td>Exclusive closing time in Unix seconds</td></tr></tbody></table></div>

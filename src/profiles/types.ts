@@ -10,6 +10,7 @@ import type {
   SubjectTag,
 } from '../proof/types.js'
 import type { VerifyLimits } from '../proof/verify.js'
+import type { AdmissionChallenge, AdmissionPresentation } from './admission.js'
 import type { VerificationIssue } from './issues.js'
 
 export type UseCaseProfileStatus = 'supported' | 'profile-needed'
@@ -201,4 +202,68 @@ export interface UseCaseProfileVerification {
   events: VerifiedProfileEvent[]
   federation?: FederationVerification
   profile: UseCaseProfile
+}
+
+export interface AnonymousAdmissionOptions {
+  /** Exact audience shared by the gate and its clients. */
+  audience: string
+  /** The approved roster of distinct enrolment keys for the whole period. */
+  members: readonly string[]
+  startsAt: number
+  /** Exclusive end of the period and its session grants, in Unix seconds. */
+  endsAt: number
+}
+
+export interface AnonymousAdmissionProof {
+  readonly keyImage: string
+  readonly c0: string
+  readonly responses: readonly string[]
+}
+
+export interface AnonymousAdmissionRequest {
+  challenge: AdmissionChallenge
+  presentation: AdmissionPresentation
+  proof: AnonymousAdmissionProof
+}
+
+export interface AnonymousAdmissionGrant {
+  readonly gateId: string
+  readonly periodId: string
+  readonly sessionPubkey: string
+  readonly keyImage: string
+  readonly admittedAt: number
+  readonly expiresAt: number
+}
+
+export type AnonymousAdmissionStoreResult = 'admitted' | 'challenge-unavailable' | 'already-admitted' | 'revoked'
+
+/**
+ * In one transaction, check that the challenge was issued for this gate and
+ * is still unused and unexpired by the store's clock. Check bans and enforce
+ * uniqueness of both the key image and session key within the period. Consume
+ * the challenge and store the grant together. A revoked grant still occupies
+ * its slot until the period expires.
+ */
+export type CommitAnonymousAdmission = (
+  challenge: Readonly<AdmissionChallenge>,
+  grant: AnonymousAdmissionGrant,
+) => AnonymousAdmissionStoreResult | Promise<AnonymousAdmissionStoreResult>
+
+export type AnonymousAdmissionDecision = { admitted: true; grant: AnonymousAdmissionGrant } | {
+  admitted: false
+  reason: Exclude<AnonymousAdmissionStoreResult, 'admitted'> | 'invalid-challenge' | 'invalid-session-proof'
+    | 'invalid-membership-proof' | 'store-unavailable'
+}
+
+export interface AnonymousAdmissionGate {
+  readonly id: string
+  readonly periodId: string
+  readonly audience: string
+  readonly startsAt: number
+  readonly endsAt: number
+  /** Store the issued challenge before returning it to the client. */
+  createChallenge(sessionPubkey: string, now?: number): AdmissionChallenge
+  /** Construct locally from the trusted roster and the client's own keys. */
+  createRequest(challenge: AdmissionChallenge, sessionPrivateKey: string, memberPrivateKey: string, now?: number): AnonymousAdmissionRequest
+  admit(request: AnonymousAdmissionRequest, commit: CommitAnonymousAdmission, now?: number): Promise<AnonymousAdmissionDecision>
 }

@@ -38,7 +38,7 @@ to `supported`.
 | Failure handling | Wrong subject, wrong kind, stale proof, unknown circle, revoked state, replay, and insufficient threshold all fail closed. |
 | Worked example | There is a runnable example in `examples/use-cases/` and a production recipe where the use case affects a real decision. |
 | Adversarial tests | Tests cover the misuse cases most likely to create a false real-world claim. |
-| Relay evidence | The worked example passes the live relay harness before the public page calls it production-ready. |
+| Relay evidence | The worked example's public assertion passes the live relay harness. Exercise private presentations and operator controls in a private integration. |
 | Public wording | Public docs say what the profile proves, what it does not prove, and which operational controls close the gap. |
 
 ## Milestone ledger
@@ -47,11 +47,10 @@ to `supported`.
 | --- | --- | --- |
 | Supported expansion hardening | Shipped as second hardening pass | Package, NIP-05/domain, and list/labeler use cases have profile-definition checks, production recipes, documented verifier actions, companion evidence requirements, collector/resolver helpers, and tests proving executable examples do not use undocumented metrics or static pass evidence for off-chain controls. |
 | Verifier and issuer legitimacy | Shipped as supported profile | Communities can score method-scoped verifier subjects such as proof-of-person in-person verifiers, use the signal to decide which issuers or witness services to accept, and still verify each concrete credential artefact separately. |
-| Relay/community admission gate | Shipped as building block | A reference gate verifies a kind 30382 vouch plus a separate challenge, rejects replay and wrong-relay presentations, keeps admission policy outside the proof, and has live relay evidence for the fetched vouch plus signed bundle carrier. |
+| Relay/community admission gate | Implemented for private roster-based community writes | A challenge binds a fresh session to approved roster membership. The SQLite reference has a one-grant transaction, signed writes, staging, quotas and durable revocation. The kind 30382 gate keeps its own public vouch and bundle evidence. |
 | Credential/attestation co-signing | Implemented for direct NIP-VA credentials | The verifier pins the issuer, class, circles and publishers, checks the current signed record and holder's NIP-98 request, and atomically spends an issued challenge. |
 | Anonymous advisory voting | Implemented for binary advisory motions | A signed motion fixes the electorate, window and quorum. Ballot collection rejects early, late, repeated and wrong-motion contributions. The final tally verifies against the organiser and the exact motion. |
 | Healthcare clinician peer-rating vertical research | Candidate; demand evidenced | The medico-legal due-process model is resolved (never-de-anonymising vs auditable disclosure) and circle enrolment is defined before any public healthcare positioning. |
-| Public promotion review | Not started | A future profile moves to `supported` only after companion protocol tests, production recipe, live relay evidence, and public wording all pass. |
 
 ## Candidate roadmap
 
@@ -72,49 +71,25 @@ presented fields to the verifier.
 
 ### Relay or community admission
 
-Current state: nostr-veil can publish a threshold-backed vouch assertion about
-an applicant pubkey and verify a reference challenge/presentation around that
-vouch. A relay or community can use that as one policy input. That is not the
-same as anonymous access control.
+The [private admission recipe](../use-case-pages/relay-community-admission.md)
+uses a fixed, operator-approved enrolment roster. A session key signs a
+short-lived challenge and a membership proof signs the same challenge under an
+audience-and-period election id. The verifier learns a repeat-use handle and
+the fresh session key. It atomically redeems the challenge once and commits one
+grant per key image and session key.
 
-What has shipped as the pubkey-bound gate:
+The SQLite HTTP reference proves that a session can make signed writes after
+its configured delay. It checks expiry, repeated requests, quotas and
+revocation in the write transaction. Loopback tests exercise competing
+redemptions over two database connections and revocation after restarting the
+service. The scope is community writes with pre-enrolled roster keys.
+A relay adapter can use the same grants and enforce its own session policy.
+Network and content correlation remain operational controls.
 
-- `createAdmissionChallenge()`, `createAdmissionPresentation()`, and
-  `verifyAdmissionRequest()` as additive helpers around the existing kind 30382
-  vouch.
-- A live relay smoke test that publishes the vouch and a separate NIP-78 kind
-  30078 signed-bundle carrier, fetches both back by id, and verifies the fetched
-  material.
-- A public operator recipe that distinguishes `admit`, `manual-review`,
-  `rate-limit`, `deny`, and `revoke`.
-
-What must exist before promotion to full anonymous admission:
-
-- A subject-binding decision: admitted pubkey, session key, capability token,
-  account record, or credential presentation.
-- Replay protection tied to a nonce, relay, community, expiry, and session.
-- Revocation and ban handling that does not depend on the original reviewers
-  remaining online.
-- Rate-limit and staged-permission policy after admission.
-- Metadata guidance for IP address, timing, relay logs, and failed admission
-  attempts.
-- A production relay/community implementation that proves the session and
-  revocation model under real abuse handling.
-
-Likely nostr-veil work:
-
-- Keep the current kind 30382 vouch as the portable public signal.
-- Keep the admission challenge as a companion object, not a new NIP-85 kind or
-  mutation of the vouch event.
-- Extend the reference verifier only additively as relay/community operators
-  prove which session and revocation controls they actually need.
-
-Do not claim publicly yet:
-
-- That nostr-veil grants relay access by itself.
-- That the current public vouch hides the applicant pubkey.
-- That proof validity overrides relay policy, bans, rate limits, or abuse
-  response.
+The named-account workflow keeps `verifyAdmissionRequest()`, its kind 30382
+vouch and operator bundle. Its public relay evidence covers the fetched vouch
+and the NIP-78 bundle carrier. The private proof and session handshake run in
+the local integration.
 
 ### Package, release, and maintainer reputation expansion
 

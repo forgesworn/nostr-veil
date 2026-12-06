@@ -341,10 +341,11 @@ relay/community admission can use a standard kind 30382 vouch plus the
 admission challenge helpers. The live admission-gate example publishes that
 kind 30382 vouch plus a separate NIP-78 kind 30078 deployment-bundle carrier to
 a relay, fetches both back, and verifies the fetched material with
-`verifyAdmissionRequest()`. Kind 30078 is only a transport wrapper, not a NIP-85
-assertion. Credential co-signing and fully anonymous gated access are still
-future profiles: nostr-veil can provide the threshold proof, but those flows
-need separate credential, session, revocation, and transport rules.
+`verifyAdmissionRequest()`. Kind 30078 carries the signed bundle. Private
+community admission uses `createAnonymousAdmissionGate()` to bind approved
+roster membership to a fresh session key. Direct NIP-VA credential co-signing
+uses `verifyCredentialPresentation()` to verify the exact credential, holder
+signature and current issuer status.
 Verifier and issuer legitimacy is supported today as a kind 30385 profile:
 score `verifier:<credential-class>:<method>:<verifier-id>` subjects to answer
 "who verifies the verifier?" before a community accepts Attestr-style,
@@ -1503,8 +1504,18 @@ first call that reads it, and reads as an empty list after that. `verifyCircleMa
 `examples/admission-gate-relay.ts` is the opt-in live relay check. It publishes
 the signed NIP-85 kind 30382 vouch and a separate NIP-78 kind 30078 application
 data event carrying the signed deployment bundle, fetches both back by id, and
-then calls `verifyAdmissionRequest()` on the fetched objects. Do not treat kind
-30078 as a new NIP-85 assertion kind.
+then calls `verifyAdmissionRequest()` on the fetched objects.
+
+`createAnonymousAdmissionGate()` supports private membership admission with
+an operator-approved roster of 2 to 64 keys. Pin the same audience, period
+and roster on both sides. Store the challenge from `createChallenge()`
+before giving it to the client. The client calls `createRequest()` with its
+enrolment key and fresh session key. The verifier calls `admit()` and
+atomically consumes the challenge and grants access once per period-scoped
+key image and session key. The SQLite reference checks signed NIP-98 writes
+against the current grant, revocation, write delay and quota in each
+transaction. Keep the private proof on a private transport. The public relay
+example exercises the separate pubkey-bound flow.
 
 Canonical subject helpers cover Nostr-native subjects plus relays, service
 endpoints, NIP-05, domains, LNURLp, NIP-96, npm packages, package artefact

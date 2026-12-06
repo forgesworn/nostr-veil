@@ -246,6 +246,7 @@ security boundary, and policy choices for one use case:
 | Rolling rosters | Supported today | [rolling rosters](./use-case-pages/rolling-rosters.md) |
 | Anonymous advisory voting | Supported today | [anonymous advisory voting](./use-case-pages/anonymous-group-decisions.md) |
 | Privacy-preserving onboarding | Supported today | [privacy-preserving onboarding](./use-case-pages/privacy-preserving-onboarding.md) |
+| Relay or community admission | Supported today | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 | AI agent trust and vouching | Supported today | [AI agent trust and vouching](./use-case-pages/ai-agent-trust.md) |
 | Grant, funding, and proposal review | Supported today | [grant, funding, and proposal review](./use-case-pages/grant-funding-proposal-review.md) |
 | Ecash mint reliability | Supported today | [ecash mint reliability](./use-case-pages/ecash-mint-reliability.md) |
@@ -298,7 +299,6 @@ security boundary, and policy choices for one use case:
 | Referee reports with a proven reviewer pool | Supported today | [referee reports with a proven reviewer pool](./use-case-pages/referee-reports-reviewer-pool.md) |
 | Reference checks | Supported today | [reference checks](./use-case-pages/reference-checks.md) |
 | Anonymous entries, claimable later | Supported today | [anonymous entries, claimable later](./use-case-pages/claimable-anonymous-entries.md) |
-| Relay or community admission | Supported admission gate; full anonymous profile future | [relay or community admission](./use-case-pages/relay-community-admission.md) |
 
 The runnable cross-check for these shapes is
 [`examples/use-cases.ts`](../examples/use-cases.ts).
@@ -2103,30 +2103,20 @@ claim separately. Claims can help identify authors of unclaimed work when
 combined with other information. See
 [anonymous entries, claimable later](./use-case-pages/claimable-anonymous-entries.md).
 
-## Future profiles
-
-These are good fits for the design, but nostr-veil does not ship the whole
-workflow yet.
-
 ### Relay or community admission
 
-Today, a circle can publish a threshold-backed assertion about a candidate
-pubkey. A relay or community can use that as an input to admission policy, and
-`createAdmissionChallenge()`, `createAdmissionPresentation()`, and
-`verifyAdmissionRequest()` provide a reference pubkey-bound challenge around
-that existing kind 30382 vouch.
+`createAnonymousAdmissionGate()` grants a session to an approved roster member
+without naming their enrolment key. The private ring proof and session
+signature bind the same issued challenge. The gate consumes the challenge
+and commits one grant per key image and session key for the exact audience
+and period. The SQLite community example checks signed writes, write
+staging, quotas and revocation against persisted grants.
 
-The relay-backed smoke test in `examples/admission-gate-relay.ts` publishes the
-kind 30382 vouch and a separate NIP-78 kind 30078 deployment-bundle carrier to
-`wss://relay.primal.net`, fetches both back by id, and verifies the fetched
-material with `verifyAdmissionRequest()`.
-
-A full anonymous admission flow still needs more than NIP-85: the verifier must
-check the proof without learning which trusted member opened the door, session
-continuity and revocation must be defined, and the transport must avoid leaking
-equivalent metadata. Until then, publish a threshold-backed vouch assertion,
-verify the admission challenge, and let the relay or community apply its
-ordinary admission policy.
+For admission to a named Nostr account, `verifyAdmissionRequest()` checks the
+kind 30382 vouch, signed operator bundle and candidate's challenge
+presentation. The public relay smoke test exercises this path using a
+synthetic vouch and NIP-78 bundle carrier. Use a private transport for the
+anonymous membership path. [Relay or community admission](./use-case-pages/relay-community-admission.md)
 
 ## Recommended defaults
 

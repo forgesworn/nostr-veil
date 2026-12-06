@@ -31,6 +31,12 @@ const cases = [
     status: 'Supported today',
   },
   {
+    slug: 'relay-community-admission',
+    file: 'relay-community-admission.md',
+    group: 'People',
+    status: 'Supported today',
+  },
+  {
     slug: 'community-moderator-review',
     file: 'community-moderator-review.md',
     group: 'People in roles',
@@ -456,12 +462,6 @@ const cases = [
     group: 'Judging and assessment',
     status: 'Supported today',
   },
-  {
-    slug: 'relay-community-admission',
-    file: 'relay-community-admission.md',
-    group: 'Future profiles',
-    status: 'Gate supported',
-  },
 ]
 
 const caseByDoc = new Map(cases.map((useCase) => [useCase.file, useCase]))
@@ -715,6 +715,7 @@ function inlineMarkdown(value) {
     if (!target) return label
     return `<a href="../${target.slug}/">${label}</a>`
   })
+  text = text.replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
   text = text.replace(/`([^`]+)`/g, '<code>$1</code>')
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   return text
@@ -1063,7 +1064,7 @@ function renderAdmissionRelayEvidence(useCase, admissionRelayReport) {
   ]
 
   return `<h2>Live admission gate test</h2>
-<p>The opt-in admission gate test publishes the normal NIP-85 kind 30382 vouch and a separate NIP-78 kind 30078 carrier for the signed deployment bundle to <code>${escapeHtml(admissionRelayReport.relay)}</code>, fetches both back by id, and runs <code>verifyAdmissionRequest()</code> against the fetched material.</p>
+<p>The pubkey-bound admission test publishes the NIP-85 kind 30382 vouch and a separate NIP-78 kind 30078 carrier for the signed deployment bundle to <code>${escapeHtml(admissionRelayReport.relay)}</code>, fetches both back by id, and runs <code>verifyAdmissionRequest()</code> against the fetched material. The private membership gate runs in the local HTTP integration.</p>
 <div class="relay-evidence ${admissionRelayReport.status}">
   <div class="relay-evidence-head">
     <span>${admissionRelayReport.status === 'pass' ? 'Passed' : 'Failed'}</span>

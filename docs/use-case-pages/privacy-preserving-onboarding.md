@@ -111,7 +111,7 @@ event that another client, relay, or community can use as an input to policy.
 | Risk to handle | Required control |
 | --- | --- |
 | The assertion does not admit the user to a relay by itself. | Implement relay or community policy that checks the assertion and then grants access. |
-| The candidate pubkey is visible. | Use this for portable vouching today. For private membership or unlinkable entry, add a separate anonymous admission protocol. |
+| The candidate pubkey is visible. | Use this for portable vouching. For entry without disclosing the enrolled key, use the [private roster gate](./relay-community-admission.md). |
 | The proof does not prevent later misbehaviour. | Add expiry, re-review, revocation, moderation policy, and post-admission enforcement. |
 | A single circle may be captured or too local. | Require multiple independent circles or a scoped federation for higher-risk communities. |
 

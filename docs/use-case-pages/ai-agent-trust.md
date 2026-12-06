@@ -77,10 +77,9 @@ circle's trust still comes from who curates its member list.
   instance signing twice per scope, and nobody can fingerprint which instance
   acted. This works today with `contributeEventAssertion` and
   `aggregateEventContributions`, or the identifier variants.
-- Anonymous rate-limited access for agents. One admission per member per scope is
-  the gate building block described in
-  [relay or community admission](./relay-community-admission.md). Full anonymous
-  access for agents remains a future profile.
+- Anonymous rate-limited access for agents. A private roster gate can grant
+  each enrolled key one session per audience and period. Apply the operator's
+  write and revocation policy to that session. [Relay or community admission](./relay-community-admission.md)
 - Anonymous review of agents and the services they front. Paying customers
   score a service that acts under a Nostr key, such as a DVM, with a kind 30382
   assertion, as in [DVMs and paid APIs](./dvm-paid-api-reputation.md). A

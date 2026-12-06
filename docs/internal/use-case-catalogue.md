@@ -304,7 +304,7 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 ## Patterns
 
-The seventy-two atlas pages sit in eleven of the patterns:
+The seventy-five atlas pages use these patterns.
 
 | Pattern | Atlas pages |
 | --- | --- |
@@ -315,8 +315,8 @@ The seventy-two atlas pages sit in eleven of the patterns:
 | P6 | Leak authentication, multi-source confirmation, referee reports with a proven reviewer pool, anonymous entries claimable later |
 | P7 | Anonymous credential or attestation co-signing, release and merge sign-off quorums, petitions and open letters, co-signed advisories and statements, field confirmations of an incident |
 | P8 | Morale, safety-culture and satisfaction pulses, forecasting and Delphi panels, estimation rounds, peer bonus scores |
-| P9 | Member surveys |
-| P10 | Federated moderation |
+| P9 | Member surveys, private roster-based community admission |
+| P10 | Federated moderation, coalition head-counts, sharded counts, rolling rosters |
 | P11 | Threshold warrant canaries, dead-man quorums, circle liveness, confidence renewals |
 | P13 | Relay reachability probe committees, evaluator panels for model outputs, agent fleet flags, road hazard reports from vehicles and sensors |
 
@@ -507,16 +507,16 @@ applies: every reported value can be read.
 
 ### P9. Per-period limits, passes and lotteries
 
-Put the period in the subject and the key image becomes a tag that each member
-can produce once per period. Settings: identifier route, one signer, period or
-slot scope, usually handed to one verifier. This is the mechanism under the
-roadmap's full anonymous admission item. Limits 11 and 12 are why it is not
-finished.
+Putting a period in the subject gives one key image per member for that
+subject. The private community gate uses a separate LSAG membership proof.
+The signed message binds a fresh session and nonce while an audience-and-period
+election id gives one repeat-use handle across challenges. The grant store
+consumes a challenge and enforces one grant for that handle.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
 | One response per member per survey or period | The roster | The survey id | Candour | Atlas, as member surveys: `survey:<roster id>:<survey id>:<question id>` under `k` 40010, as NIP-88's poll kind is the pulse profile's and its poll response kind names a response, one subject per question, so the key image keeps one response per member to each question rather than across the survey, and the collector keeps the first response for each key image, as a contribution signs no time and a later arrival can be an earlier response sent again | Very small rings; size: one event holds one question's responses from about 25 members who all respond |
-| A one-per-period pass shown to a gatekeeper: relay write access, members-only content, an API quota | Members or subscribers | `access:<verifier>:<period>` | The gatekeeper does not learn which member | Companion | bearer; needs a handshake; about 4.4 ms per ring member per check |
+| One session per period for community writes | Approved enrolment keys | A verifier-issued challenge bound to a session key | The gatekeeper verifies membership without learning the enrolment key | Atlas, with a fixed roster and private handshake | roster size, linkability within a period and transport metadata |
 | k passes per period | As above | Numbered slots | Slots cannot be linked to each other | Companion | bearer |
 | Age or eligibility gates: "one of these verified adults" | Credential holders with per-circle keys | The verifier and period | The site learns nothing else | Companion | Someone must issue the ring; a member can lend a pass; rings stop at 1,000 |
 | Ticket check-in with double-entry detection | Ticket holders | The event id | Attendance is private | Companion | size: time at the door for a large ring |
@@ -617,7 +617,7 @@ Changes to nostr-veil that need no new cryptography:
 | --- | --- |
 | A verifier option that requires one `veil-scope` value | A proof bound to a period where the subject cannot carry one, as with a pubkey or an event id: an old proof then fails without naming a publisher (limit 5) |
 | A rule across the metrics of one contribution, such as "these sum to at most 1" | Plurality ballots in one event (P4) |
-| A signed payload that is not part of the election id: sign an event id or a public key under an election id built from the scope alone | Passes bound to a session or a payout key, one pseudonym per member, rate-limited posting, question caps (P6, P9) |
+| A signed payload outside a NIP-85 assertion's election id | The private admission companion already binds a session challenge under a period-scoped election id. Other applications include payout keys and question caps (P6, P9). |
 | LSAG in a signer people use. The interface on this side now exists (`contributeAssertionAsync` and the other `*Async` helpers) | Ordinary users without pasted secret keys, and rings over main Nostr keys (limit 8) |
 | A helper that combines the values of one-signer events | Publication with no aggregator (P10) |
 | A helper that counts the distinct signers of one-signer events, passing over any that fail | Reading in-room flags without reading key images by hand (P12) |

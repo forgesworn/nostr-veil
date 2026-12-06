@@ -47,7 +47,7 @@ describe('public use-case pages', () => {
     }
   })
 
-  it('links the atlas to local worked examples instead of Markdown sources', () => {
+  it('links the atlas to local worked examples instead of local Markdown sources', () => {
     const atlas = readText(join(publicUseCasesDir, 'index.html'))
 
     for (const slug of slugs) {
@@ -55,7 +55,7 @@ describe('public use-case pages', () => {
     }
 
     for (const pagePath of publicPagePaths) {
-      expect(readText(pagePath), pagePath).not.toMatch(/href="[^"]+\.md"/)
+      expect(readText(pagePath), pagePath).not.toMatch(/href="(?!https:\/\/)[^"]+\.md"/)
     }
   })
 
@@ -64,6 +64,18 @@ describe('public use-case pages', () => {
     const count = /<strong>(\d+)<\/strong>\s*<span>worked use cases<\/span>/.exec(atlas)?.[1]
 
     expect(count).toBe(String(slugs.length))
+  })
+
+  it('shows private admission among the supported People workflows', () => {
+    const atlas = readText(join(publicUseCasesDir, 'index.html'))
+    const people = atlas.slice(atlas.indexOf('id="people"'), atlas.indexOf('id="roles"'))
+    const page = readText(join(publicUseCasesDir, 'relay-community-admission', 'index.html'))
+
+    expect(people).toContain('href="./relay-community-admission/"')
+    expect(people).toContain('private session with staged, rate-limited and revocable writes')
+    expect(page).toContain('<h2>Private membership gate</h2>')
+    expect(page).toContain('href="https://github.com/forgesworn/nostr-veil/blob/main/examples/anonymous-admission-community.ts"')
+    expect(page).toContain('The private membership gate runs in the local HTTP integration.')
   })
 
   it('keeps internal positioning notes out of public pages', () => {
