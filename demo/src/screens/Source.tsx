@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { journalists } from '../data/journalists.js'
 import { source } from '../data/source.js'
 import { signEvent } from '../../../src/signing.js'
-import { publishToRelay, publishToRelays, DEMO_RELAY } from '../publish.js'
+import { signWithBark } from '../signer.js'
 import { Tip } from '../components/Tooltip.js'
 import { useRelay } from '../components/RelayProvider.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
@@ -38,11 +38,17 @@ export function Source({ flow }: Props) {
   const [signingStage, setSigningStage] = useState<SigningStage>(null)
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const [keyMismatch, setKeyMismatch] = useState(false)
+  const [signingError, setSigningError] = useState('')
 
   const handleSubmit = useCallback(async () => {
     // Sign a real kind 31000 attestation via Bark (hardware mode only)
-    const nostr = (window as unknown as { nostr?: { signEvent: (e: Record<string, unknown>) => Promise<Record<string, unknown>>; getPublicKey: () => Promise<string>; heartwood?: { switch: (target: string) => Promise<{ npub?: string }>; derivePersona: (name: string, index?: number) => Promise<{ npub?: string }> } } }).nostr
-    if (isHardware && nostr && userScore !== null) {
+    const nostr = window.nostr
+    setSigningError('')
+    if (isHardware && userScore !== null) {
+      if (!nostr) {
+        setSigningError('Reconnect Bark to sign your score.')
+        return
+      }
       setSigningStage('switching')
       setActiveKey(null)
       setKeyMismatch(false)
@@ -100,15 +106,8 @@ export function Source({ flow }: Props) {
           content: '',
           created_at: Math.floor(Date.now() / 1000),
         }
-        const signed = await nostr.signEvent(unsigned)
-
-        // Publish to relay (via persistent pool -- survives demo pauses)
-        try {
-          const accepted = await publishToRelays([DEMO_RELAY], signed)
-          console.log(`[source] kind 31000 published, ${accepted} relay(s) accepted`)
-        } catch (pubErr) {
-          console.error('[source] relay publish failed:', pubErr)
-        }
+        const signed = await signWithBark(nostr, unsigned)
+        flow.addGeneratedEvent(signed)
 
         addLogEntry({
           kind: 31000,
@@ -117,15 +116,9 @@ export function Source({ flow }: Props) {
           timestamp: Math.floor(Date.now() / 1000),
           description: `${journalists[selected].name} signed a kind 31000 attestation via Bark (persona: veil-demo-journalist). Score: ${userScore}. Event ID: ${String(signed.id ?? '').slice(0, 12)}...`,
         })
-      } catch (err) {
-        console.error('[source] Bark sign failed:', err)
-        addLogEntry({
-          kind: 31000,
-          subject: source.publicKey,
-          anonymous: false,
-          timestamp: Math.floor(Date.now() / 1000),
-          description: `${journalists[selected].name} submitted score ${userScore}. NIP-VA attestation (kind 31000).`,
-        })
+      } catch {
+        setSigningError('Bark could not sign this score. Check your signer and try again.')
+        return
       } finally {
         setSigningStage(null)
       }
@@ -143,7 +136,6 @@ export function Source({ flow }: Props) {
         created_at: Math.floor(Date.now() / 1000),
       }, journalists[selected].privateKey)
       flow.addGeneratedEvent(signed)
-      publishToRelay(signed)
 
       addLogEntry({
         kind: 31000,
@@ -284,6 +276,7 @@ export function Source({ flow }: Props) {
             <div style={{ position: 'relative', marginBottom: '0.8rem' }}>
               <input
                 type="range"
+                aria-label="Credibility score"
                 min={0}
                 max={100}
                 value={userScore ?? 50}
@@ -332,6 +325,7 @@ export function Source({ flow }: Props) {
               signing: 'REQUESTING SIGNATURE...',
             }[signingStage]}
           </button>
+          {signingError && <p role="alert" style={{ color: '#f87171', marginTop: '0.8rem' }}>{signingError}</p>}
 
           {/* HSM signing status */}
           {signingStage !== null && (

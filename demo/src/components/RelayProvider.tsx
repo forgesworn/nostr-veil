@@ -1,6 +1,5 @@
 import { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import type { ReactNode } from 'react'
-import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools'
 import { buildTrustGraph, type TrustGraph } from '../graph.js'
 import { NIP85_KINDS, type EventTemplate } from 'nostr-veil/nip85'
 import { journalists } from '../data/journalists.js'
@@ -38,8 +37,6 @@ const RelayContext = createContext<RelayState>({
 export function useRelay() {
   return useContext(RelayContext)
 }
-
-const RELAYS = ['wss://relay.trotters.cc']
 
 /** Generate demo data using the same 8 journalists + 1 source from the story */
 function generateDemoEvents(): EventTemplate[] {
@@ -121,7 +118,6 @@ export function RelayProvider({ children, useDemoData = true }: RelayProviderPro
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [eventLog, setEventLog] = useState<EventLogEntry[]>([])
-  const poolRef = useRef<SimplePool | null>(null)
   const demoDataLoadedRef = useRef(false)
 
   // Load demo data into graph (but not into the event log ticker)
@@ -135,54 +131,6 @@ export function RelayProvider({ children, useDemoData = true }: RelayProviderPro
     setLoading(false)
     // The ticker starts empty. Events appear only as the user interacts.
   }, [useDemoData])
-
-  // Attempt relay connection (non-blocking — demo data is already loaded)
-  useEffect(() => {
-    const pool = new SimplePool()
-    poolRef.current = pool
-
-    let cancelled = false
-
-    const filter: Filter = { kinds: [NIP85_KINDS.USER, NIP85_KINDS.PROVIDER], limit: 50 }
-    const sub = pool.subscribeMany(RELAYS, filter, {
-      onevent(event: NostrEvent) {
-        if (cancelled) return
-        const template: EventTemplate = {
-          kind: event.kind,
-          tags: event.tags,
-          content: event.content,
-          created_at: event.created_at,
-        }
-        setEvents(prev => [...prev, template])
-
-        const dTag = event.tags.find(t => t[0] === 'd')
-        setEventLog(prev => [
-          {
-            kind: event.kind,
-            subject: dTag?.[1] ?? '',
-            anonymous: event.tags.some(t => t[0] === 'veil-ring'),
-            timestamp: event.created_at,
-          },
-          ...prev,
-        ].slice(0, 100))
-      },
-      oneose() {
-        if (!cancelled) setLoading(false)
-      },
-    })
-
-    // Timeout — if no EOSE after 5s, stop loading
-    const timeout = setTimeout(() => {
-      if (!cancelled) setLoading(false)
-    }, 5000)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timeout)
-      sub.close()
-      pool.close(RELAYS)
-    }
-  }, [])
 
   // Build graph whenever events change
   const graph = useMemo(() => {

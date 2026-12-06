@@ -7,14 +7,13 @@
 > nostr-veil adds ring-signature privacy so scores are verifiable without
 > exposing contributors.
 
-Needs: Node.js 20+ or a browser. Nostr relays to publish and query assertions, and Nostr keys to sign them. No money, no server.
+Needs: Node.js 22 or later, or a browser with a bundler. Local proof creation and verification can run entirely on your device.
 
 nostr-veil is a TypeScript library for anonymous trust assertions on Nostr. It
 wraps standard NIP-85 trust score events in ring signatures -- a cryptographic
 technique where a verifier can confirm "someone in this group signed" without
-knowing who. The output is a standard NIP-85 event that any Nostr app reads
-unchanged -- privacy-aware apps can additionally verify the cryptographic
-proofs via additive `veil-*` tags.
+knowing which member signed. NIP-85 clients can read the standard score. Clients
+with nostr-veil support can verify the cryptographic proofs in the `veil-*` tags.
 
 ## ForgeSworn ecosystem
 

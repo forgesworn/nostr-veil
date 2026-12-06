@@ -152,8 +152,11 @@ export function Circle({ flow }: Props) {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginBottom: '1.5rem' }}>
             {journalists.map((j, i) => (
-              <div
+              <button
                 key={i}
+                type="button"
+                aria-label={`Select journalist ${j.name}`}
+                aria-pressed={selected === i}
                 onClick={() => handleSelect(i)}
                 style={{
                   display: 'flex',
@@ -164,6 +167,8 @@ export function Circle({ flow }: Props) {
                   border: selected === i ? '1px solid rgba(123, 104, 238, 0.3)' : '1px solid transparent',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
+                  fontFamily: 'inherit',
+                  textAlign: 'left',
                 }}
               >
                 <span style={{ fontSize: '0.95rem', color: selected === i ? '#7b68ee' : '#9ca3af', width: '1.5rem' }}>
@@ -204,7 +209,7 @@ export function Circle({ flow }: Props) {
                     {(() => { try { const n = nip19.npubEncode(j.displayPubkey ?? j.publicKey); return n.slice(0, 12) + '…' + n.slice(-6) } catch { return '' } })()}
                   </span>
                 </span>
-              </div>
+              </button>
             ))}
           </div>
 

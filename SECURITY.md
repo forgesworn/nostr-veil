@@ -5,7 +5,7 @@
 If you discover a security vulnerability in nostr-veil, please report it responsibly:
 
 1. **Do not** open a public GitHub issue
-2. Email security concerns to the maintainers via GitHub's [private vulnerability reporting](https://github.com/forgesworn/nostr-veil/security/advisories/new)
+2. Send the report to the maintainers through GitHub's [private vulnerability reporting](https://github.com/forgesworn/nostr-veil/security/advisories/new)
 3. Include steps to reproduce and potential impact
 
 We aim to respond within 48 hours and will coordinate disclosure timelines with you.

@@ -1,19 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { verifySignedEvent, type SignedEvent } from '../../../src/signing.js'
 import { nip19 } from 'nostr-tools'
-import { queryRelay, DEMO_RELAY } from '../publish.js'
+import { publishToRelay, queryRelay, DEMO_RELAY } from '../publish.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
 
-interface RelayEvent {
-  id: string
-  pubkey: string
-  kind: number
-  created_at: number
-  tags: string[][]
-  content: string
-  sig: string
-}
+type RelayEvent = SignedEvent
+
+const RELAY_HOST = new URL(DEMO_RELAY).host
 
 // ─── kind metadata ────────────────────────────────────────────────────────────
 
@@ -262,7 +257,7 @@ function EventHeader({ ev, meta, nested = false }: { ev: RelayEvent; meta: KindM
 function NestedKind1({ content }: { content: string }) {
   let ev: RelayEvent | null = null
   try { ev = JSON.parse(content) } catch { return null }
-  if (!ev || ev.kind !== 1) return null
+  if (!ev || ev.kind !== 1 || !verifySignedEvent(ev)) return null
 
   const meta = KIND_META[1]
   const parts = ev.content.split('|')
@@ -377,7 +372,13 @@ function KeyPill({ label, hex, colour }: { label: string; hex: string; colour: s
 
 // ─── detail panel ─────────────────────────────────────────────────────────────
 
-function DetailPanel({ ev, onClose }: { ev: RelayEvent; onClose: () => void }) {
+function DetailPanel({ ev, onClose, onPublish, publishing, publication }: {
+  ev: RelayEvent
+  onClose: () => void
+  onPublish?: () => void
+  publishing: boolean
+  publication?: 'accepted' | 'refused'
+}) {
   const meta = KIND_META[ev.kind]
   if (!meta) return null
 
@@ -412,6 +413,28 @@ function DetailPanel({ ev, onClose }: { ev: RelayEvent; onClose: () => void }) {
       </div>
 
       <EventHeader ev={ev} meta={meta} />
+
+      {onPublish && (
+        <div style={{ display: 'grid', gap: '0.7rem', marginTop: '1rem' }}>
+          <p style={{ fontSize: '0.85rem', color: '#c0c0c0' }}>
+            Publishing sends this signed event and its public key to the public relay at {RELAY_HOST}.
+            {isDisclosure(ev) && ' This event also links the disclosed identities.'}
+          </p>
+          <button
+            type="button"
+            onClick={onPublish}
+            disabled={publishing || publication === 'accepted'}
+            style={relayButtonStyle}
+          >
+            {publishing ? 'Waiting for relay' : 'Publish selected event'}
+          </button>
+          {publication && (
+            <p role="status" style={{ color: publication === 'accepted' ? '#4ade80' : '#f87171' }}>
+              {publication === 'accepted' ? 'Relay accepted this event.' : 'Relay did not accept this event. Try again.'}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Plain-English explanation */}
       <div style={{
@@ -564,52 +587,83 @@ function NakVerify({ events }: { events: RelayEvent[] }) {
 
 // ─── main component ───────────────────────────────────────────────────────────
 
+const relayButtonStyle = {
+  padding: '0.45rem 0.8rem',
+  background: '#161326',
+  border: '1px solid #655cac',
+  color: '#e2dcff',
+  fontFamily: 'inherit',
+  fontSize: '0.85rem',
+  cursor: 'pointer',
+}
+
 export function Network({ flow }: Props) {
-  const [events, setEvents] = useState<RelayEvent[]>([])
-  const [status, setStatus] = useState('Connecting to relay...')
+  const [relayEvents, setRelayEvents] = useState<RelayEvent[] | null>(null)
+  const [loadingRelay, setLoadingRelay] = useState(false)
+  const [relayError, setRelayError] = useState('')
   const [selected, setSelected] = useState<RelayEvent | null>(null)
+  const [publishing, setPublishing] = useState(false)
+  const [publications, setPublications] = useState<Record<string, 'accepted' | 'refused'>>({})
   const [copied, setCopied] = useState(false)
+  const events = relayEvents ?? flow.state.generatedEvents
+  const status = loadingRelay
+    ? 'Loading recent relay events'
+    : relayEvents === null
+      ? `${events.length} events in this session`
+      : events.length === 0 ? 'No recent events on the relay.' : `${events.length} events from ${RELAY_HOST}`
 
-  const isDemo = flow.state.identityMode === 'demo'
+  async function loadRelayEvents() {
+    setLoadingRelay(true)
+    setRelayError('')
+    try {
+      const recent = await queryRelay({
+        kinds: [31000, 30382, 31871],
+        limit: 50,
+        since: Math.floor(Date.now() / 1000) - 600,
+      })
+      setRelayEvents(recent.filter(event => KIND_META[event.kind]).sort((a, b) => a.created_at - b.created_at))
+      setSelected(null)
+    } catch {
+      setRelayError('Could not load events from the relay. Try again.')
+    } finally {
+      setLoadingRelay(false)
+    }
+  }
 
-  useEffect(() => {
-    let cancelled = false
-    setStatus('Fetching recent events…')
-
-    queryRelay({
-      kinds: [31000, 30382, 31871],
-      limit: 50,
-      since: Math.floor(Date.now() / 1000) - 600,
-    }).then(results => {
-      if (cancelled) return
-      const filtered = results
-        .filter(ev => KIND_META[ev.kind])
-        .sort((a, b) => a.created_at - b.created_at) as unknown as RelayEvent[]
-      setEvents(filtered)
-      setStatus(filtered.length > 0
-        ? `${filtered.length} events · ${DEMO_RELAY}`
-        : 'No recent events. Complete the demo flow first.')
-    }).catch(() => {
-      if (!cancelled) setStatus('Failed to connect to relay')
-    })
-
-    return () => { cancelled = true }
-  }, [])
+  async function publishEvent(event: RelayEvent) {
+    setPublishing(true)
+    try {
+      await publishToRelay(event)
+      setPublications(previous => ({ ...previous, [event.id]: 'accepted' }))
+    } catch {
+      setPublications(previous => ({ ...previous, [event.id]: 'refused' }))
+    } finally {
+      setPublishing(false)
+    }
+  }
 
   return (
     <div>
-      <p style={{ color: '#c0c0c0', fontSize: '1.1rem', marginBottom: '0.5rem', lineHeight: 1.7 }}>
-        <strong style={{ color: '#e0e0e0' }}>
-          {isDemo ? 'What you just created.' : 'What just happened, on-chain.'}
-        </strong>{' '}
-        {isDemo
-          ? <>Real signed Nostr events generated during this demo session. Every signature, ring proof, and attestation below is cryptographically valid.</>
-          : <>Real Nostr events fetched live from <span style={{ color: '#7b68ee' }}>{DEMO_RELAY}</span>, each signed by the Heartwood ESP32.</>
-        }
+      <p style={{ color: '#c0c0c0', fontSize: '1.1rem', marginBottom: '0.8rem', lineHeight: 1.7 }}>
+        Inspect a signed event to see its public key, tags and proofs.
+        The walkthrough keeps events in this session until you choose to publish.
       </p>
-      <p style={{ color: '#9ca3af', fontSize: '0.95rem', marginBottom: '1.5rem', lineHeight: 1.6 }}>
-        Click any event to inspect its structure, tags, ring signatures, and embedded proofs.
-      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
+        <button type="button" onClick={loadRelayEvents} disabled={loadingRelay || publishing} style={relayButtonStyle}>
+          Load recent relay events
+        </button>
+        {relayEvents !== null && (
+          <button type="button" onClick={() => {
+            setRelayEvents(null)
+            setSelected(null)
+            setRelayError('')
+          }} disabled={loadingRelay} style={relayButtonStyle}>
+            Show this session
+          </button>
+        )}
+        <span style={{ color: '#9ca3af', alignSelf: 'center', fontSize: '0.85rem' }}>{RELAY_HOST}</span>
+      </div>
+      {relayError && <p role="alert" style={{ color: '#f87171', marginBottom: '0.8rem' }}>{relayError}</p>}
 
       {/* Status bar */}
       <div style={{
@@ -624,7 +678,7 @@ export function Network({ flow }: Props) {
           background: events.length > 0 ? '#4ade80' : '#facc15',
           flexShrink: 0,
         }} />
-        <span style={{ fontSize: '0.82rem', color: '#6b7280', flex: 1 }}>{status}</span>
+        <span role="status" style={{ fontSize: '0.82rem', color: '#9ca3af', flex: 1 }}>{status}</span>
         {events.length > 0 && (
           <button
             onClick={() => {
@@ -675,8 +729,11 @@ export function Network({ flow }: Props) {
             const veilSigs = ev.tags.filter(t => t[0] === 'veil-sig')
 
             return (
-              <div
+              <button
                 key={ev.id}
+                type="button"
+                aria-expanded={isSelected}
+                aria-label={`Inspect ${ev.kind === 30382 ? 'ring assertion' : isDisclosure(ev) ? 'identity disclosure' : meta.label}`}
                 onClick={() => setSelected(isSelected ? null : ev)}
                 style={{
                   padding: '0.65rem 0.9rem',
@@ -684,6 +741,8 @@ export function Network({ flow }: Props) {
                   border: isSelected ? `1px solid ${meta.colour}50` : '1px solid #151520',
                   borderLeft: `3px solid ${meta.colour}`,
                   cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  textAlign: 'left',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -723,24 +782,25 @@ export function Network({ flow }: Props) {
                 <div style={{ fontSize: '0.72rem', color: '#374151', marginTop: '0.25rem', fontFamily: 'monospace' }}>
                   {truncate(ev.id, 14)}
                 </div>
-              </div>
+              </button>
             )
           })}
 
-          {events.length === 0 && status.includes('No recent') && (
-            <div style={{ padding: '2rem', textAlign: 'center', color: '#6b7280', fontSize: '0.9rem' }}>
-              No events found. Complete the demo flow first.
-            </div>
-          )}
         </div>
 
         {/* Detail panel */}
         {selected && (
-          <DetailPanel ev={selected} onClose={() => setSelected(null)} />
+          <DetailPanel
+            ev={selected}
+            onClose={() => setSelected(null)}
+            onPublish={relayEvents === null ? () => void publishEvent(selected) : undefined}
+            publishing={publishing || loadingRelay}
+            publication={publications[selected.id]}
+          />
         )}
       </div>
 
-      {events.length > 0 && <NakVerify events={events} />}
+      {relayEvents && relayEvents.length > 0 && <NakVerify events={relayEvents} />}
     </div>
   )
 }

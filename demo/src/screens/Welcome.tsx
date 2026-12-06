@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { bytesToHex } from '@noble/hashes/utils.js'
 import { nip19 } from 'nostr-tools'
 import { fromNsec, derive } from 'nsec-tree/core'
@@ -9,8 +9,7 @@ import type { useVeilFlow } from '../hooks/useVeilFlow.js'
 interface Props { flow: ReturnType<typeof useVeilFlow> }
 
 // ─── hardcoded demo identity ─────────────────────────────────────────────────
-// Deterministic seed so events accumulate on the relay across sessions.
-// Anyone can paste these commands into their terminal to verify.
+// The shared practice identity makes the CLI examples reproducible.
 
 const DEMO = {
   nsec:         'nsec1dehhxarj94mx26tv94jx2mt094jx2enpw4k8gtttv4uj6a33yyqqtpll2x',
@@ -36,34 +35,24 @@ interface DemoIdentity {
 
 export function Welcome({ flow }: Props) {
   const { addLogEntry } = useRelay()
-  const [barkDetected, setBarkDetected] = useState<boolean | null>(null)
   const [identity, setIdentity] = useState<DemoIdentity | null>(null)
-
-  // Detect NIP-07 signer on mount (with timeout — hardware may be offline)
-  useEffect(() => {
-    let cancelled = false
-    const detect = async () => {
-      const nostr = (window as unknown as { nostr?: { getPublicKey: () => Promise<string> } }).nostr
-      if (!nostr) { setBarkDetected(false); return }
-      try {
-        const result = await Promise.race([
-          nostr.getPublicKey().then(() => true),
-          new Promise<false>(r => setTimeout(() => r(false), 15000)),
-        ])
-        if (!cancelled) setBarkDetected(result)
-      } catch {
-        if (!cancelled) setBarkDetected(false)
-      }
-    }
-    detect()
-    return () => { cancelled = true }
-  }, [])
+  const [connecting, setConnecting] = useState(false)
+  const [connectionError, setConnectionError] = useState('')
 
   const handleHeartwood = async () => {
-    const nostr = (window as unknown as { nostr?: { getPublicKey: () => Promise<string> } }).nostr
-    if (!nostr) return
+    const nostr = window.nostr
+    if (!nostr) {
+      setConnectionError('Install and unlock Bark, then try again.')
+      return
+    }
+    setConnectionError('')
+    setConnecting(true)
     try {
       const pubkey = await nostr.getPublicKey()
+      if (!/^[0-9a-f]{64}$/.test(pubkey)) {
+        setConnectionError('Bark returned an invalid public key.')
+        return
+      }
       connectNip07Identity(pubkey)
       flow.setIdentityMode('heartwood')
       addLogEntry({
@@ -73,8 +62,10 @@ export function Welcome({ flow }: Props) {
       })
       addLogEntry({ kind: 0, subject: '', anonymous: false, timestamp: Math.floor(Date.now() / 1000), separator: 'THE CIRCLE' })
       flow.next()
-    } catch (err) {
-      console.error('[welcome] Bark connection failed:', err)
+    } catch {
+      setConnectionError('Bark did not grant access. Approve the request and try again.')
+    } finally {
+      setConnecting(false)
     }
   }
 
@@ -118,7 +109,8 @@ export function Welcome({ flow }: Props) {
         <IdentityPanel identity={identity} onContinue={() => flow.next()} onSwitch={identity.isDefault ? handleFresh : handleDefault} />
       ) : (
         <ModeSelect
-          barkDetected={barkDetected}
+          connecting={connecting}
+          connectionError={connectionError}
           onHeartwood={handleHeartwood}
           onDemo={handleDefault}
         />
@@ -154,15 +146,15 @@ function IdentityPanel({ identity, onContinue, onSwitch }: {
 
       {identity.isDefault && (
         <p style={{ color: '#c0c0c0', fontSize: '1rem', lineHeight: 1.7, marginBottom: '1.5rem' }}>
-          This is the shared demo identity. Events from every session accumulate on
-          the relay, so you can <strong style={{ color: '#e0e0e0' }}>copy the commands below and run them now</strong>.
+          This shared practice key makes the examples reproducible.
+          Your new events stay in this session until you choose to publish one from the recap.
         </p>
       )}
 
       {!identity.isDefault && (
         <p style={{ color: '#c0c0c0', fontSize: '1rem', lineHeight: 1.7, marginBottom: '1.5rem' }}>
           A fresh <strong style={{ color: '#e0e0e0' }}>nsec-tree</strong> identity was created for this session.
-          Events will be published to the relay as you progress through the demo.
+          Your new events stay in this session until you choose to publish one from the recap.
         </p>
       )}
 
@@ -183,7 +175,7 @@ function IdentityPanel({ identity, onContinue, onSwitch }: {
         </div>
       </div>
 
-      {/* CLI commands — only for default identity (guaranteed events on relay) */}
+      {/* The command-line examples use the shared practice identity. */}
       {identity.isDefault && (
         <>
           {/* nostr-bray commands */}
@@ -220,7 +212,7 @@ function IdentityPanel({ identity, onContinue, onSwitch }: {
             <Cmd>nak decode {DEMO.nsec}</Cmd>
             <Spacer />
 
-            <div style={{ color: '#6b7280' }}># Fetch events signed by this persona</div>
+            <div style={{ color: '#6b7280' }}># Fetch events previously published by this persona</div>
             <Cmd>nak req -a {DEMO.personaPub} -l 5 wss://relay.trotters.cc</Cmd>
             <Spacer />
 
@@ -255,7 +247,7 @@ function IdentityPanel({ identity, onContinue, onSwitch }: {
 
       <p style={{ color: '#6b7280', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
         The persona key signs events and participates in the trust circle.
-        The master key stays hidden until you choose to disclose.
+        The displayed master key is for this walkthrough. You can inspect the public fields of an identity disclosure in the recap.
       </p>
 
       <button
@@ -274,8 +266,9 @@ function IdentityPanel({ identity, onContinue, onSwitch }: {
 
 // ─── mode select (initial view) ──────────────────────────────────────────────
 
-function ModeSelect({ barkDetected, onHeartwood, onDemo }: {
-  barkDetected: boolean | null
+function ModeSelect({ connecting, connectionError, onHeartwood, onDemo }: {
+  connecting: boolean
+  connectionError: string
   onHeartwood: () => void
   onDemo: () => void
 }) {
@@ -320,8 +313,7 @@ function ModeSelect({ barkDetected, onHeartwood, onDemo }: {
           <span style={{ color: '#4ade80', textAlign: 'center' }}>✓</span>
         </div>
         <p style={{ marginTop: '0.8rem', fontSize: '0.78rem', color: '#9ca3af', lineHeight: 1.5 }}>
-          Veil events are standard NIP-85. Any Nostr client reads them today. Privacy-aware
-          clients additionally verify the ring proof.
+          NIP-85 clients can read Veil scores. Clients with Veil support can also verify the ring proof.
         </p>
       </div>
 
@@ -370,52 +362,35 @@ function ModeSelect({ barkDetected, onHeartwood, onDemo }: {
       </details>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        {barkDetected && (
-          <div style={{
-            padding: '1.5rem',
-            background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.25)',
-          }}>
-            <div style={{ fontSize: '0.75rem', color: '#10b981', letterSpacing: '0.15em', marginBottom: '0.8rem', fontWeight: 500 }}>
-              HARDWARE SIGNER DETECTED
-            </div>
-            <p style={{ color: '#c0c0c0', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '1rem' }}>
-              Bark is connected. The demo will use your Heartwood for on-device persona
-              derivation, event signing, and relay publishing.
-            </p>
-            <button onClick={onHeartwood} style={buttonStyle('#10b981')}>
-              CONNECT HEARTWOOD
-            </button>
-          </div>
-        )}
-
         <div style={{
           padding: '1.5rem',
-          background: barkDetected ? '#0d0d14' : 'rgba(123, 104, 238, 0.05)',
-          border: barkDetected ? '1px solid #1a1a2e' : '1px solid rgba(123, 104, 238, 0.25)',
+          background: 'rgba(123, 104, 238, 0.05)',
+          border: '1px solid rgba(123, 104, 238, 0.25)',
         }}>
           <div style={{ fontSize: '0.75rem', color: '#7b68ee', letterSpacing: '0.15em', marginBottom: '0.8rem', fontWeight: 500 }}>
-            {barkDetected ? 'OR: DEMO MODE' : 'DEMO MODE'}
+            LOCAL DEMO
           </div>
           <p style={{ color: '#c0c0c0', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '0.5rem' }}>
-            Uses a shared <strong style={{ color: '#e0e0e0' }}>nsec-tree</strong> demo identity.
-            Events are signed with real keys and published to the relay.
-            You can verify them independently with{' '}
-            <a href="https://github.com/fiatjaf/nak" target="_blank" rel="noreferrer"
-              style={{ color: '#7b68ee', textDecoration: 'none' }}>nak</a>.
+            Try the walkthrough with practice keys. The recap shows signed events and lets you choose what to publish.
           </p>
           <p style={{ color: '#6b7280', fontSize: '0.85rem', lineHeight: 1.5, marginBottom: '1rem' }}>
             You can switch to a fresh random identity after selection.
           </p>
-          <button onClick={onDemo} style={buttonStyle('#7b68ee')}>
+          <button onClick={onDemo} disabled={connecting} style={buttonStyle('#7b68ee')}>
             START DEMO
           </button>
         </div>
 
-        {barkDetected === null && (
-          <div style={{ fontSize: '0.85rem', color: '#6b7280', textAlign: 'center', padding: '1rem' }}>
-            Checking for hardware signer...
-          </div>
-        )}
+        <div style={{ padding: '1.5rem', background: '#0d0d14', border: '1px solid #1a1a2e' }}>
+          <p style={{ color: '#c0c0c0', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '1rem' }}>
+            Connect Bark to sign Nostr events with Heartwood. The ring uses practice keys.
+            Connecting asks Bark for your public key.
+          </p>
+          <button onClick={onHeartwood} disabled={connecting} style={buttonStyle('#10b981')}>
+            {connecting ? 'Waiting for Bark' : 'Connect Heartwood'}
+          </button>
+          {connectionError && <p role="alert" style={{ color: '#f87171', marginTop: '0.8rem' }}>{connectionError}</p>}
+        </div>
       </div>
     </>
   )

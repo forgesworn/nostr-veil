@@ -1,24 +1,14 @@
-import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import { journalists } from '../data/journalists.js'
 import { hexToBytes, bytesToHex } from '@noble/hashes/utils.js'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { fromNsec, derive } from 'nsec-tree/core'
 import { createBlindProof, createFullProof, verifyProof as verifyLinkageProof } from 'nsec-tree/proof'
 import { signEvent } from '../../../src/signing.js'
-import { publishToRelay, publishToRelays, DEMO_RELAY } from '../publish.js'
+import { signWithBark } from '../signer.js'
 import { Tip } from '../components/Tooltip.js'
 import { useRelay } from '../components/RelayProvider.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
-
-declare global {
-  interface Window {
-    nostr?: {
-      signEvent: (e: Record<string, unknown>) => Promise<Record<string, unknown>>
-      getPublicKey: () => Promise<string>
-      heartwood?: { switch: (target: string) => Promise<{ npub?: string }> }
-    }
-  }
-}
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
 
@@ -36,19 +26,10 @@ export function Reveal({ flow }: Props) {
   const [revealed, setRevealed] = useState(false)
   const [signing, setSigning] = useState(false)
   const [signingStage, setSigningStage] = useState('')
-  const [realNpub, setRealNpub] = useState<string | null>(null)
+  const [signedDisclosure, setSignedDisclosure] = useState(false)
+  const [signingError, setSigningError] = useState('')
   const [proofMode, setProofMode] = useState<'blind' | 'full'>('blind')
 
-  // Fetch the real master npub from Bark (Heartwood hardware signer, hardware mode only)
-  useEffect(() => {
-    if (isHardware && window.nostr) {
-      window.nostr.getPublicKey().then(pk => setRealNpub(pk)).catch(() => {})
-    }
-  }, [isHardware])
-
-  // The veil-demo-journalist persona was derived from the Heartwood master
-  // via `npx nostr-bray persona "veil-demo-journalist"` (nsec-tree)
-  const DEMO_PERSONA_NPUB = 'npub1lq3h6096ssgxhmn5ckplqae2rwzj6vmq7qvxatj7uq59ejj03a4s2r7gmv'
   const [proofValid, setProofValid] = useState<boolean | null>(null)
   const [proofData, setProofData] = useState<{ masterPubkey: string; childA: string; childB: string; attestationA: string; attestationB: string; sigA: string; sigB: string } | null>(null)
 
@@ -127,17 +108,21 @@ export function Reveal({ flow }: Props) {
       }, journalist.privateKey)
 
       flow.addGeneratedEvent(outerSigned)
-      publishToRelay(outerSigned)
     }
 
     root.destroy()
   }, [journalist.privateKey, journalist.publicKey, journalist.name, proofMode, flow, addLogEntry])
 
-  // Step 2: Sign and publish via Bark (separate action)
-  const doPublish = useCallback(async () => {
+  // Sign the disclosure for local review.
+  const signDisclosure = useCallback(async () => {
     const nostr = window.nostr
-    if (!nostr) return
+    if (!nostr) {
+      setSigningError('Reconnect Bark to sign the disclosure.')
+      return
+    }
+    setSigningError('')
     setSigning(true)
+    setSigningStage('Waiting for Bark')
     const withTimeout = <T,>(p: Promise<T>, ms = 5000): Promise<T | undefined> =>
       Promise.race([p, new Promise<undefined>(r => setTimeout(r, ms))])
     try {
@@ -175,7 +160,7 @@ export function Reveal({ flow }: Props) {
         content: `nsec-tree:own|${masterPubkey}|${personaPubkey}`,
         created_at: Math.floor(Date.now() / 1000),
       }
-      const attestationEvent = await nostr.signEvent(attestationUnsigned)
+      const attestationEvent = await signWithBark(nostr, attestationUnsigned)
 
       // Switch back to persona (skip if switching unavailable)
       if (canSwitch) {
@@ -190,7 +175,7 @@ export function Reveal({ flow }: Props) {
       }
 
       // Sign outer kind 31000 as persona (NIP-VA ownership-claim)
-      setSigningStage('publishing...')
+      setSigningStage('signing disclosure...')
       const outer = {
         kind: 31000,
         tags: [
@@ -203,30 +188,24 @@ export function Reveal({ flow }: Props) {
         content: JSON.stringify(attestationEvent),
         created_at: Math.floor(Date.now() / 1000),
       }
-      const signed = await nostr.signEvent(outer)
-
-      // Publish to relay (via persistent pool -- survives demo pauses)
-      try {
-        const accepted = await publishToRelays([DEMO_RELAY], signed)
-        console.log(`[reveal] kind 31000 published, ${accepted} relay(s) accepted`)
-      } catch (pubErr) {
-        console.error('[reveal] relay publish failed:', pubErr)
-      }
+      const signed = await signWithBark(nostr, outer)
+      flow.addGeneratedEvent(signed)
+      setSignedDisclosure(true)
 
       addLogEntry({
         kind: 31000,
         subject: String(attestationEvent.pubkey ?? ''),
         anonymous: false,
         timestamp: Math.floor(Date.now() / 1000),
-        description: `Heartwood disclosure signed and published (kind 31000, type: ownership-claim). Event ID: ${String(signed.id ?? '').slice(0, 12)}...`,
+        description: `Signed disclosure saved in this session (kind 31000). Event ID ${signed.id.slice(0, 12)}.`,
       })
-    } catch (err) {
-      console.error('[reveal] Bark sign failed:', err)
+    } catch {
+      setSigningError('Bark could not sign the disclosure. Check your signer and try again.')
     } finally {
       setSigning(false)
       setSigningStage('')
     }
-  }, [addLogEntry])
+  }, [addLogEntry, flow])
 
   const switchMode = useCallback((mode: 'blind' | 'full') => {
     setProofMode(mode)
@@ -299,43 +278,6 @@ export function Reveal({ flow }: Props) {
           </div>
         ))}
       </div>
-
-      {/* Heartwood master -> persona lineage */}
-      {realNpub && (
-        <div style={{
-          padding: '1rem 1.2rem',
-          marginBottom: '1rem',
-          background: '#0a0a12',
-          border: '1px solid rgba(123, 104, 238, 0.2)',
-        }}>
-          <div style={{ fontSize: '0.7rem', color: '#7b68ee', letterSpacing: '0.1em', marginBottom: '0.6rem' }}>
-            NSEC-TREE DERIVATION (REAL)
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.2rem' }}>Heartwood Master</div>
-              <div style={{ fontSize: '0.8rem', color: '#e0e0e0', wordBreak: 'break-all' }}>
-                {realNpub.slice(0, 20)}...{realNpub.slice(-8)}
-              </div>
-            </div>
-            <div style={{ color: '#7b68ee', fontSize: '1.2rem', flexShrink: 0 }}>&#x2192;</div>
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.2rem' }}>
-                nostr:persona:veil-demo-journalist
-              </div>
-              <div style={{ fontSize: '0.8rem', color: '#7b68ee', wordBreak: 'break-all' }}>
-                {DEMO_PERSONA_NPUB.slice(0, 20)}...{DEMO_PERSONA_NPUB.slice(-8)}
-              </div>
-            </div>
-          </div>
-          <div style={{ fontSize: '0.8rem', color: '#9ca3af', marginTop: '0.6rem', lineHeight: 1.5 }}>
-            This journalist persona was derived on-device from the Heartwood ESP32 master key
-            using <strong style={{ color: '#c0c0c0' }}>nsec-tree</strong>. The master key never
-            leaves the hardware. Below, the linkage proof demonstrates that both identities
-            share the same root.
-          </div>
-        </div>
-      )}
 
       {/* Identity cards */}
       <div style={{ display: 'flex', gap: '1rem', alignItems: 'stretch', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
@@ -537,12 +479,12 @@ export function Reveal({ flow }: Props) {
             border: proofValid ? '1px solid rgba(74, 222, 128, 0.2)' : '1px solid rgba(248, 113, 113, 0.2)',
           }}>
             <span style={{ fontSize: '0.95rem', color: proofValid ? '#4ade80' : '#f87171' }}>
-              Both proofs verified. {journalist.name} was in the circle.
+              {proofValid ? `Both practice-key proofs verified for ${journalist.name}.` : 'The linkage proofs did not verify.'}
             </span>
             <div style={{ display: 'flex', gap: '0.6rem', flexShrink: 0, marginLeft: '1rem' }}>
-              {isHardware && (
+              {isHardware && proofValid && !signedDisclosure && (
                 <button
-                  onClick={doPublish}
+                  onClick={signDisclosure}
                   disabled={signing}
                   style={{
                     padding: '0.5rem 1.5rem',
@@ -553,10 +495,11 @@ export function Reveal({ flow }: Props) {
                     cursor: signing ? 'not-allowed' : 'pointer', letterSpacing: '0.06em',
                   }}
                 >
-                  {signing ? signingStage.toUpperCase() : 'PUBLISH VIA BARK'}
+                  {signing ? signingStage : 'Sign disclosure with Bark'}
                 </button>
               )}
               <button
+                disabled={signing}
                 onClick={() => {
                   addLogEntry({ kind: 0, subject: '', anonymous: false, timestamp: Math.floor(Date.now() / 1000), separator: 'RECAP' })
                   flow.next()
@@ -574,6 +517,8 @@ export function Reveal({ flow }: Props) {
               </button>
             </div>
           </div>
+          {signedDisclosure && <p role="status">Signed disclosure saved in this session.</p>}
+          {signingError && <p role="alert" style={{ color: '#f87171' }}>{signingError}</p>}
         </div>
       )}
     </div>

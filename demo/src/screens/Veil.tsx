@@ -3,7 +3,6 @@ import { journalists } from '../data/journalists.js'
 import { source } from '../data/source.js'
 import { createTrustCircle, contributeAssertion, aggregateContributions } from 'nostr-veil/proof'
 import { signEvent } from '../../../src/signing.js'
-import { publishToRelay } from '../publish.js'
 import { Tip } from '../components/Tooltip.js'
 import { useRelay } from '../components/RelayProvider.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
@@ -79,6 +78,7 @@ export function Veil({ flow }: Props) {
             { rank: score },
             j.privateKey,
             circle.members.indexOf(j.publicKey),
+            { proofVersion: 'v2' },
           )
           // Log each NIP-VA attestation created during contribution
           addLogEntry({
@@ -95,7 +95,7 @@ export function Veil({ flow }: Props) {
       setStatus('Aggregating contributions via LSAG...')
       await pause(400)
 
-      const template = aggregateContributions(circle, source.publicKey, contributions)
+      const template = aggregateContributions(circle, source.publicKey, contributions, { proofVersion: 'v2' })
 
       // Log the aggregated ring endorsement
       addLogEntry({
@@ -117,7 +117,7 @@ export function Veil({ flow }: Props) {
       setEvent(fullEvent as Record<string, unknown>)
       flow.setAggregatedEvent(template)
 
-      // In demo mode, sign and publish with the software key immediately.
+      // In demo mode, sign with the software key and keep the event in this session.
       // In heartwood mode, the Verification step handles hardware signing.
       if (flow.state.identityMode === 'demo') {
         const selected = flow.state.selectedJournalistIndex ?? 0
@@ -126,7 +126,6 @@ export function Veil({ flow }: Props) {
           journalists[selected].privateKey,
         )
         flow.addGeneratedEvent(signed)
-        publishToRelay(signed)
       }
 
       setStatus('Aggregation complete')
@@ -142,8 +141,8 @@ export function Veil({ flow }: Props) {
     <div>
       <p style={{ color: '#c0c0c0', fontSize: '1.15rem', marginBottom: '0.5rem', lineHeight: 1.7 }}>
         <strong style={{ color: '#e0e0e0' }}>This is the core innovation.</strong> Each journalist's score is wrapped in an <Tip term="LSAG" /> <Tip term="ring signature" /> and
-        aggregated into a single, standard <Tip term="NIP-85" /> kind 30382 event. Any Nostr client can read
-        this event, but no one can tell which journalist gave which score.
+        aggregated into a <Tip term="NIP-85" /> kind 30382 event. NIP-85 clients can read the score.
+        The signatures hide which member gave each value. The roster and values are visible.
       </p>
       <p style={{ color: '#9ca3af', fontSize: '1rem', marginBottom: '2rem', lineHeight: 1.6 }}>
         The <Tip term="veil-ring" /> tag lists the circle's public keys. Each <Tip term="veil-sig" /> tag contains an

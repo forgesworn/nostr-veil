@@ -1,22 +1,54 @@
 import { useEffect, useState, useRef } from 'react'
-import { verifyProof } from 'nostr-veil/proof'
-import { signEvent } from '../../../src/signing.js'
-import { publishToRelay, publishToRelays } from '../publish.js'
+import { createTrustCircle, type ProofVerification } from 'nostr-veil/proof'
+import type { EventTemplate } from 'nostr-veil/nip85'
+import { signEvent, type SignedEvent } from '../../../src/signing.js'
+import { signWithBark } from '../signer.js'
 import { hexToBytes, bytesToHex } from '@noble/hashes/utils.js'
 import { fromNsec, derive } from 'nsec-tree/core'
 import { journalists } from '../data/journalists.js'
 import { Tip } from '../components/Tooltip.js'
 import { useRelay } from '../components/RelayProvider.js'
-import type { ProofVerification } from 'nostr-veil/proof'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
-
-const PUBLISH_RELAYS = ['wss://relay.trotters.cc']
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
 
 interface Step {
   label: string
   status: 'pending' | 'running' | 'done' | 'error'
+}
+
+async function verifyInWorker(event: EventTemplate, circleId: string): Promise<ProofVerification> {
+  const worker = new Worker(new URL('../verify-worker.ts', import.meta.url), { type: 'module' })
+  try {
+    return await new Promise<ProofVerification>((resolve, reject) => {
+      worker.onmessage = ({ data }) => resolve(data)
+      worker.onerror = () => reject(new Error('The proof worker failed.'))
+      worker.onmessageerror = () => reject(new Error('The proof worker returned an unreadable result.'))
+      worker.postMessage({ event, circleId })
+    })
+  } finally {
+    worker.terminate()
+  }
+}
+
+function signVerifierAttestation(assertion: SignedEvent, verification: ProofVerification, demoKey: string): SignedEvent {
+  const root = fromNsec(hexToBytes(demoKey))
+  try {
+    const verifier = derive(root, 'nostr:persona:verifier', 0)
+    const subject = assertion.tags.find(tag => tag[0] === 'd')?.[1] ?? ''
+    return signEvent({
+      kind: 31871,
+      tags: [
+        ['d', `veil-attest:${subject}`],
+        ['a', `30382:${assertion.pubkey}:${subject}`],
+        ['s', 'valid'],
+        ['proof-type', 'lsag-ring-signature'],
+      ],
+      content: `Verification: ${verification.distinctSigners} distinct signers in a circle of ${verification.circleSize}.`,
+    }, bytesToHex(verifier.privateKey))
+  } finally {
+    root.destroy()
+  }
 }
 
 export function Verification({ flow }: Props) {
@@ -30,11 +62,11 @@ export function Verification({ flow }: Props) {
   ]
   const [steps, setSteps] = useState<Step[]>(stepLabels.map(label => ({ label, status: 'pending' })))
   const [result, setResult] = useState<ProofVerification | null>(null)
-  const [publishState, setPublishState] = useState<'idle' | 'signing' | 'publishing' | 'done' | 'error' | 'no-signer'>('idle')
-  const [publishInfo, setPublishInfo] = useState<string | null>(null)
-  const [publishedEvent, setPublishedEvent] = useState<Record<string, unknown> | null>(null)
-  const [attestState, setAttestState] = useState<'idle' | 'signing' | 'publishing' | 'done' | 'error'>('idle')
-  const [attestInfo, setAttestInfo] = useState<string | null>(null)
+  const [signing, setSigning] = useState(false)
+  const [signingError, setSigningError] = useState('')
+  const [signedAssertion, setSignedAssertion] = useState<SignedEvent>()
+  const [savedAttestation, setSavedAttestation] = useState(false)
+  const [verificationError, setVerificationError] = useState('')
   const didRun = useRef(false)
 
   useEffect(() => {
@@ -57,10 +89,9 @@ export function Verification({ flow }: Props) {
         await pause(150)
       }
 
-      // Actually verify (expectedKind binds the assertion class -- v1 proofs
-      // are not kind-bound, so verifiers should always pass it)
-      const event = flow.state.aggregatedEvent as { kind: number; tags: string[][]; content: string }
-      const verification = verifyProof(event, { expectedKind: 30382 })
+      const event = flow.state.aggregatedEvent as EventTemplate
+      const circle = createTrustCircle(journalists.map(journalist => journalist.publicKey))
+      const verification = await verifyInWorker(event, circle.circleId)
       setResult(verification)
       flow.setProofResult(verification)
 
@@ -71,47 +102,66 @@ export function Verification({ flow }: Props) {
         description: `Verification complete: ${verification.valid ? 'VALID' : 'INVALID'}. ${verification.distinctSigners} distinct signers in a circle of ${verification.circleSize}. ${verification.errors.length === 0 ? 'No errors.' : verification.errors.join(', ')}`,
       })
 
-      // In demo mode, auto-create a kind 31871 verifier attestation
       if (flow.state.identityMode === 'demo' && verification.valid) {
-        const selected = flow.state.selectedJournalistIndex ?? 0
-        const keyBytes = hexToBytes(journalists[selected].privateKey)
-        const root = fromNsec(keyBytes)
-        const verifier = derive(root, 'nostr:persona:verifier', 0)
-        const verifierPrivHex = bytesToHex(verifier.privateKey)
-
-        const signerPubkey = journalists[selected].publicKey
-        const dTag = event.tags.find((t: string[]) => t[0] === 'd')?.[1] ?? ''
-        const aTagValue = `30382:${signerPubkey}:${dTag}`
-
-        const attestTemplate = {
-          kind: 31871,
-          tags: [
-            ['d', `veil-attest:${dTag}`],
-            ['a', aTagValue],
-            ['s', 'valid'],
-            ['proof-type', 'lsag-ring-signature'],
-          ],
-          content: `Independent verification: all LSAG ring signatures validated against the veil-ring member set. ${verification.distinctSigners} distinct signers in a circle of ${verification.circleSize}.`,
-          created_at: Math.floor(Date.now() / 1000),
+        const assertion = flow.state.generatedEvents.find(event => event.kind === 30382)
+        if (assertion) {
+          const selected = flow.state.selectedJournalistIndex ?? 0
+          flow.addGeneratedEvent(signVerifierAttestation(assertion, verification, journalists[selected].privateKey))
         }
-
-        const signed = signEvent(attestTemplate, verifierPrivHex)
-        flow.addGeneratedEvent(signed)
-        publishToRelay(signed)
-        root.destroy()
       }
     }
 
-    run()
+    run().catch(() => setVerificationError('The walkthrough could not verify this proof.'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  async function signAssertion() {
+    const nostr = window.nostr
+    if (!nostr) {
+      setSigningError('Reconnect Bark to sign the assertion.')
+      return
+    }
+    setSigning(true)
+    setSigningError('')
+    try {
+      const template = flow.state.aggregatedEvent as EventTemplate
+      const event = await signWithBark(nostr, {
+        kind: template.kind,
+        tags: template.tags,
+        content: template.content,
+        created_at: Math.floor(Date.now() / 1000),
+      })
+      flow.addGeneratedEvent(event)
+      setSignedAssertion(event)
+      addLogEntry({
+        kind: 30382, subject: '', anonymous: false,
+        timestamp: event.created_at,
+        description: 'Bark signed the assertion for local review.',
+      })
+    } catch {
+      setSigningError('Bark could not sign this assertion. Check your signer and try again.')
+    } finally {
+      setSigning(false)
+    }
+  }
+
+  function saveAttestation() {
+    if (!signedAssertion || !result?.valid) return
+    try {
+      const member = journalists[flow.state.selectedJournalistIndex ?? 0]
+      flow.addGeneratedEvent(signVerifierAttestation(signedAssertion, result, member.privateKey))
+      setSavedAttestation(true)
+      setSigningError('')
+    } catch {
+      setSigningError('The demo could not create the verifier attestation.')
+    }
+  }
 
   return (
     <div>
       <p style={{ color: '#c0c0c0', fontSize: '1.15rem', marginBottom: '0.5rem', lineHeight: 1.7 }}>
         <strong style={{ color: '#e0e0e0' }}>Trust without identity.</strong> Anyone can verify this event came
-        from the circle. No private keys needed, no circle membership required. The maths proves
-        the scores are legitimate without revealing who scored what.
+        from distinct members of the practice circle. The verifier checks that the signed values give the reported score.
       </p>
       <p style={{ color: '#9ca3af', fontSize: '1rem', marginBottom: '2rem', lineHeight: 1.6 }}>
         This is what <code style={{ color: '#7b68ee', background: '#0d0d14', padding: '2px 6px' }}>nostr-veil verify</code> does:
@@ -157,6 +207,7 @@ export function Verification({ flow }: Props) {
           {result && (
             <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <button
+                disabled={signing}
                 onClick={() => {
                   addLogEntry({ kind: 0, subject: '', anonymous: false, timestamp: Math.floor(Date.now() / 1000), separator: 'THE REVEAL' })
                   flow.next()
@@ -176,209 +227,36 @@ export function Verification({ flow }: Props) {
                 CONTINUE
               </button>
 
-              {publishState === 'idle' && flow.state.identityMode === 'heartwood' && (
-                <button
-                  onClick={async () => {
-                    const nostr = (window as unknown as { nostr?: { signEvent: (event: Record<string, unknown>) => Promise<Record<string, unknown>> } }).nostr
-                    if (!nostr) {
-                      setPublishState('no-signer')
-                      return
-                    }
-
-                    try {
-                      setPublishState('signing')
-
-                      // Wake the Bark service worker and force-reconnect stale
-                      // NIP-46 relay WebSockets before the real signEvent call.
-                      // MV3 kills WebSockets after ~30s of inactivity.
-                      console.log('[publish] warming up Bark connection...')
-                      try { await (nostr as unknown as { getPublicKey: () => Promise<string> }).getPublicKey() } catch { /* reconnect will fire */ }
-                      // Give Bark time to reconnect if the warmup triggered it
-                      await new Promise(r => setTimeout(r, 1500))
-
-                      addLogEntry({
-                        kind: 30382, subject: '', anonymous: false,
-                        timestamp: Math.floor(Date.now() / 1000),
-                        description: 'Requesting NIP-07 signature via Bark. The aggregated ring-endorsed event will be signed by your hardware key via NIP-46.',
-                      })
-
-                      const template = flow.state.aggregatedEvent as Record<string, unknown>
-                      const unsigned = {
-                        kind: template.kind,
-                        tags: template.tags,
-                        content: template.content ?? '',
-                        created_at: Math.floor(Date.now() / 1000),
-                      }
-
-                      // Retry once if the first signEvent fails (stale connection)
-                      let signed: Record<string, unknown>
-                      try {
-                        signed = await nostr.signEvent(unsigned)
-                      } catch (firstErr) {
-                        console.log('[publish] first signEvent failed, retrying after reconnect...', firstErr)
-                        await new Promise(r => setTimeout(r, 3000))
-                        signed = await nostr.signEvent(unsigned)
-                      }
-                      console.log('Bark signed event:', signed)
-
-                      setPublishState('publishing')
-                      addLogEntry({
-                        kind: 30382, subject: '', anonymous: false,
-                        timestamp: Math.floor(Date.now() / 1000),
-                        description: `Event signed via Bark. ID: ${String(signed.id ?? '').slice(0, 12)}... Publishing to ${PUBLISH_RELAYS.length} relays.`,
-                      })
-
-                      // Publish to relays (via persistent pool -- survives demo pauses)
-                      const accepted = await publishToRelays(PUBLISH_RELAYS, signed)
-                      console.log(`[verification] kind 30382 published, ${accepted}/${PUBLISH_RELAYS.length} accepted`)
-
-                      setPublishState('done')
-                      setPublishedEvent(signed)
-                      setPublishInfo(`Published to ${accepted}/${PUBLISH_RELAYS.length} relays. Event ID: ${String(signed.id ?? '').slice(0, 16)}...`)
-                      addLogEntry({
-                        kind: 30382, subject: '', anonymous: false,
-                        timestamp: Math.floor(Date.now() / 1000),
-                        description: `Event published to ${accepted}/${PUBLISH_RELAYS.length} relays. This ring-endorsed NIP-85 assertion is now live on Nostr.`,
-                      })
-                    } catch (err) {
-                      setPublishState('error')
-                      setPublishInfo(String((err as Error).message))
-                    }
-                  }}
-                  style={{
-                    padding: '0.7rem 2rem',
-                    background: 'rgba(16, 185, 129, 0.1)',
-                    border: '1px solid rgba(16, 185, 129, 0.3)',
-                    color: '#10b981',
-                    fontFamily: 'inherit',
-                    fontSize: '0.8rem',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                    letterSpacing: '0.08em',
-                  }}
-                >
-                  PUBLISH VIA BARK
+              {result.valid && !signedAssertion && flow.state.identityMode === 'heartwood' && (
+                <button onClick={signAssertion} disabled={signing} style={{
+                  padding: '0.7rem 2rem',
+                  border: '1px solid #10b981',
+                  background: 'transparent',
+                  color: '#10b981',
+                  fontFamily: 'inherit',
+                  cursor: 'pointer',
+                }}>
+                  {signing ? 'Waiting for Bark' : 'Sign assertion with Bark'}
                 </button>
               )}
 
-              {publishState === 'signing' && (
-                <span style={{ fontSize: '0.85rem', color: '#d97706', letterSpacing: '0.05em' }}>
-                  Waiting for Bark approval...
-                </span>
-              )}
-              {publishState === 'publishing' && (
-                <span style={{ fontSize: '0.85rem', color: '#d97706', letterSpacing: '0.05em' }}>
-                  Publishing to relays...
-                </span>
-              )}
-              {publishState === 'done' && (
-                <span style={{ fontSize: '0.85rem', color: '#10b981', letterSpacing: '0.05em' }}>
-                  {publishInfo}
-                </span>
-              )}
-              {publishState === 'no-signer' && (
-                <span style={{ fontSize: '0.85rem', color: '#9ca3af', letterSpacing: '0.05em' }}>
-                  No NIP-07 signer detected. Install Bark to publish.
-                </span>
-              )}
-              {publishState === 'error' && (
-                <span style={{ fontSize: '0.85rem', color: '#f87171', letterSpacing: '0.05em' }}>
-                  {publishInfo}
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Kind 31871 independent verifier attestation */}
-          {publishState === 'done' && attestState === 'idle' && (
-            <div style={{ marginTop: '1.2rem' }}>
-              <button
-                onClick={async () => {
-                  setAttestState('signing')
-                  try {
-                    const selected = flow.state.selectedJournalistIndex ?? 0
-                    const keyBytes = hexToBytes(journalists[selected].privateKey)
-                    const root = fromNsec(keyBytes)
-                    const verifier = derive(root, 'nostr:persona:verifier', 0)
-                    const verifierPrivHex = bytesToHex(verifier.privateKey)
-                    const verifierPubHex = bytesToHex(verifier.publicKey)
-
-                    const pub = publishedEvent!
-                    const dTag = (pub.tags as string[][]).find((t: string[]) => t[0] === 'd')?.[1] ?? ''
-                    const aTagValue = `30382:${String(pub.pubkey)}:${dTag}`
-
-                    const template = {
-                      kind: 31871,
-                      tags: [
-                        ['d', `veil-attest:${dTag}`],
-                        ['a', aTagValue],
-                        ['s', 'valid'],
-                        ['proof-type', 'lsag-ring-signature'],
-                      ],
-                      content: `Independent verification: all LSAG ring signatures validated against the veil-ring member set. ${result!.distinctSigners} distinct signers in a circle of ${result!.circleSize}.`,
-                      created_at: Math.floor(Date.now() / 1000),
-                    }
-
-                    const signed = signEvent(template, verifierPrivHex)
-                    root.destroy()
-
-                    setAttestState('publishing')
-
-                    await publishToRelays(PUBLISH_RELAYS, signed)
-
-                    setAttestState('done')
-                    setAttestInfo(`Verifier ${verifierPubHex.slice(0, 12)}… published kind 31871 attestation. Event: ${signed.id.slice(0, 16)}…`)
-                    addLogEntry({
-                      kind: 31871,
-                      subject: dTag,
-                      anonymous: false,
-                      timestamp: Math.floor(Date.now() / 1000),
-                      description: `Independent verifier published kind 31871 attestation. Status: valid. Verifier: ${verifierPubHex.slice(0, 12)}…`,
-                    })
-                  } catch (err) {
-                    setAttestState('error')
-                    setAttestInfo(String((err as Error).message))
-                  }
-                }}
-                style={{
+              {signedAssertion && !savedAttestation && (
+                <button onClick={saveAttestation} style={{
                   padding: '0.7rem 2rem',
-                  background: 'rgba(6, 182, 212, 0.1)',
-                  border: '1px solid rgba(6, 182, 212, 0.3)',
+                  border: '1px solid #06b6d4',
+                  background: 'transparent',
                   color: '#06b6d4',
                   fontFamily: 'inherit',
-                  fontSize: '0.8rem',
-                  fontWeight: 500,
                   cursor: 'pointer',
-                  letterSpacing: '0.08em',
-                }}
-              >
-                PUBLISH VERIFIER ATTESTATION (31871)
-              </button>
-              <div style={{ fontSize: '0.72rem', color: '#4b5563', marginTop: '0.4rem', maxWidth: 400 }}>
-                An independent verifier persona (derived via nsec-tree) attests to the validity of the ring-signed assertion using Nathan Day's attestation spec (kind 31871).
-              </div>
+                }}>
+                  Create verifier attestation
+                </button>
+              )}
             </div>
           )}
-          {attestState === 'signing' && (
-            <span style={{ fontSize: '0.85rem', color: '#06b6d4', letterSpacing: '0.05em', marginTop: '0.8rem', display: 'block' }}>
-              Deriving verifier persona…
-            </span>
-          )}
-          {attestState === 'publishing' && (
-            <span style={{ fontSize: '0.85rem', color: '#06b6d4', letterSpacing: '0.05em', marginTop: '0.8rem', display: 'block' }}>
-              Publishing to relay…
-            </span>
-          )}
-          {attestState === 'done' && (
-            <span style={{ fontSize: '0.85rem', color: '#10b981', letterSpacing: '0.05em', marginTop: '0.8rem', display: 'block' }}>
-              {attestInfo}
-            </span>
-          )}
-          {attestState === 'error' && (
-            <span style={{ fontSize: '0.85rem', color: '#f87171', letterSpacing: '0.05em', marginTop: '0.8rem', display: 'block' }}>
-              {attestInfo}
-            </span>
-          )}
+          {savedAttestation && <p role="status">Verifier attestation saved in this session.</p>}
+          {signingError && <p role="alert" style={{ color: '#f87171' }}>{signingError}</p>}
+          {verificationError && <p role="alert" style={{ color: '#f87171' }}>{verificationError}</p>}
         </div>
 
         {/* Result badge */}
