@@ -111,6 +111,10 @@ What would make it stronger:
   verifies the Sigstore bundle and pins the signed build statement, caller
   and signing workflow to the same artefact under review. Registry-signature
   verification and additional vulnerability-feed integrations remain candidates.
+- The release workflow can sign Anvil's checked tarball and commit as a
+  first-party NIP-VA record. A deployment can require that record against a
+  pinned release public key. Live signing needs the release key configured
+  by the operator.
 - A production recipe that distinguishes `surface-reviewed-release`,
   `manual-review`, `warn`, and `block`.
 - Tests that reject mismatched package names, version drift, unverified release
