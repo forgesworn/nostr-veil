@@ -47,7 +47,7 @@ to `supported`.
 | --- | --- | --- |
 | Supported expansion hardening | Shipped as second hardening pass | Package, NIP-05/domain, and list/labeler use cases have profile-definition checks, production recipes, documented verifier actions, companion evidence requirements, collector/resolver helpers, and tests proving executable examples do not use undocumented metrics or static pass evidence for off-chain controls. |
 | Verifier and issuer legitimacy | Shipped as supported profile | Communities can score method-scoped verifier subjects such as proof-of-person in-person verifiers, use the signal to decide which issuers or witness services to accept, and still verify each concrete credential artefact separately. |
-| Relay/community admission gate | Implemented for private roster-based community writes | A challenge binds a fresh session to approved roster membership. The SQLite reference has a one-grant transaction, signed writes, staging, quotas and durable revocation. The kind 30382 gate keeps its own public vouch and bundle evidence. |
+| Relay/community admission gate | Implemented for private roster-based community writes and tested over Wok on loopback | A challenge binds a fresh session to approved roster membership. The SQLite reference has a one-grant transaction, signed writes, staging, quotas and durable revocation. The Wok adapter connects those grants to NIP-42 room reads and staged writes. The kind 30382 gate keeps its own public vouch and bundle evidence. |
 | Credential/attestation co-signing | Implemented for direct NIP-VA credentials | The verifier pins the issuer, class, circles and publishers, checks the current signed record and holder's NIP-98 request, and atomically spends an issued challenge. |
 | Anonymous advisory voting | Implemented for binary advisory motions | A signed motion fixes the electorate, window and quorum. Ballot collection rejects early, late, repeated and wrong-motion contributions. The final tally verifies against the organiser and the exact motion. |
 | Healthcare clinician peer-rating vertical research | Candidate; demand evidenced | The medico-legal due-process model is resolved (never-de-anonymising vs auditable disclosure) and circle enrolment is defined before any public healthcare positioning. |
@@ -83,8 +83,11 @@ its configured delay. It checks expiry, repeated requests, quotas and
 revocation in the write transaction. Loopback tests exercise competing
 redemptions over two database connections and revocation after restarting the
 service. The scope is community writes with pre-enrolled roster keys.
-A relay adapter can use the same grants and enforce its own session policy.
-Network and content correlation remain operational controls.
+The optional Wok adapter serves the same grants over a local control socket.
+The loopback drill with `wok-roomd` 0.8.2 checks signed room login, staged
+writes, revocation on open connections and recovery from the admission
+database. Verification through an operator's deployed TLS proxy and network
+remains open. Network and content correlation depend on operator controls.
 
 The named-account workflow keeps `verifyAdmissionRequest()`, its kind 30382
 vouch and operator bundle. Its public relay evidence covers the fetched vouch
