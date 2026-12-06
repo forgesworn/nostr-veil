@@ -1,3 +1,11 @@
+## 0.69.0 (2026-12-06)
+
+### Features
+
+- sign Anvil releases with NIP-VA
+
+
+
 ## 0.68.0 (2026-12-06)
 
 ### Features
