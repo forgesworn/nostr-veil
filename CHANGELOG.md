@@ -1,3 +1,11 @@
+## 0.68.0 (2026-12-06)
+
+### Features
+
+- verify npm build provenance evidence
+
+
+
 ## 0.67.0 (2026-12-06)
 
 ### Features
