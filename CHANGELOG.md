@@ -1,3 +1,11 @@
+## 0.66.0 (2026-12-06)
+
+### Features
+
+- connect private admission to Wok rooms
+
+
+
 ## 0.65.0 (2026-12-06)
 
 ### Features
