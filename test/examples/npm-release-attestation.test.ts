@@ -64,6 +64,42 @@ describe('first-party NIP-VA release attestation', () => {
       .toThrow(/SHA-256/)
   })
 
+  it('binds the exact CycloneDX SBOM bytes to the signed release and requires them on readback', () => {
+    const inventory = {
+      bomFormat: 'CycloneDX',
+      specVersion: '1.5',
+      metadata: {
+        component: {
+          name: release.packageName,
+          version: release.packageVersion,
+          hashes: [{ alg: 'SHA-256', content: sha256 }],
+        },
+      },
+      components: [],
+    }
+    const sbom = {
+      filename: 'forgesworn-example-1.2.3.cdx.json',
+      bytes: Buffer.from(JSON.stringify(inventory)),
+    }
+    const attestation = signEvent(createNpmReleaseAttestation({ ...release, sbom }, now), key)
+    const pins = { ...release, attestation, trustedPublisher: attestation.pubkey, checkedAt: now }
+    expect(JSON.parse(attestation.content)).toMatchObject({
+      version: 2,
+      sbom: { filename: sbom.filename, sha256: createHash('sha256').update(sbom.bytes).digest('hex'), size: sbom.bytes.length },
+    })
+    expect(verifyNpmReleaseAttestation({ ...pins, sbom }).status).toBe('pass')
+    expect(verifyNpmReleaseAttestation(pins).status).toBe('fail')
+
+    const altered = { ...sbom, bytes: Buffer.from(JSON.stringify({ ...inventory, components: [{ name: 'other' }] })) }
+    expect(verifyNpmReleaseAttestation({ ...pins, sbom: altered }).status).toBe('fail')
+    expect(verifyNpmReleaseAttestation({ ...pins, sbom: { ...sbom, filename: 'unrelated.cdx.json' } }).status).toBe('fail')
+    expect(verifyNpmReleaseAttestation({ ...pins, attestation: signedRelease().attestation, sbom }).status).toBe('fail')
+
+    inventory.metadata.component.hashes[0].content = '00'.repeat(32)
+    const mismatched = { ...sbom, bytes: Buffer.from(JSON.stringify(inventory)) }
+    expect(() => createNpmReleaseAttestation({ ...release, sbom: mismatched }, now)).toThrow(/tarball digest/)
+  })
+
   it.each([
     ['wrong version', { packageVersion: '1.2.4' }],
     ['wrong repository', { repository: 'forgesworn/other' }],

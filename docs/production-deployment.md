@@ -175,6 +175,18 @@ The signed record binds the package name, version, size and digest to the Git
 repository, release tag and commit. GitHub carries the record as the
 `npm-release-attestation.json` release asset. [Release workflow](../.github/workflows/release.yml) · [NIP-VA specification](https://github.com/forgesworn/nostr-attestations/blob/main/NIP-VA.md)
 
+The release evidence job reads Anvil's verified tarball and the lockfile from
+the exact tag. It prepares a CycloneDX SBOM of the locked runtime dependency
+versions and queries OSV for those versions and the release itself. The
+`npm-release-evidence-<attempt>` workflow artefact holds the SBOM and the dated
+feed results. npm consumers can resolve newer versions within the published
+ranges, so check the lockfile of an actual deployment as well.
+
+Pass the prepared SBOM to the signer when issuing a version 2 release record.
+It signs the filename, digest and size of the SBOM alongside the tarball and
+source. Verify by downloading both artefacts. Supply only the tarball for
+legacy version 1 records. [Evidence preparation](../examples/anvil-release-evidence.ts)
+
 To enable the signing job, set the repository variable `NOSTR_RELEASE_PUBKEY`
 to the dedicated release public key in lowercase hex. In the
 `release-attestation` GitHub environment, set the secret

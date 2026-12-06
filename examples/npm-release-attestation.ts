@@ -1,12 +1,19 @@
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { createAttestation, isValid, parseAttestation, TYPES, validateAttestation } from 'nostr-attestations'
-import { canonicalNpmPackageSubject, canonicalPackageDigestSubject, verifySignedEvent } from 'nostr-veil'
+import { canonicalNpmPackageSubject, canonicalPackageDigestSubject, normaliseSbomEvidence, verifySignedEvent } from 'nostr-veil'
 import type { CompanionEvidence, SignedEvent, UnsignedEvent } from 'nostr-veil'
 import type { GitHubReleaseAssetEvidenceOptions } from './github-release-asset-evidence.js'
 
 export const NIP_VA_RELEASE_PROVENANCE_ID = 'nip-va-release-provenance'
-export type NpmReleaseArtefact = Omit<GitHubReleaseAssetEvidenceOptions, 'checkedAt' | 'fetch'>
+export interface NpmReleaseSbom {
+  filename: string
+  bytes: Uint8Array
+}
+
+export type NpmReleaseArtefact = Omit<GitHubReleaseAssetEvidenceOptions, 'checkedAt' | 'fetch'> & {
+  sbom?: NpmReleaseSbom
+}
 
 export interface VerifyNpmReleaseAttestationOptions extends NpmReleaseArtefact {
   attestation: unknown
@@ -39,6 +46,34 @@ function unixTimestamp(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0
 }
 
+function claimWithSbom(claim: ReturnType<typeof releaseClaim>['claim'], sbom?: NpmReleaseSbom) {
+  if (sbom === undefined) return claim
+
+  const { filename, name, version, sha256 } = claim.artefact
+  if (sbom.filename !== filename.replace(/\.tgz$/u, '.cdx.json')) {
+    throw new Error('The SBOM filename must match the release tarball')
+  }
+  const document = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(sbom.bytes))
+  const identity = normaliseSbomEvidence(document)
+  if (identity.format !== 'cyclonedx' || identity.packageName !== name || identity.version !== version) {
+    throw new Error('The CycloneDX SBOM must describe the released package and version')
+  }
+  const hashes = document.metadata?.component?.hashes
+  if (!Array.isArray(hashes) || !hashes.some(hash => hash?.alg === 'SHA-256' && hash.content === sha256)) {
+    throw new Error('The CycloneDX SBOM must identify the release tarball digest')
+  }
+
+  return {
+    ...claim,
+    version: 2,
+    sbom: {
+      filename: sbom.filename,
+      size: sbom.bytes.byteLength,
+      sha256: createHash('sha256').update(sbom.bytes).digest('hex'),
+    },
+  }
+}
+
 /** Build a NIP-VA provenance record for an exact Anvil release tarball. */
 export function createNpmReleaseAttestation(
   release: NpmReleaseArtefact,
@@ -50,7 +85,7 @@ export function createNpmReleaseAttestation(
     throw new Error('The release tarball does not match the pinned SHA-256')
   }
   return {
-    ...createAttestation({ type: TYPES.PROVENANCE, identifier: subject, content: JSON.stringify(claim) }),
+    ...createAttestation({ type: TYPES.PROVENANCE, identifier: subject, content: JSON.stringify(claimWithSbom(claim, release.sbom)) }),
     created_at: createdAt,
   }
 }
@@ -95,10 +130,12 @@ export function verifyNpmReleaseAttestation(options: VerifyNpmReleaseAttestation
       || !isValid(event, checkedAt).valid) {
       return evidence('fail', 'The signed NIP-VA record is inactive or names a different subject')
     }
-    if (!isDeepStrictEqual(JSON.parse(content), claim)) {
+    if (!isDeepStrictEqual(JSON.parse(content), claimWithSbom(claim, options.sbom))) {
       return evidence('fail', 'The signed record does not match the pinned release')
     }
-    return evidence('pass', 'The pinned Nostr publisher signed the exact tarball and source revision')
+    return evidence('pass', options.sbom === undefined
+      ? 'The pinned Nostr publisher signed the exact tarball and source revision'
+      : 'The pinned Nostr publisher signed the exact tarball, SBOM and source revision')
   } catch {
     return evidence('fail', 'The signed NIP-VA release record is malformed')
   }

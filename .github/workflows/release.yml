@@ -20,9 +20,49 @@ jobs:
     with:
       tag: ${{ inputs.tag || '' }}
 
+  evidence:
+    name: Prepare npm release evidence
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.19.0
+
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: tarball-A
+          path: ${{ runner.temp }}/anvil-release
+
+      - name: Generate the runtime SBOM and scan exact versions
+        run: |
+          node --import tsx examples/anvil-release-evidence.ts \
+            "$RUNNER_TEMP/anvil-release" "$RUNNER_TEMP/npm-release-evidence" \
+            "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$(git rev-parse HEAD)"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: npm-release-evidence-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-release-evidence
+          retention-days: 14
+          if-no-files-found: ignore
+
   attest:
     name: Sign the NIP-VA release record
-    needs: release
+    needs: [release, evidence]
     if: ${{ vars.NOSTR_RELEASE_PUBKEY != '' }}
     runs-on: ubuntu-24.04
     environment: release-attestation
@@ -54,7 +94,6 @@ jobs:
           path: ${{ runner.temp }}/anvil-release
 
       - name: Find any existing release attestation
-        id: existing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -67,21 +106,46 @@ jobs:
             gh release download --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
               --dir "$directory" --pattern npm-release-attestation.json
           fi
-          printf 'present=%s\n' "$present" >> "$GITHUB_OUTPUT"
+
+      - name: Download the prepared release inventory
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: npm-release-evidence-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-release-evidence
 
       - name: Sign or verify release attestation
         env:
           NOSTR_RELEASE_SIGNING_KEY: ${{ secrets.NOSTR_RELEASE_SIGNING_KEY }}
         run: |
           set -euo pipefail
+          set -- "$RUNNER_TEMP/npm-release-evidence/"*.cdx.json
+          [[ "$#" -eq 1 && -f "$1" ]]
           node --import tsx examples/anvil-release-attestation.ts \
             "$RUNNER_TEMP/anvil-release" "$RUNNER_TEMP/release-attestation/npm-release-attestation.json" \
-            "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$(git rev-parse HEAD)"
+            "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$(git rev-parse HEAD)" "$1"
 
-      - name: Attach signed release attestation
-        if: ${{ steps.existing.outputs.present == 'false' }}
+      - name: Attach and verify the release inventory and attestation
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
-            "$RUNNER_TEMP/release-attestation/npm-release-attestation.json"
+          set -euo pipefail
+          set -- "$RUNNER_TEMP/npm-release-evidence/"*.cdx.json
+          [[ "$#" -eq 1 && -f "$1" ]]
+          sbom_filename="$(basename "$1")"
+          mkdir -p "$RUNNER_TEMP/release-readback"
+          for asset in "$1" "$RUNNER_TEMP/release-attestation/npm-release-attestation.json"; do
+            filename="$(basename "$asset")"
+            existing="$(gh release view --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" --json assets \
+              | jq -r --arg name "$filename" '.assets[] | select(.name == $name) | .digest')"
+            if [[ -z "$existing" ]]; then
+              gh release upload --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$asset"
+            fi
+            gh release download --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
+              --pattern "$filename" --dir "$RUNNER_TEMP/release-readback"
+            cmp "$asset" "$RUNNER_TEMP/release-readback/$filename"
+          done
+          node --import tsx examples/anvil-release-attestation.ts \
+            "$RUNNER_TEMP/anvil-release" \
+            "$RUNNER_TEMP/release-readback/npm-release-attestation.json" \
+            "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$(git rev-parse HEAD)" \
+            "$RUNNER_TEMP/release-readback/$sbom_filename"

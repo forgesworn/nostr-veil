@@ -1,10 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { signEvent } from 'nostr-veil'
 import type { SignedEvent, UnsignedEvent } from 'nostr-veil'
 import { collectGitHubReleaseAssetEvidence } from './github-release-asset-evidence.js'
 import { createNpmReleaseAttestation, verifyNpmReleaseAttestation } from './npm-release-attestation.js'
+import type { NpmReleaseSbom } from './npm-release-attestation.js'
 
 interface AnvilReleaseAttestationOptions {
   metadata: string
@@ -16,6 +17,7 @@ interface AnvilReleaseAttestationOptions {
   createdAt: number
   trustedPublisher: string
   existingAttestation?: unknown
+  sbom?: NpmReleaseSbom
   readArtefact(filename: string): Promise<Uint8Array>
   sign(template: UnsignedEvent): SignedEvent | Promise<SignedEvent>
   fetch?: typeof globalThis.fetch
@@ -56,7 +58,7 @@ export async function attestAnvilRelease(options: AnvilReleaseAttestationOptions
   const artefact = await options.readArtefact(filename)
   if (artefact.byteLength !== size) throw new Error('Anvil tarball size differs from its metadata')
 
-  const release = { repository, tag, commit, packageName, packageVersion, assetName: filename, sha256, artefact }
+  const release = { repository, tag, commit, packageName, packageVersion, assetName: filename, sha256, artefact, sbom: options.sbom }
   const published = await collectGitHubReleaseAssetEvidence({ ...release, fetch: options.fetch })
   if (published.status !== 'pass') throw new Error(published.summary)
 
@@ -72,9 +74,9 @@ export async function attestAnvilRelease(options: AnvilReleaseAttestationOptions
 }
 
 async function main() {
-  const [anvilDirectory, eventPath, repository, tag, commit] = process.argv.slice(2)
+  const [anvilDirectory, eventPath, repository, tag, commit, sbomPath] = process.argv.slice(2)
   if (!anvilDirectory || !eventPath || !repository || !tag || !commit) {
-    throw new Error('Usage: anvil-release-attestation <anvil-directory> <event-path> <owner/repo> <tag> <commit>')
+    throw new Error('Usage: anvil-release-attestation <anvil-directory> <event-path> <owner/repo> <tag> <commit> [sbom-path]')
   }
   const trustedPublisher = process.env.NOSTR_RELEASE_PUBKEY ?? ''
   if (trustedPublisher.length !== 64 || !/^[0-9a-f]{64}$/u.test(trustedPublisher)) {
@@ -91,6 +93,7 @@ async function main() {
     packageName: manifest.name, packageVersion: manifest.version, trustedPublisher,
     metadata: await readFile(join(anvilDirectory, 'tarball.meta'), 'utf8'),
     readArtefact: filename => readFile(join(anvilDirectory, filename)),
+    sbom: sbomPath === undefined ? undefined : { filename: basename(sbomPath), bytes: await readFile(sbomPath) },
     existingAttestation: existing === undefined ? undefined : JSON.parse(existing),
     sign(template) {
       const key = process.env.NOSTR_RELEASE_SIGNING_KEY ?? ''
