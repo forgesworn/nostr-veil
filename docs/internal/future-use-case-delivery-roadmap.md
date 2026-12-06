@@ -107,8 +107,10 @@ What would make it stronger:
   metadata, vulnerability feed output, optional artefact digests, and
   fixture-tested collectors for npm metadata, SBOM JSON, and OSV-style reports.
 - The GitHub release asset example binds observed npm artefact bytes to the
-  published asset and a pinned tag commit. Package-signature, provenance-service
-  and additional vulnerability-feed integrations remain candidates.
+  published asset and a pinned tag commit. The npm build provenance example
+  verifies the Sigstore bundle and pins the signed build statement, caller
+  and signing workflow to the same artefact under review. Registry-signature
+  verification and additional vulnerability-feed integrations remain candidates.
 - A production recipe that distinguishes `surface-reviewed-release`,
   `manual-review`, `warn`, and `block`.
 - Tests that reject mismatched package names, version drift, unverified release
