@@ -1,3 +1,11 @@
+## 0.69.1 (2026-12-06)
+
+### Bug Fixes
+
+- keep demo events local until explicitly published (#130)
+
+
+
 ## 0.69.0 (2026-12-06)
 
 ### Features
