@@ -113,8 +113,9 @@ policy, so missing, failed, stale, or wrong-subject observations produce stable
 Run `npm run test:companion-evidence` to exercise the collector path with
 deterministic fixtures. Run `npm run test:companion-evidence:live` when you
 want the same harness to use live npm, OSV, NIP-05, HTTPS, and relay I/O.
-Live package checks should be expected to fail closed unless npm exposes
-trusted-publishing provenance and a real SBOM URL is supplied.
+The live harness reads provenance metadata advertised by npm and needs a real
+SBOM URL to pass the SBOM check. Use the build provenance example below to
+require cryptographic verification in a deployment.
 
 ### GitHub release artefact evidence
 
@@ -161,8 +162,60 @@ const githubEvidence = await collectGitHubReleaseAssetEvidence({
 Build the review assertion and deployment policy for `subject`, include
 `githubRequirement` in the signed policy's `companionEvidence`, and supply
 `githubEvidence` when verifying the deployment. The adapter verifies agreement
-with the publication record and pinned bytes. Use `verifyProvenance` for
-signature and build-attestation checks required by `npm-provenance`.
+with the publication record and pinned bytes.
+
+### Verify npm build provenance
+
+The build provenance example supplies the collector's `verifyProvenance`
+callback for tagged GitHub Actions releases.
+Sigstore verifies the signing certificate, the DSSE signature and the
+transparency evidence. The example checks the verified certificate against
+the configured signing workflow and commit, plus the source repository,
+tag, commit and caller workflow. It then checks that the signed SLSA
+statement names the npm package and version and contains the SHA-512 digest
+of the bytes under review. The resulting `npm-provenance` evidence uses the
+SHA-256 package subject shared with the GitHub release asset example.
+[Build provenance example](../examples/npm-build-provenance.ts) · [Sigstore verification API](https://github.com/sigstore/sigstore-js/tree/main/packages/client#verifybundle-payload-options) · [Fulcio certificate extensions](https://github.com/sigstore/fulcio/blob/main/docs/oid-info.md)
+
+The example was verified with Node 24.21 and `sigstore@5.0.1`. Install
+Sigstore in the verifier application and obtain the source and signing
+workflow pins from your trusted release configuration. These pins exercise
+the published `nostr-veil@0.67.0` tarball. Its signing workflow is the reusable
+Anvil workflow named in the Fulcio certificate.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { verify, type Bundle } from 'sigstore'
+import { collectPackageReleaseCompanionEvidence } from 'nostr-veil/profiles'
+import { createNpmBuildProvenanceCheck } from './examples/npm-build-provenance.js'
+
+const check = createNpmBuildProvenanceCheck({
+  packageName: 'nostr-veil',
+  packageVersion: '0.67.0',
+  artefact: await readFile('nostr-veil-0.67.0.tgz'),
+  source: {
+    repository: 'forgesworn/nostr-veil',
+    workflowPath: '.github/workflows/release.yml',
+    tag: 'v0.67.0',
+    commit: '5bba3d2c2098efd16ad8260a3c488d09d2ad15b5',
+  },
+  buildSigner: {
+    identity: 'https://github.com/forgesworn/anvil/.github/workflows/release.yml@refs/tags/v0',
+    commit: 'ac7727cccb5d4ac7ad0aa71b1b775e6120a369b3',
+  },
+  verifySigstore: (bundle, options) => verify(bundle as Bundle, options),
+})
+const evidence = await collectPackageReleaseCompanionEvidence(check)
+const provenance = evidence.find(item => item.id === 'npm-provenance')
+if (provenance?.status !== 'pass') throw new Error('Build provenance did not verify')
+```
+
+Use `check.subject` as the digest-bound review subject when setting up the
+signed policy. When verifying a release, compare it with the subject the
+policy already requires and retain the same tarball bytes for deployment.
+Combine this check with the SBOM and vulnerability feed controls required by
+your policy. For a release-signature requirement, verify the registry's
+package signature as an additional control. [npm signature verification](https://docs.npmjs.com/cli/npm-audit/#audit-signatures)
 
 The production verifier is intentionally stricter than
 `verifyDeploymentBundle()`: by default it requires a trusted bundle publisher,
