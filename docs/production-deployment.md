@@ -114,8 +114,8 @@ Run `npm run test:companion-evidence` to exercise the collector path with
 deterministic fixtures. Run `npm run test:companion-evidence:live` when you
 want the same harness to use live npm, OSV, NIP-05, HTTPS, and relay I/O.
 The live harness reads provenance metadata advertised by npm and needs a real
-SBOM URL to pass the SBOM check. Use the build provenance example below to
-require cryptographic verification in a deployment.
+SBOM URL to pass the SBOM check. A signed deployment policy can require the
+first-party NIP-VA release record described below.
 
 ### GitHub release artefact evidence
 
@@ -163,6 +163,57 @@ Build the review assertion and deployment policy for `subject`, include
 `githubRequirement` in the signed policy's `companionEvidence`, and supply
 `githubEvidence` when verifying the deployment. The adapter verifies agreement
 with the publication record and pinned bytes.
+
+### Sign Anvil releases with NIP-VA
+
+The release workflow can sign Anvil's canonical tarball with a dedicated
+Nostr release key. After publication succeeds, the attestation job reads
+`tarball-A` from the same run, checks the Anvil SHA-256 and size, and verifies
+that the published GitHub asset and tag match. It signs a kind 31000
+`provenance` record with `nostr-attestations` and the Nostr event signer.
+The signed record binds the package name, version, size and digest to the Git
+repository, release tag and commit. GitHub carries the record as the
+`npm-release-attestation.json` release asset. [Release workflow](../.github/workflows/release.yml) · [NIP-VA specification](https://github.com/forgesworn/nostr-attestations/blob/main/NIP-VA.md)
+
+To enable the signing job, set the repository variable `NOSTR_RELEASE_PUBKEY`
+to the dedicated release public key in lowercase hex. In the
+`release-attestation` GitHub environment, set the secret
+`NOSTR_RELEASE_SIGNING_KEY` to its lowercase hex private key and restrict the
+environment to trusted release tags. A rerun verifies an existing valid
+record and keeps that asset. For a key held outside CI, build the same
+unsigned record with `createNpmReleaseAttestation()` and pass it to the
+release signer. [Attestation builder and verifier](../examples/npm-release-attestation.ts)
+
+Pin the release public key and expected package and source identifiers in
+the verifier's trusted configuration. Supply the tarball bytes the application
+will use and the signed JSON record to the verifier.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import {
+  NIP_VA_RELEASE_PROVENANCE_ID,
+  verifyNpmReleaseAttestation,
+} from './examples/npm-release-attestation.js'
+
+const signedBuild = verifyNpmReleaseAttestation({
+  ...trustedReleasePins,
+  artefact: await readFile(tarballPath),
+  attestation: JSON.parse(await readFile(attestationPath, 'utf8')),
+  trustedPublisher: trustedReleasePubkey,
+})
+const provenanceRequirement = {
+  id: NIP_VA_RELEASE_PROVENANCE_ID,
+  expectedSubject: expectedPackageDigestSubject,
+  maxAgeSeconds: 300,
+}
+```
+
+Here `trustedReleasePins` holds `repository`, `tag`, `commit`, `assetName`,
+`packageName`, `packageVersion` and `sha256`. Set `expectedPackageDigestSubject`
+to the policy's canonical package digest subject for those pins. Include
+`provenanceRequirement` in the signed policy and supply `signedBuild` as
+companion evidence along with the SBOM and vulnerability checks the policy
+requires.
 
 ### Verify npm build provenance
 
