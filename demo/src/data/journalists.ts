@@ -1,19 +1,10 @@
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
-import { nip19 } from 'nostr-tools'
 
-/** Decode nsec from env var to hex privkey; fall back to placeholder if unset. */
-function journalistPrivkey(): string {
-  const raw = import.meta.env.VITE_JOURNALIST_PRIVKEY as string | undefined
-  if (raw?.startsWith('nsec1')) {
-    const decoded = nip19.decode(raw)
-    if (decoded.type === 'nsec') return bytesToHex(decoded.data as Uint8Array)
-  }
-  return '1001010101010101010101010101010101010101010101010101010101010101'
-}
-
+// The browser bundle carries public practice keys. Real Nostr keys stay with
+// the explicitly connected signer and are used only for outer event signatures.
 const SEEDS = [
-  journalistPrivkey(), // TODO(lsag-esp32): replace with heartwood_lsag_sign when ESP32 firmware lands
+  '1001010101010101010101010101010101010101010101010101010101010101',
   '2002020202020202020202020202020202020202020202020202020202020202',
   '3003030303030303030303030303030303030303030303030303030303030303',
   '4004040404040404040404040404040404040404040404040404040404040404',

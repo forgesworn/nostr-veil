@@ -19,3 +19,4 @@ docs/record/
 
 # Tooling artefacts
 .playwright-mcp/
+test-results/

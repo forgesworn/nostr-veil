@@ -37,6 +37,7 @@
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:demo": "playwright test",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "test:use-cases": "tsx examples/use-cases.ts",
@@ -82,7 +83,7 @@
     "url": "lightning:profusemeat89@walletofsatoshi.com"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19.0"
   },
   "publishConfig": {
     "provenance": true

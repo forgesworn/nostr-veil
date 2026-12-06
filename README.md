@@ -7,9 +7,9 @@
 
 **Trust scores you can verify without seeing who contributed them.**
 
-**Needs:** Node.js 20+ or a browser. Nostr relays to publish and query assertions, and Nostr keys to sign them. No money, no server.
+**Needs:** Node.js 22 or later, or a browser with a bundler. Local proof creation and verification can run entirely on your device.
 
-A privacy layer for Nostr reputation systems. A group of people can collectively score someone's trustworthiness, and anyone can verify the result -- but nobody can tell which group members actually contributed. Built for abuse reporting, whistleblowing, journalism, and anonymous peer review.
+A privacy layer for Nostr reputation systems. A reviewer can verify that distinct members of a known circle signed the score. The proof hides which member signed each value. The roster and values are public, and applications need separate controls for collection and network metadata.
 
 **New here?** The [**use-case overview**](https://veil.forgesworn.dev/use-cases/) covers what nostr-veil is, the problem it solves, and practical things you can build on it today.
 
@@ -41,7 +41,7 @@ Today's Nostr trust scores (NIP-85) ask you to pick two:
 
 Anyone who can see an ordinary score can see who published it, and multi-party reputation usually creates a visible contributor graph. That works fine for benign social signals. It fails the moment the subject matter is sensitive -- abuse reporting, whistleblowing, political dissent. The people who need reputation systems most are the ones who cannot afford to be identified.
 
-nostr-veil solves all three for group assertions. The output is a standard NIP-85 event that NIP-85-aware apps can display. Apps that understand nostr-veil can go further and verify the cryptographic proofs that back the scores.
+nostr-veil solves all three for group assertions. The output is a standard NIP-85 event that NIP-85-aware apps can display. Apps with nostr-veil support can also verify the cryptographic proofs that back the scores.
 
 ---
 
@@ -93,53 +93,60 @@ graph TB
 
 ## Quick start
 
-```
-npm install nostr-veil
+Install the library and the two packages used here to generate practice keys.
+
+```sh
+npm install nostr-veil '@noble/curves@^2' '@noble/hashes@^2'
 ```
 
-```ts
+Save this as `quickstart.mjs` and run `node quickstart.mjs`. It signs and verifies one assertion locally. The verifier's configuration pins the subject, circle and publisher before it reads the assertion.
+
+```js
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
+import { createTrustCircle, contributeAssertion, aggregateContributions, signEvent } from 'nostr-veil'
 import {
-  createTrustCircle, contributeAssertion, aggregateContributions, verifyProof, signEvent, NIP85_KINDS,
-} from 'nostr-veil'
+  USER_REPUTATION_ABUSE_REPORTING_PROFILE,
+  createDeploymentPolicy,
+  verifyDeploymentPolicy,
+} from 'nostr-veil/profiles'
 
-// 0. Generate keys. nostr-veil takes 64-char lowercase hex strings everywhere.
 function generateKeypair() {
-  const secret = schnorr.utils.randomSecretKey()            // Uint8Array (noble v2)
+  const secret = schnorr.utils.randomSecretKey()
   return { privkey: bytesToHex(secret), pubkey: bytesToHex(schnorr.getPublicKey(secret)) }
 }
+
 const alice = generateKeypair()
 const bob = generateKeypair()
 const carol = generateKeypair()
-const subject = generateKeypair()      // the account being scored; only its pubkey is used
-const aggregator = generateKeypair()   // publishes the result; does not need to be a circle member
-const subjectPubkey = subject.pubkey
+const members = [alice, bob, carol]
+const subjectPubkey = generateKeypair().pubkey
+const aggregator = generateKeypair()
+const circle = createTrustCircle(members.map(member => member.pubkey))
 
-// 1. Define the circle (three anonymous members)
-const circle = createTrustCircle([alice.pubkey, bob.pubkey, carol.pubkey])
+const policy = createDeploymentPolicy(USER_REPUTATION_ABUSE_REPORTING_PROFILE, {
+  expectedSubject: subjectPubkey,
+  acceptedCircleIds: [circle.circleId],
+  acceptedPublishers: [aggregator.pubkey],
+})
 
-// 2. Each member contributes independently -- their identity is hidden inside the ring
-const aliceContribution = contributeAssertion(
-  circle, subjectPubkey, { followers: 820, rank: 74 }, alice.privkey, circle.members.indexOf(alice.pubkey),
-)
-const bobContribution = contributeAssertion(
-  circle, subjectPubkey, { followers: 900, rank: 80 }, bob.privkey, circle.members.indexOf(bob.pubkey),
-)
-
-// 3. Aggregate into a standard NIP-85 kind 30382 user assertion (an unsigned EventTemplate)
-const assertion = aggregateContributions(circle, subjectPubkey, [aliceContribution, bobContribution])
-
-// 4. The aggregator signs it as an ordinary Nostr event and publishes it
+const contributions = members.map((member, index) => contributeAssertion(
+  circle,
+  subjectPubkey,
+  { rank: 75 + index },
+  member.privkey,
+  circle.members.indexOf(member.pubkey),
+  { proofVersion: 'v2' },
+))
+const assertion = aggregateContributions(circle, subjectPubkey, contributions, { proofVersion: 'v2' })
 const signed = signEvent(assertion, aggregator.privkey)
 
-// 5. Any client verifies -- two distinct members agreed, no names attached
-const result = verifyProof(signed, { expectedKind: NIP85_KINDS.USER, requireAggregate: 'median' })
-// { valid: true, circleSize: 3, threshold: 2, distinctSigners: 2,
-//   subjectInRing: false, independentSigners: 2, errors: [] }
+const decision = verifyDeploymentPolicy(signed, policy)
+if (!decision.valid) throw new Error(decision.errors.join(', '))
+console.log('accept', signed.id)
 ```
 
-The `@noble/curves` and `@noble/hashes` imports are only used for key generation; nostr-veil already depends on both, so install them directly if your package manager does not hoist them.
+The built-in profile requires proof v2, a median of three distinct signers, and a fresh assertion. The policy checks the publisher's Nostr signature. Load the trusted circle and publisher keys from your application configuration in a real deployment.
 
 **Formats.** Pubkeys (circle members, subjects, bundle signers) are 64-char lowercase hex x-only strings. Every `privateKey` argument (`contributeAssertion`, `signEvent`, `createSignedDeploymentBundle`) is a 64-char hex string. A `Uint8Array` is rejected (for example `ValidationError: privateKey must be a string`), so convert noble's byte keys with `bytesToHex` as above.
 
@@ -149,7 +156,7 @@ The `@noble/curves` and `@noble/hashes` imports are only used for key generation
 
 **A subject inside its own ring.** A ring signature hides which member signed, so when the subject of a kind 30382 assertion is itself a ring member, the proof cannot tell whether the subject signed. Key images allow at most one signature per scope from any member, so at most one of the valid signatures can be the subject's. `verifyProof` reports this as `subjectInRing` (the d-tag subject is a ring member) and `independentSigners` (`distinctSigners`, less one when `subjectInRing`: the signatures that cannot be the subject's). A subject in the ring does not make the proof invalid by default; pass `rejectSubjectInRing: true` to fail closed with `Subject is a veil-ring member`. The subject's contribution also sits inside the aggregated metric and cannot be removed after the fact. Comparing `independentSigners` with a threshold, rather than `distinctSigners`, keeps the count honest, but only `rejectSubjectInRing` gives a score the subject cannot have added to. `contributeAssertion` refuses to sign about the signer's own pubkey, and the external-signer helpers refuse when the member at `memberIndex` is the subject, though they cannot tell which member's key the signer holds (`A circle member cannot contribute to an assertion about themselves`). A modified client can still do it, which is why the verifier-side fields exist. A pubkey is the same key in any case, so `subjectInRing` and the builders' guard compare the subject in lower case. On kind 30382 `verifyProof` turns away a subject that is not already 64-character lowercase hex. The profile verifiers hold `minDistinctSigners` to `independentSigners` for a proof that verifies: where the subject is a ring member, one signature is set aside, so a proof about a member needs one signer more than the threshold. On kinds other than 30382 the d-tag is an event id, address or identifier, so `subjectInRing` is false in practice. `verifyFederation` reports the same two fields across the federation, where the subject can hold at most one key image.
 
-Passing `expectedKind` matters because v1 proofs are not bound to the event kind; see [Proof v2](#proof-v2). Passing `requireAggregate` matters because the publisher, not the circle, chooses the aggregate function; see [Options and types](#options-and-types).
+When using the lower-level verifier directly, set the required proof version and aggregate in its [options](#options-and-types). For legacy proofs, pin the expected kind as described under [Proof v2](#proof-v2).
 
 ---
 
@@ -374,48 +381,26 @@ A proof does not say who published it, or when. The ring signatures are public a
 
 ### Profiles example
 
-A production verifier pins the operator's publisher pubkey, loads a signed deployment bundle, and checks fetched assertions against it. This continues from the quick start (`alice`, `bob`, `carol`, `circle`, `subjectPubkey`, `aggregator`). The built-in `USER_REPUTATION_ABUSE_REPORTING_PROFILE` (id `user-reputation-abuse-reporting`) requires proof v2, the median aggregate, at least three distinct signers, and an assertion no older than 300 seconds, so the contributions below are v2 and all three members sign.
+To distribute an application policy, have an operator sign it with a separate key. This continues from the quick start using `policy`, `signed` and `generateKeypair`.
 
-```ts
-import {
-  USER_REPUTATION_ABUSE_REPORTING_PROFILE,
-  createDeploymentPolicy,
-  createSignedDeploymentBundle,
-  verifyProductionDeployment,
-} from 'nostr-veil/profiles'
+```js
+import { createSignedDeploymentBundle, verifyProductionDeployment } from 'nostr-veil/profiles'
 
-const operator = generateKeypair() // the deployment operator, separate from circle members
-
-// Three members contribute with proof v2, then the aggregator signs and publishes
-const contributions = [alice, bob, carol].map(member => contributeAssertion(
-  circle, subjectPubkey, { rank: 80 }, member.privkey, circle.members.indexOf(member.pubkey), { proofVersion: 'v2' },
-))
-const event = signEvent(
-  aggregateContributions(circle, subjectPubkey, contributions, { proofVersion: 'v2' }),
-  aggregator.privkey,
-)
-
-// The operator builds a policy and signs it as a bundle
-const policy = createDeploymentPolicy(USER_REPUTATION_ABUSE_REPORTING_PROFILE, {
-  acceptedCircleIds: [circle.circleId],
-  expectedSubject: subjectPubkey,
-  acceptedPublishers: [aggregator.pubkey], // nobody else may republish the circle's signatures
-  requireNostrSignature: true,       // verifyProductionDeployment needs this; naming acceptedPublishers also turns it on
-})
+const operator = generateKeypair()
 const now = Math.floor(Date.now() / 1000)
 const bundle = createSignedDeploymentBundle(policy, {
   id: 'abuse-reporting-2026-01',
   issuedAt: now,
-  expiresAt: now + 24 * 60 * 60,     // verifyProductionDeployment rejects a bundle without expiry
+  expiresAt: now + 24 * 60 * 60,
   privateKey: operator.privkey,
 })
 
 // The verifier pins the operator's pubkey and checks the fetched events
-const verdict = verifyProductionDeployment([event], bundle, { trustedPublishers: [operator.pubkey] })
+const verdict = verifyProductionDeployment(signed, bundle, { trustedPublishers: [operator.pubkey] })
 // verdict.decision === 'accept', verdict.valid === true, verdict.errors === []
 ```
 
-A bundle signed by any other key fails with the issue code `bundle.signer_untrusted`, and an event signed by any key but the aggregator's fails with `event.publisher_unaccepted`. For the other built-in profiles, companion evidence and the report helpers, see [examples/production-recipes.ts](./examples/production-recipes.ts), which runs six production-shaped gates (`npm run test:production-recipes`).
+A bundle signed by any other key fails with the issue code `bundle.signer_untrusted`, and an event signed by any key but the aggregator's fails with `event.publisher_unaccepted`. For the other built-in profiles, companion evidence and the report helpers, see [examples/production-recipes.ts](./examples/production-recipes.ts), which runs seven production-shaped gates (`npm run test:production-recipes`).
 
 ---
 
@@ -505,8 +490,10 @@ example, a user assertion re-tagged as an event assertion) and still pass bare
 fails unless the event carries the kind your workflow expects:
 
 ```ts
-// `assertion` is the v1 user assertion from the Quick start
-const result = verifyProof(assertion, { expectedKind: NIP85_KINDS.USER })
+import { NIP85_KINDS, verifyProof } from 'nostr-veil'
+
+// legacyAssertion is an event created with proof v1.
+const legacyResult = verifyProof(legacyAssertion, { expectedKind: NIP85_KINDS.USER })
 ```
 
 The CLI equivalent is `nostr-veil verify '<event-json>' --kind 30382`; see [CLI](#cli).

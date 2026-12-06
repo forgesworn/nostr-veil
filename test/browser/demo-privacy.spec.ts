@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test'
+import { signEvent } from '../../src/signing.js'
+
+const relayUrl = 'wss://relay.primal.net/'
+
+async function observeExternalTraffic(page: Page) {
+  const requests: string[] = []
+  const sockets: string[] = []
+  const relayMessages: unknown[][] = []
+  const stored = new Map<string, unknown>()
+  let relayAccepts = true
+
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin === 'http://127.0.0.1:4317') {
+      await route.continue()
+      return
+    }
+    requests.push(url.href)
+    await route.abort()
+  })
+
+  await page.routeWebSocket(/.*/, socket => {
+    sockets.push(socket.url())
+    socket.onMessage(message => {
+      const frame = JSON.parse(String(message)) as unknown[]
+      relayMessages.push(frame)
+      if (frame[0] === 'REQ') {
+        const filter = frame[2] as { ids?: string[] }
+        for (const id of filter.ids ?? []) {
+          if (stored.has(id)) socket.send(JSON.stringify(['EVENT', frame[1], stored.get(id)]))
+        }
+        socket.send(JSON.stringify(['EOSE', frame[1]]))
+      }
+      if (frame[0] === 'EVENT') {
+        const event = frame[1] as { id: string }
+        if (relayAccepts) stored.set(event.id, event)
+        socket.send(JSON.stringify(['OK', event.id, relayAccepts, relayAccepts ? '' : 'blocked: test refusal']))
+      }
+    })
+  })
+
+  return {
+    requests,
+    sockets,
+    relayMessages,
+    setRelayAccepts(accepts: boolean) { relayAccepts = accepts },
+  }
+}
+
+async function useSigner(page: Page) {
+  const publicKeyRequests: number[] = []
+  const signRequests: number[] = []
+  const privateKey = '11'.repeat(32)
+  const pubkey = signEvent({ kind: 1, tags: [], content: '' }, privateKey).pubkey
+  await page.exposeFunction('fakePublicKey', () => {
+    publicKeyRequests.push(1)
+    return pubkey
+  })
+  await page.exposeFunction('fakeSignEvent', (event: Parameters<typeof signEvent>[0]) => {
+    signRequests.push(event.kind)
+    return signEvent(event, privateKey)
+  })
+  await page.addInitScript(() => {
+    const mock = window as unknown as {
+      fakePublicKey: () => Promise<string>
+      fakeSignEvent: (event: unknown) => Promise<unknown>
+      nostr: unknown
+    }
+    mock.nostr = { getPublicKey: mock.fakePublicKey, signEvent: mock.fakeSignEvent }
+  })
+  return { publicKeyRequests, signRequests }
+}
+
+async function reachVerification(page: Page) {
+  await page.getByRole('button', { name: /select journalist/i }).first().press('Enter')
+  await page.getByRole('button', { name: 'Join the circle' }).click()
+  await page.getByRole('slider', { name: 'Credibility score' }).fill('84')
+  await page.getByRole('button', { name: 'Submit scores' }).click()
+  await page.getByRole('button', { name: /^verify$/i }).click()
+  await expect(page.getByRole('button', { name: /^continue$/i })).toBeVisible()
+}
+
+test('reviews local signed events before sending one to the relay', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  const signer = await useSigner(page)
+  const proofWorkers: string[] = []
+  page.on('worker', worker => proofWorkers.push(worker.url()))
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Start demo' })).toBeVisible()
+  expect(traffic.requests).toEqual([])
+  expect(traffic.sockets).toEqual([])
+  expect(signer.publicKeyRequests).toEqual([])
+
+  await page.getByRole('button', { name: 'Start demo' }).click()
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await reachVerification(page)
+  expect(proofWorkers).toHaveLength(1)
+  expect(proofWorkers[0]).toMatch(/\/verify-worker-[^/]+\.js$/)
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await page.getByRole('button', { name: 'Reveal identity' }).click()
+  await page.getByRole('button', { name: 'Recap' }).click()
+  await expect(page.getByText('4 events in this session')).toBeVisible()
+  expect(signer.signRequests).toEqual([])
+  expect(signer.publicKeyRequests).toEqual([])
+  expect(traffic.sockets).toEqual([])
+
+  await page.getByRole('button', { name: 'Inspect ring assertion' }).click()
+  expect(traffic.sockets).toEqual([])
+  traffic.setRelayAccepts(false)
+  await page.getByRole('button', { name: 'Publish selected event' }).click()
+  await expect(page.getByText('Relay did not accept this event. Try again.')).toBeVisible()
+  traffic.setRelayAccepts(true)
+  await page.getByRole('button', { name: 'Publish selected event' }).click()
+  await expect(page.getByText('Relay accepted this event.')).toBeVisible()
+  const published = traffic.relayMessages.filter(frame => frame[0] === 'EVENT')
+  expect(traffic.sockets.every(url => url === relayUrl)).toBe(true)
+  expect(published).toHaveLength(2)
+  expect(published[1]).toEqual(published[0])
+  expect(published[1]?.[1]).toMatchObject({ kind: 30382 })
+
+  await page.getByRole('button', { name: 'Fetch published events' }).click()
+  await expect(page.getByText('1 event from relay.primal.net')).toBeVisible()
+  const requests = traffic.relayMessages.filter(frame => frame[0] === 'REQ')
+  expect(requests).toHaveLength(1)
+  expect(requests[0]?.[2]).toEqual({ ids: [(published[1]?.[1] as { id: string }).id] })
+  await page.getByRole('button', { name: 'Show this session' }).click()
+  await expect(page.getByText('4 events in this session')).toBeVisible()
+})
+
+test('opens the signer only on request and keeps hardware-signed events local', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  const signer = await useSigner(page)
+  await page.goto('/')
+  const connect = page.getByRole('button', { name: 'Connect Heartwood' })
+  await expect(connect).toBeVisible()
+  expect(signer.publicKeyRequests).toEqual([])
+  await connect.click()
+  await expect(page.getByRole('heading', { name: /the circle/i })).toBeVisible()
+  expect(signer.publicKeyRequests).toHaveLength(1)
+  await reachVerification(page)
+  await page.getByRole('button', { name: 'Sign assertion with Bark' }).click()
+  await page.getByRole('button', { name: 'Create verifier attestation' }).click()
+  await expect(page.getByText(/verifier attestation saved/i)).toBeVisible()
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await page.getByRole('button', { name: 'Reveal identity' }).click()
+  await page.getByRole('button', { name: 'Sign disclosure with Bark' }).click()
+  await expect(page.getByText(/signed disclosure saved/i)).toBeVisible()
+  await page.getByRole('button', { name: 'Recap' }).click()
+  await expect(page.getByText('4 events in this session')).toBeVisible()
+  expect(signer.signRequests).toEqual([31000, 30382, 1, 31000])
+  expect(traffic.sockets).toEqual([])
+})
