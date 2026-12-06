@@ -1,6 +1,7 @@
+import { spawnSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { signEvent } from 'nostr-veil'
 import type { SignedEvent, UnsignedEvent } from 'nostr-veil'
 import { collectGitHubReleaseAssetEvidence } from './github-release-asset-evidence.js'
@@ -96,7 +97,26 @@ async function main() {
     sbom: sbomPath === undefined ? undefined : { filename: basename(sbomPath), bytes: await readFile(sbomPath) },
     existingAttestation: existing === undefined ? undefined : JSON.parse(existing),
     sign(template) {
+      const service = process.env.NOSTR_RELEASE_KEYCHAIN_SERVICE
       const key = process.env.NOSTR_RELEASE_SIGNING_KEY ?? ''
+      if (service !== undefined) {
+        if (process.platform !== 'darwin' || !service || key) {
+          throw new Error('Use one release signer and run the Keychain signer on macOS')
+        }
+        const reader = fileURLToPath(new URL('./read-release-keychain-item.swift', import.meta.url))
+        const lookup = spawnSync('/usr/bin/swift', [reader, service, repository], {
+          timeout: 60000, maxBuffer: 32768, stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        const bytes = lookup.stdout
+        try {
+          if (lookup.status !== 0 || bytes?.length !== 32) {
+            throw new Error('Could not read the configured release signing key from the Mac Keychain')
+          }
+          return signEvent(template, bytes.toString('hex'))
+        } finally {
+          bytes?.fill(0)
+        }
+      }
       if (key.length !== 64 || !/^[0-9a-f]{64}$/u.test(key)) {
         throw new Error('NOSTR_RELEASE_SIGNING_KEY must be a 64-character lowercase hex signing key')
       }

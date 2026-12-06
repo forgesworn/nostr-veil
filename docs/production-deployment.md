@@ -196,6 +196,18 @@ record and keeps that asset. For a key held outside CI, build the same
 unsigned record with `createNpmReleaseAttestation()` and pass it to the
 release signer. [Attestation builder and verifier](../examples/npm-release-attestation.ts)
 
+For a Mac-held generic-password entry, set `NOSTR_RELEASE_KEYCHAIN_SERVICE` to
+its service name and `NOSTR_RELEASE_PUBKEY` to the trusted public key. The
+entry's account is the release repository, such as `forgesworn/nostr-veil`.
+Run `examples/anvil-release-attestation.ts` with the downloaded Anvil artefact,
+the release pins and the prepared SBOM path. The signing process reads the key
+directly from the Keychain. A rerun over an existing record verifies the record
+using the public pin.
+
+When rotating release keys, keep the original public pin for previously
+verified release tags. Record the new pin and its first accepted tag in the
+consumer's trusted configuration.
+
 Pin the release public key and expected package and source identifiers in
 the verifier's trusted configuration. Supply the tarball bytes the application
 will use and the signed JSON record to the verifier.
