@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { verifySignedEvent, type SignedEvent } from '../../../src/signing.js'
 import { nip19 } from 'nostr-tools'
-import { publishToRelay, queryRelay, DEMO_RELAY } from '../publish.js'
+import { DEMO_RELAY, fetchPublishedEvents, publishToRelay } from '../publish.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
@@ -606,22 +606,23 @@ export function Network({ flow }: Props) {
   const [publications, setPublications] = useState<Record<string, 'accepted' | 'refused'>>({})
   const [copied, setCopied] = useState(false)
   const events = relayEvents ?? flow.state.generatedEvents
+  const publishedIds = Object.keys(publications).filter(id => publications[id] === 'accepted')
   const status = loadingRelay
-    ? 'Loading recent relay events'
+    ? 'Fetching published events'
     : relayEvents === null
       ? `${events.length} events in this session`
-      : events.length === 0 ? 'No recent events on the relay.' : `${events.length} events from ${RELAY_HOST}`
+      : events.length === 0
+        ? 'The relay returned none of the published events.'
+        : `${events.length} ${events.length === 1 ? 'event' : 'events'} from ${RELAY_HOST}`
 
   async function loadRelayEvents() {
     setLoadingRelay(true)
     setRelayError('')
     try {
-      const recent = await queryRelay({
-        kinds: [31000, 30382, 31871],
-        limit: 50,
-        since: Math.floor(Date.now() / 1000) - 600,
-      })
-      setRelayEvents(recent.filter(event => KIND_META[event.kind]).sort((a, b) => a.created_at - b.created_at))
+      const received = await fetchPublishedEvents(publishedIds)
+      setRelayEvents(received
+        .filter(event => publishedIds.includes(event.id) && verifySignedEvent(event))
+        .sort((a, b) => a.created_at - b.created_at))
       setSelected(null)
     } catch {
       setRelayError('Could not load events from the relay. Try again.')
@@ -649,8 +650,8 @@ export function Network({ flow }: Props) {
         The walkthrough keeps events in this session until you choose to publish.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
-        <button type="button" onClick={loadRelayEvents} disabled={loadingRelay || publishing} style={relayButtonStyle}>
-          Load recent relay events
+        <button type="button" onClick={loadRelayEvents} disabled={loadingRelay || publishing || publishedIds.length === 0} style={relayButtonStyle}>
+          Fetch published events
         </button>
         {relayEvents !== null && (
           <button type="button" onClick={() => {
@@ -745,8 +746,8 @@ export function Network({ flow }: Props) {
                   textAlign: 'left',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                     <span style={{
                       fontSize: '0.65rem', padding: '0.1rem 0.35rem',
                       background: `${meta.colour}15`, border: `1px solid ${meta.colour}40`,
@@ -774,14 +775,14 @@ export function Network({ flow }: Props) {
                     }}>
                       {isDisclosure(ev) ? 'VOLUNTARY' : meta.badge}
                     </span>
-                  </div>
+                  </span>
                   <span style={{ fontSize: '0.68rem', color: '#374151', flexShrink: 0, marginLeft: '0.5rem' }}>
                     {formatTime(ev.created_at)}
                   </span>
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#374151', marginTop: '0.25rem', fontFamily: 'monospace' }}>
+                </span>
+                <span style={{ display: 'block', fontSize: '0.72rem', color: '#9ca3af', marginTop: '0.25rem', fontFamily: 'monospace' }}>
                   {truncate(ev.id, 14)}
-                </div>
+                </span>
               </button>
             )
           })}

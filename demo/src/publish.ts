@@ -1,6 +1,6 @@
-import { SimplePool, type Event as NostrEvent, type Filter } from 'nostr-tools'
+import { SimplePool, type Event as NostrEvent } from 'nostr-tools'
 
-export const DEMO_RELAY = 'wss://relay.trotters.cc'
+export const DEMO_RELAY = 'wss://relay.primal.net'
 
 /** One explicit publication to the public relay. */
 export async function publishToRelay(event: NostrEvent): Promise<void> {
@@ -13,12 +13,13 @@ export async function publishToRelay(event: NostrEvent): Promise<void> {
   }
 }
 
-/** One-shot query against the demo relay. */
-export async function queryRelay(filter: Filter): Promise<NostrEvent[]> {
+/** Read back only the IDs of events the visitor has published. */
+export async function fetchPublishedEvents(ids: string[]): Promise<NostrEvent[]> {
+  if (ids.length === 0) return []
   const pool = new SimplePool()
   try {
     await pool.ensureRelay(DEMO_RELAY, { connectionTimeout: 5000 })
-    return await pool.querySync([DEMO_RELAY], filter, { maxWait: 5000 })
+    return await pool.querySync([DEMO_RELAY], { ids }, { maxWait: 5000 })
   } finally {
     pool.close([DEMO_RELAY])
   }
