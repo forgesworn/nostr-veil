@@ -4,9 +4,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 import { verifySignedEvent } from 'nostr-veil'
+import { startWokRoomSync } from './anonymous-admission-wok.js'
 import type { EventTemplate, SignedEvent } from 'nostr-veil'
 import type { AdmissionChallenge, AnonymousAdmissionGate, AnonymousAdmissionRequest, CommitAnonymousAdmission } from 'nostr-veil/profiles'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { WokRoomOptions } from './anonymous-admission-wok.js'
 
 const HTTP_AUTH_KIND = 27235
 const AUTH_LIFETIME = 60
@@ -22,6 +24,7 @@ interface CommunityOptions {
   writeDelaySeconds: number
   writesPerMinute: number
   now?: () => number
+  wokRoom?: WokRoomOptions
 }
 
 type WriteResult = 'written' | 'invalid-authorization' | 'session-inactive' | 'revoked' | 'write-delay' | 'replayed' | 'rate-limited'
@@ -99,6 +102,12 @@ function openStore(options: CommunityOptions, now: () => number) {
 
   const pending = db.prepare('SELECT 1 FROM admission_challenges WHERE id = ? AND gate_id = ? AND expires_at > ?')
   const findGrant = db.prepare('SELECT admitted_at, expires_at, revoked FROM admission_grants WHERE gate_id = ? AND session_pubkey = ?')
+  const findRelaySessions = db.prepare(`
+    SELECT session_pubkey AS sessionPubkey, admitted_at AS admittedAt, expires_at AS expiresAt
+    FROM admission_grants
+    WHERE period_id = ? AND gate_id = ? AND revoked = 0 AND admitted_at <= ? AND expires_at > ?
+    ORDER BY session_pubkey
+  `)
   const commit: CommitAnonymousAdmission = (challenge, grant) => transaction(db, () => {
     const checkedAt = now()
     if (checkedAt < grant.admittedAt || checkedAt >= challenge.expiresAt || !pending.get(challenge.id, gate.id, checkedAt)) {
@@ -150,6 +159,12 @@ function openStore(options: CommunityOptions, now: () => number) {
       return db.prepare('UPDATE admission_grants SET revoked = 1 WHERE gate_id = ? AND session_pubkey = ? AND revoked = 0 AND expires_at > ?')
         .run(gate.id, sessionPubkey, now()).changes === 1
     },
+    relaySessions(checkedAt: number) {
+      const active = findRelaySessions.all(gate.periodId, gate.id, checkedAt, checkedAt) as Array<{
+        sessionPubkey: string; admittedAt: number; expiresAt: number
+      }>
+      return active.map(({ sessionPubkey, admittedAt, expiresAt }) => ({ sessionPubkey, expiresAt, write: checkedAt - admittedAt >= writeDelaySeconds }))
+    },
     listPosts() {
       return db.prepare('SELECT id, text FROM community_posts WHERE gate_id = ? ORDER BY rowid').all(gate.id) as Array<{ id: string; text: string }>
     },
@@ -178,7 +193,7 @@ function reply(response: ServerResponse, status: number, body: object): void {
 
 /** A loopback community service. Use a private HTTPS transport for real clients. */
 export async function startAnonymousAdmissionCommunity(options: CommunityOptions) {
-  const { gate, publicOrigin, port, writeDelaySeconds, writesPerMinute } = options
+  const { gate, publicOrigin, port, writeDelaySeconds, writesPerMinute, wokRoom } = options
   if (!Number.isSafeInteger(writeDelaySeconds) || writeDelaySeconds < 0 || !Number.isSafeInteger(writesPerMinute) || writesPerMinute < 1) {
     throw new Error('Invalid community write policy')
   }
@@ -252,9 +267,12 @@ export async function startAnonymousAdmissionCommunity(options: CommunityOptions
       if (!response.headersSent && !response.destroyed) reply(response, 503, { reason: 'store-unavailable' })
     })
   })
+  let relay: Awaited<ReturnType<typeof startWokRoomSync>> | undefined
   try {
+    if (wokRoom !== undefined) relay = await startWokRoomSync(wokRoom, gate, now, store.relaySessions)
     await once(server.listen(port ?? 0, '127.0.0.1'), 'listening')
   } catch (error) {
+    await relay?.close().catch(() => {})
     store.close()
     throw error
   }
@@ -266,18 +284,20 @@ export async function startAnonymousAdmissionCommunity(options: CommunityOptions
   return {
     origin,
     postUrl,
+    relay: relay && { sync: relay.sync },
     revokeSession: store.revokeSession,
     listPosts: store.listPosts,
     close() {
       closing ??= new Promise<void>((resolve, reject) => server.close(error => {
+        if (error) reject(error)
+        else resolve()
+      })).finally(async () => {
         try {
+          await relay?.close()
+        } finally {
           store.close()
-          if (error) reject(error)
-          else resolve()
-        } catch (error) {
-          reject(error)
         }
-      }))
+      })
       return closing
     },
   }

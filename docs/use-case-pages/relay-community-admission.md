@@ -61,6 +61,60 @@ request from `createRequest()` to `/admit`. For each post, send `{ text }` to
 `Authorization: Nostr …` header. The reference
 `buildCommunityPostAuthorization()` helper prepares the event for signing.
 
+## Connect a self-hosted Wok relay
+
+The same admission service can supervise a dedicated `wok-roomd` instance
+through its private Unix control socket. Run a single supervisor for that
+instance. Each sync replaces the relay's full allowlist. The example was
+checked with Wok 0.8.2. [Wok room relay setup](https://github.com/forgesworn/wok/blob/v0.8.2/crates/wok-roomd/README.md)
+
+Run the relay and admission service on the same machine. Use a private
+directory for the control socket and database. Choose a 32-byte room id, a
+separate inviter key and a gate audience unique to this room. The Wok room
+period is at most 30 days. Pass the socket path and room configuration when
+starting the service. [Admission service](https://github.com/forgesworn/nostr-veil/blob/main/examples/anonymous-admission-community.ts)
+
+```ts
+const community = await startAnonymousAdmissionCommunity({
+  gate,
+  databasePath: './private/admission.sqlite',
+  publicOrigin: 'https://community.example',
+  writeDelaySeconds: 60,
+  writesPerMinute: 3,
+  wokRoom: {
+    controlSocket: './private/relay.sock',
+    roomId,
+    inviterPubkey,
+  },
+})
+```
+
+Redeem the membership proof through `/challenge` and `/admit` over the
+private transport. Connect to the relay using its configured WebSocket URL.
+When it sends an `AUTH` challenge, sign a kind `22242` event with the fresh
+session key. Include the `relay` and `challenge` tags, `['room', roomId]`, and
+`['mode', 'room']`. After the relay accepts `AUTH`, send `REQ` to read and
+`EVENT` to publish. A published event needs a NIP-40 `expiration` at or before
+the gate's period end. Sign the example post with the session key. Wok also
+supports rotating event authors within an authorised connection. [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md)
+
+Only committed session pubkeys reach the relay's allowlist. A grant opens
+read access and enables writes after the delay. Wok applies its room limits
+to WebSocket traffic. The service's `writesPerMinute` policy applies to
+HTTP `/posts`. Wok's separate ask door can accept sealed messages to the
+inviter from keys that know the room id. Use the `room` mode for admitted
+clients. [Wok room access and limits](https://github.com/forgesworn/wok/blob/v0.8.2/crates/wok-roomd/README.md#what-it-does)
+
+The service normally refreshes the relay every three seconds. An HTTP
+admission response confirms the database commit. `await community.relay.sync()`
+confirms that Wok acknowledged a fresh snapshot. An operator can use it after
+`community.revokeSession(sessionPubkey)` to apply the withdrawal promptly.
+Each update grants up to 15 seconds of access, capped at the period end.
+After an unacknowledged update with active keys, the supervisor waits for
+those previously sent permissions to expire before retrying. A graceful
+shutdown stops renewals and clears the allowlist when Wok acknowledges the
+update. Keep the admission database to recover grants and bans on restart.
+
 ## What to verify
 
 With Node 22.13 or later, run the HTTP integration from the repository checkout.
@@ -75,6 +129,19 @@ bodies, write delays, rate limits, exact expiry, and revocation across a
 database restart. Any ordinary response retries use the same session key.
 Once the grant is committed, the session key can authorise a new action even
 if the admission response was lost.
+
+Build `wok-roomd` from Wok v0.8.2 using `cargo build --locked -p wok-roomd` in
+that checkout. Pass the path to the built binary when running these tests.
+
+```bash
+WOK_ROOMD_BIN=/path/to/wok/target/debug/wok-roomd npm test -- test/examples/anonymous-admission-wok.test.ts
+```
+
+The relay test starts a disposable loopback instance and checks room login,
+staged publishing, refusal before the restarted relay receives its allowlist,
+history recovery, outsider denial and durable revocation. The control socket
+test also checks automatic lease renewal and recovery after a lost
+acknowledgement.
 
 ## Privacy and operation
 
