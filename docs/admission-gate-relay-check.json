@@ -1,15 +1,15 @@
 {
   "version": 1,
   "relay": "wss://relay.primal.net",
-  "checkedAt": "2026-10-30T05:31:36.000Z",
-  "runId": "tnpgoo-79fdf4f383",
+  "checkedAt": "2026-12-06T09:10:09.000Z",
+  "runId": "tpm9gx-ae6bc72965",
   "mode": "live-relay-admission-gate",
   "command": "npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.json",
   "status": "pass",
   "events": {
-    "bundleEventId": "5fd1d1301388409ad33c7b6b5893488b686cffbb6a1472db1432aac32d2c333f",
+    "bundleEventId": "a0e62be6f3a2ec55f0681a1b333074f656aa05a83ee9e6a873b795f4c76495e5",
     "bundleEventKind": 30078,
-    "vouchEventId": "c3586f2c1f6fb870248bcf9fb876a677080fffc53e328544ece11805d608448f",
+    "vouchEventId": "41f45e12e204a1fd060e84897002f826a8b571e93ea4f7d4d41a4f4649a2c067",
     "vouchKind": 30382
   },
   "checks": {

@@ -676,6 +676,7 @@
         <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
 <a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
 <a href="../anonymous-credential-attestation-cosigning/" aria-current="page">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
 <a href="../community-moderator-review/">Community moderators and admins</a>
 <a href="../employer-staff-review/">Employers</a>
 <a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
@@ -747,12 +748,11 @@
 <a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
-<a href="../relay-community-admission/">Relay or community admission</a>
       </nav>
       <article>
         <p>An issuer signs a holder-bound NIP-VA credential. An accepted circle endorses its exact event id with a proof v2 assertion. The verifier checks the current credential and a private holder-signed request before accepting the assertion.</p>
 <h2>Fit</h2>
-<ul><li>Credential format: direct-claim [NIP-VA](https://github.com/forgesworn/nostr-attestations/blob/main/NIP-VA.md) kind 31000 with <code>type</code> set to <code>credential</code>, a unique <code>credential:&lt;identifier&gt;</code> in <code>d</code>, the holder key in <code>p</code>, a configured class in <code>schema</code>, and a required <code>expiration</code>.</li><li>Endorsement: kind 30383 with the credential's immutable event id in <code>d</code> and <code>e</code>. This recipe requires three distinct signers and <code>rank: 100</code> from every signer under <code>median</code>.</li><li>Presentation: a short-lived kind 27235 [NIP-98 HTTP Auth](https://nips.nostr.com/98) event signed by the holder for the verifier's HTTPS endpoint.</li></ul>
+<ul><li>Credential format: direct-claim <a href="https://github.com/forgesworn/nostr-attestations/blob/main/NIP-VA.md">NIP-VA</a> kind 31000 with <code>type</code> set to <code>credential</code>, a unique <code>credential:&lt;identifier&gt;</code> in <code>d</code>, the holder key in <code>p</code>, a configured class in <code>schema</code>, and a required <code>expiration</code>.</li><li>Endorsement: kind 30383 with the credential's immutable event id in <code>d</code> and <code>e</code>. This recipe requires three distinct signers and <code>rank: 100</code> from every signer under <code>median</code>.</li><li>Presentation: a short-lived kind 27235 <a href="https://nips.nostr.com/98">NIP-98 HTTP Auth</a> event signed by the holder for the verifier's HTTPS endpoint.</li></ul>
 <h2>Subject design</h2>
 <p>Approve the issuer, schema, attestor circles and assertion publishers together for each credential class. Use a new credential event id when any issued credential changes, even when the issuer reuses its address. A replacement requires a fresh endorsement.</p>
 <p>The verifier issues a 32-byte random nonce for that event id and its exact HTTPS POST URL, including any query parameters. Store the challenge before giving it to the holder. A challenge is valid for up to 120 seconds.</p>
@@ -906,7 +906,7 @@
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-12-05T20:55:24.000Z</strong>
+    <strong>2026-12-06T09:09:51.000Z</strong>
   </div>
   <dl>
     <div>
@@ -919,7 +919,7 @@
     </div>
     <div>
       <dt>Run</dt>
-      <dd><code>tplbgc-26076eab40</code></dd>
+      <dd><code>tpm9gf-cd676e9e3f</code></dd>
     </div>
   </dl>
   <ul class="relay-checks">
@@ -932,7 +932,7 @@
     <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="762f2371282aa70b3bcffe9005d47009e9e30b0dfd3211e30e0a5e72c2c00c49">762f2371282a...c2c00c49</code>
+    <code title="6d99733d48aeb0f3084b188040c641396e09e39000277dfbef4a6e8ce8b9367b">6d99733d48ae...e8b9367b</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
 </div>
@@ -991,9 +991,9 @@
             <span>Previous</span>
             <strong>Privacy-preserving onboarding</strong>
           </a>
-          <a class="next-card" href="../community-moderator-review/">
+          <a class="next-card" href="../relay-community-admission/">
             <span>Next</span>
-            <strong>Community moderators and admins</strong>
+            <strong>Relay or community admission</strong>
           </a>
         </div>
       </article>

@@ -193,8 +193,8 @@ six production-shaped flows:
   `requiredCircleIds`, with their publishers in `acceptedPublishers`, or set
   the profile's `minCircles` to the number of circles accepted, and set
   `minSignersPerCircle` where each circle must meet its own number of signers;
-- relay/community admission: feed the score into a separate admission and rate
-  limit system.
+- relay/community admission for a named account: feed the vouch score into
+  the pubkey-bound admission and rate limit system.
 
 Run them with:
 
@@ -237,6 +237,18 @@ deployment bundle as a separate NIP-78 kind 30078 application data event, fetche
 both objects back by id, and verifies the fetched material. Kind 30078 is only a
 transport wrapper for the signed bundle; it is not a NIP-85 assertion and does
 not change the vouch.
+
+For private community admission, configure `createAnonymousAdmissionGate()`
+with the exact audience, period and fixed approved roster. Store each issued
+challenge before answering the client. Consume it and grant the session
+atomically, checking the deadline and revocation using the store's clock.
+Keep a revoked key image spent until the period expires.
+
+The SQLite reference checks the session's signed NIP-98 post request and
+applies revocation, expiry, write delays, replay protection and quotas inside
+the write transaction. Run its loopback integration before adapting the
+service. Configure private transport and the community's own enrolment,
+moderation and retention policies. [Private community admission recipe](./use-case-pages/relay-community-admission.md)
 
 ## Fail closed
 

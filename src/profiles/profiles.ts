@@ -824,8 +824,8 @@ export const ANONYMOUS_CREDENTIAL_ATTESTATION_COSIGNING_PROFILE = profile({
 export const RELAY_COMMUNITY_ADMISSION_PROFILE = profile({
   id: 'relay-community-admission',
   title: 'Relay or community admission',
-  group: 'Future profiles',
-  status: 'profile-needed',
+  group: 'People',
+  status: 'supported',
   kind: NIP85_KINDS.USER,
   subjectTag: 'p',
   subjectFormats: ['pubkey'],
@@ -835,22 +835,22 @@ export const RELAY_COMMUNITY_ADMISSION_PROFILE = profile({
   metrics: [rankMetric],
   failurePolicy: [
     ...commonFailurePolicy,
-    'Treat this as an admission signal, not as the complete access-control protocol.',
+    'Apply the operator’s admission policy and verify session authorisation before giving access.',
   ],
   ...safety({
     proofClaims: [
       'The accepted admission circle anonymously vouched for the target pubkey.',
     ],
     proofLimitations: [
-      'It is not a complete authentication, authorisation, rate-limit, payment, or abuse-response protocol.',
+      'The public vouch names the target pubkey. The private membership gate uses a separate proof and session key.',
     ],
     recommendedActions: [
-      'Use the signal as one admission input alongside account creation, rate limits, monitoring, and appeal handling.',
+      'Verify control of the vouched key for public admission. Use the private membership gate for roster-based anonymous access.',
     ],
     requiredControls: [
       {
         risk: 'Admission can become permanent unchecked access.',
-        control: 'Pair the score with explicit admission policy, staged permissions, rate limits, revocation, expiry, and abuse response.',
+        control: 'Store issued challenges and session grants atomically. Check current revocation, expiry, staged permissions and rate limits on protected actions.',
       },
     ],
   }),

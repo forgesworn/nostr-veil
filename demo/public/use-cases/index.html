@@ -727,10 +727,8 @@
             <h2>Pick a workflow, then open the dedicated implementation profile.</h2>
           </div>
           <p>
-            Supported-today profiles use the current NIP-85 and proof APIs.
-            Future profiles can use nostr-veil as the proof layer, but need a
-            companion credential or admission protocol before the full workflow
-            is complete.
+            Each profile includes runnable code and the verification and
+            operational controls for its workflow.
           </p>
         </div>
 
@@ -751,7 +749,6 @@
             <a href="#measurement">Measurement</a>
             <a href="#liveness">Liveness</a>
             <a href="#judging">Judging</a>
-            <a href="#future">Future profiles</a>
           </nav>
 
           <div>
@@ -809,6 +806,23 @@
                   <div class="requirement">Requires an issuer-authoritative status check, a trusted circle and a one-time challenge.</div>
                   <div class="case-links">
                     <a href="./anonymous-credential-attestation-cosigning/">Worked example</a>
+                  </div>
+                </article>
+
+                <article class="case-card">
+                  <div class="case-top">
+                    <span class="pill">Access</span>
+                    <span class="pill today">Today</span>
+                  </div>
+                  <h4>Relay or community admission</h4>
+                  <p>Grant an approved member a private session with staged, rate-limited and revocable writes.</p>
+                  <div class="case-meta">
+                    <span>Private membership proof / session key</span>
+                    <span>NIP-85 kind 30382 / public account vouch</span>
+                  </div>
+                  <div class="requirement">Requires an approved roster, atomic grants and private transport.</div>
+                  <div class="case-links">
+                    <a href="./relay-community-admission/">Worked example</a>
                   </div>
                 </article>
               </div>
@@ -2130,31 +2144,6 @@
               </div>
             </section>
 
-            <section id="future" class="case-group">
-              <div class="group-head">
-                <h3>Future profiles</h3>
-                <p>These are credible extensions of the proof layer, but the full workflow needs a companion protocol.</p>
-              </div>
-              <div class="case-grid">
-                <article class="case-card">
-                  <div class="case-top">
-                    <span class="pill">Access</span>
-                    <span class="pill today">Gate supported</span>
-                  </div>
-                  <h4>Relay or community admission</h4>
-                  <p>A circle can publish a kind 30382 vouch today; the admission helpers add a live challenge and verifier gate.</p>
-                  <div class="case-meta">
-                    <span>Today: NIP-85 kind 30382 candidate vouch</span>
-                    <span>Live test: kind 30382 plus NIP-78 kind 30078 bundle carrier</span>
-                  </div>
-                  <div class="requirement">Requires replay cache, signed bundle publisher, revocation, rate limits, and session policy.</div>
-                  <div class="case-links">
-                    <a href="./relay-community-admission/">Worked example</a>
-                  </div>
-                </article>
-
-              </div>
-            </section>
           </div>
         </div>
       </div>

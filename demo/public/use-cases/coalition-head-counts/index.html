@@ -676,6 +676,7 @@
         <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
 <a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
 <a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/">Relay or community admission</a>
 <a href="../community-moderator-review/">Community moderators and admins</a>
 <a href="../employer-staff-review/">Employers</a>
 <a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
@@ -747,12 +748,11 @@
 <a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
-<a href="../relay-community-admission/">Relay or community admission</a>
       </nav>
       <article>
         <p>Count confirmed participation in one coalition roll call across organisations with overlapping membership. In the worked example, each organisation has four confirmations and one participant signed in both. The coalition total is seven distinct keys.</p>
 <h2>Fit</h2>
-<ul><li>Use kind 30383 with the roll-call event id in <code>d</code> and <code>e</code>. [NIP-85 event assertions](https://nips.nostr.com/85#kind-30383-events-as-subject)</li><li>Have each participant contribute <code>rank: 1</code> with proof v2. Use <code>sum</code> to publish each roster's count within the 0–100 range of <code>rank</code>.</li><li>The profile requires two circles, three signers per circle and five distinct signers across the federation. Use <code>requiredCircleIds</code> to name the organisations that must submit.</li></ul>
+<ul><li>Use kind 30383 with the roll-call event id in <code>d</code> and <code>e</code>. <a href="https://nips.nostr.com/85#kind-30383-events-as-subject">NIP-85 event assertions</a></li><li>Have each participant contribute <code>rank: 1</code> with proof v2. Use <code>sum</code> to publish each roster's count within the 0–100 range of <code>rank</code>.</li><li>The profile requires two circles, three signers per circle and five distinct signers across the federation. Use <code>requiredCircleIds</code> to name the organisations that must submit.</li></ul>
 <h2>Subject design</h2>
 <p>The coalition organiser signs an opening event naming the roll call, its scope and closing time. Verify the event and its organiser key before using <code>canonicalEventSubject(rollCall.id)</code>. Each organisation uses that subject and forms its circle with the approved shared scope. Give each roll call a new opening event and scope.</p>
 <p>Each organisation enrols one key per eligible participant under rules agreed by the coalition. Have a participant enrolled in several organisations use the same key for that roll call. Its scoped key image then repeats across those organisations and contributes once to the coalition total. Use fresh enrolled keys for later roll calls when roster links would expose participants.</p>
@@ -927,7 +927,7 @@
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-12-05T20:55:24.000Z</strong>
+    <strong>2026-12-06T09:09:51.000Z</strong>
   </div>
   <dl>
     <div>
@@ -940,7 +940,7 @@
     </div>
     <div>
       <dt>Run</dt>
-      <dd><code>tplbgc-26076eab40</code></dd>
+      <dd><code>tpm9gf-cd676e9e3f</code></dd>
     </div>
   </dl>
   <ul class="relay-checks">
@@ -953,8 +953,8 @@
     <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="ee9a4b502a1ae10974ec825bf33c7f8d6deced2d4ff10538cdaecdeb12729741">ee9a4b502a1a...12729741</code>
-    <code title="c7af4131cca181c8befb02717c7fb3d1cc7bc42eed2a5a28dbf0d1568899ff28">c7af4131cca1...8899ff28</code>
+    <code title="bdfc54c982e48fc6b44ef0d3b4a60e5dcb29061be42d0787eb65d28d749ce458">bdfc54c982e4...749ce458</code>
+    <code title="45a9a839b111aa6a5a5d0daab5fa20996ec9fc5eaf85c150d05b19caa83e33d7">45a9a839b111...a83e33d7</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
 </div>

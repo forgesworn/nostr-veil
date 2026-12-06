@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Relay or community admission | nostr-veil use cases</title>
-  <meta name="description" content="Use this when a relay, forum, chat, marketplace, or private community wants a threshold-backed admission signal without exposing which reviewers vouched for the applicant. nostr-veil supports the admission-gate building block today: a normal NIP-85 kind 30382 vouch for the applicant pubkey, plus an additive challenge/presentation handshake that proves the live applicant controls that pubkey. A complete anonymous-access system still needs session continuity, transport privacy, revocation, rate limiting, and abuse handling outside the NIP-85 assertion. Treat nostr-veil as the verifiable admission evidence, not as the whole relay policy engine." />
+  <meta name="description" content="An approved member can open a private community session without saying which enrolment key they hold. The verifier checks one membership proof from the configured roster and gives access to a separate session key. A community can also use the public NIP-85 vouch to admit a specific Nostr account." />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="Relay or community admission" />
-  <meta property="og:description" content="Use this when a relay, forum, chat, marketplace, or private community wants a threshold-backed admission signal without exposing which reviewers vouched for the applicant. nostr-veil supports the admission-gate building block today: a normal NIP-85 kind 30382 vouch for the applicant pubkey, plus an additive challenge/presentation handshake that proves the live applicant controls that pubkey. A complete anonymous-access system still needs session continuity, transport privacy, revocation, rate limiting, and abuse handling outside the NIP-85 assertion. Treat nostr-veil as the verifiable admission evidence, not as the whole relay policy engine." />
+  <meta property="og:description" content="An approved member can open a private community session without saying which enrolment key they hold. The verifier checks one membership proof from the configured roster and gives access to a separate session key. A community can also use the public NIP-85 vouch to admit a specific Nostr account." />
   <meta property="og:image" content="https://raw.githubusercontent.com/forgesworn/nostr-veil/main/social-preview.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='none' stroke='%2340c7aa' stroke-width='3'/></svg>" />
@@ -643,16 +643,16 @@
     <section class="hero">
       <div class="wrap hero-inner">
         <div>
-          <span class="eyebrow">Future profiles</span>
+          <span class="eyebrow">People</span>
           <h1>Relay or community admission</h1>
-          <p>Use this when a relay, forum, chat, marketplace, or private community wants a threshold-backed admission signal without exposing which reviewers vouched for the applicant. nostr-veil supports the admission-gate building block today: a normal NIP-85 kind 30382 vouch for the applicant pubkey, plus an additive challenge/presentation handshake that proves the live applicant controls that pubkey. A complete anonymous-access system still needs session continuity, transport privacy, revocation, rate limiting, and abuse handling outside the NIP-85 assertion. Treat nostr-veil as the verifiable admission evidence, not as the whole relay policy engine.</p>
+          <p>An approved member can open a private community session without saying which enrolment key they hold. The verifier checks one membership proof from the configured roster and gives access to a separate session key. A community can also use the public NIP-85 vouch to admit a specific Nostr account.</p>
           <div class="button-row">
             <a class="button primary" href="#worked-example">Jump to worked example</a>
             <a class="button" href="../">Back to atlas</a>
           </div>
         </div>
         <aside class="status-panel" aria-label="Use-case status">
-          <span class="status-pill today">Gate supported</span>
+          <span class="status-pill today">Supported today</span>
           <dl>
             <div>
               <dt>Includes</dt>
@@ -660,7 +660,7 @@
             </div>
             <div>
               <dt>Profile</dt>
-              <dd>Future profiles</dd>
+              <dd>People</dd>
             </div>
             <div>
               <dt>Pages</dt>
@@ -676,6 +676,7 @@
         <a href="../user-reputation-abuse-reporting/">User reputation and abuse reporting</a>
 <a href="../privacy-preserving-onboarding/">Privacy-preserving onboarding</a>
 <a href="../anonymous-credential-attestation-cosigning/">Anonymous credential or attestation co-signing</a>
+<a href="../relay-community-admission/" aria-current="page">Relay or community admission</a>
 <a href="../community-moderator-review/">Community moderators and admins</a>
 <a href="../employer-staff-review/">Employers</a>
 <a href="../letting-agent-contractor-review/">Letting agents, landlord businesses, and contractors</a>
@@ -747,41 +748,44 @@
 <a href="../referee-reports-reviewer-pool/">Referee reports with a proven reviewer pool</a>
 <a href="../reference-checks/">Reference checks</a>
 <a href="../claimable-anonymous-entries/">Anonymous entries, claimable later</a>
-<a href="../relay-community-admission/" aria-current="page">Relay or community admission</a>
       </nav>
       <article>
-        <p>Use this when a relay, forum, chat, marketplace, or private community wants a threshold-backed admission signal without exposing which reviewers vouched for the applicant. nostr-veil supports the admission-gate building block today: a normal NIP-85 kind 30382 vouch for the applicant pubkey, plus an additive challenge/presentation handshake that proves the live applicant controls that pubkey.</p>
-<p>A complete anonymous-access system still needs session continuity, transport privacy, revocation, rate limiting, and abuse handling outside the NIP-85 assertion. Treat nostr-veil as the verifiable admission evidence, not as the whole relay policy engine.</p>
+        <p>An approved member can open a private community session without saying which enrolment key they hold. The verifier checks one membership proof from the configured roster and gives access to a separate session key. A community can also use the public NIP-85 vouch to admit a specific Nostr account.</p>
 <h2>Fit</h2>
-<ul><li>Status: supported admission-gate building block today; full anonymous-access profile still future.</li><li>Current NIP-85 shape: kind 30382 user assertion for the candidate pubkey.</li><li>Subject: candidate account pubkey in <code>d</code>, mirrored in <code>p</code>.</li><li>Helper path: <code>createAdmissionChallenge()</code>, <code>createAdmissionPresentation()</code>, and <code>verifyAdmissionRequest()</code>.</li><li>Proof version: v2 recommended because it binds the kind and subject hint to the proof context.</li><li>Useful metric today: <code>rank</code> as admission confidence, sponsor confidence, or policy completeness.</li></ul>
+<p>Use the private gate when an approved roster already exists and each member needs a session for a defined period. Use the public vouch when the operator needs to make a decision about a particular account.</p>
 <h2>Subject design</h2>
-<ul><li>The NIP-85 subject is the applicant pubkey. Use kind 30382, with <code>d</code> and <code>p</code> equal to that pubkey.</li><li>The admission challenge is separate from the NIP-85 event. It binds a single admission attempt to the applicant pubkey, the relay or community audience, an expiry, and a nonce.</li><li>The applicant presentation is also separate from the NIP-85 event. It is a Schnorr signature by the applicant pubkey over the challenge context.</li><li>The deployment bundle is signed operator policy. It says which admission circle, threshold, subject, freshness, and metric bounds the verifier accepts.</li><li>If the bundle is distributed over Nostr, carry it in a separate application event such as NIP-78 kind 30078. That transport event is not a NIP-85 assertion and must not be counted as the vouch.</li></ul>
+<p>Use <code>createAnonymousAdmissionGate()</code> in both the operator and client code. Give both sides the same trusted audience, enrolment roster, start and exclusive end time. A roster has 2 to 64 distinct keys. Issue dedicated enrolment keys and let the client generate a fresh session key for the period.</p>
+<h2>Private membership gate</h2>
+<ol><li>The client sends the session public key to the gate over a private transport.</li><li>The gate calls <code>createChallenge(sessionPubkey)</code> and stores the issued challenge before responding. The challenge binds the session key, audience and nonce and lasts up to two minutes.</li><li>The client calls <code>createRequest(challenge, sessionPrivateKey, memberPrivateKey)</code> locally. It sends the resulting request. The session signature proves control of the session key and the ring signature binds the membership proof to that challenge and approved roster.</li><li>The gate calls <code>admit(request, commit)</code>. The commit callback checks the issued challenge and the store's clock, then consumes the challenge and writes the grant in one transaction. Keep uniqueness on both <code>(periodId, keyImage)</code> and <code>(periodId, sessionPubkey)</code> and check revocation in that transaction.</li><li>The application verifies a fresh signature from the granted session key on each protected action. Check current revocation, expiry, permission stage and quotas when committing the action.</li></ol>
+<p>The key image is the member's repeat-use handle for that exact audience and period. A second challenge or session key yields the same handle for that member. Another audience or period produces a different handle. Keep revoked grants in the store until period end so the same member cannot redeem another grant in that period.</p>
+<h2>Self-hosted community example</h2>
+<p>The reference service uses a loopback HTTP listener and SQLite. A valid grant enables a session to submit posts after the configured write delay. The client signs the exact URL, POST method and payload hash with the session key in a NIP-98 authorisation. The service checks the grant, write delay, quota and request id and records the post in one transaction. Moderator revocation is a local operator call, <code>revokeSession(sessionPubkey)</code>. Grants, revocations and write receipts survive a restart when the operator uses a database file. <a href="https://github.com/nostr-protocol/nips/blob/master/98.md">NIP-98</a> <a href="https://github.com/forgesworn/nostr-veil/blob/main/examples/anonymous-admission-community.ts">Reference service</a></p>
+<p>The HTTP client posts <code>{ sessionPubkey }</code> to <code>/challenge</code>, then posts the request from <code>createRequest()</code> to <code>/admit</code>. For each post, send <code>{ text }</code> to <code>/posts</code> with the base64-encoded signed kind 27235 event in the <code>Authorization: Nostr …</code> header. The reference <code>buildCommunityPostAuthorization()</code> helper prepares the event for signing.</p>
+<h2>What to verify</h2>
+<p>With Node 22.13 or later, run the HTTP integration from the repository checkout.</p>
+<pre><code class="language-bash">npm test -- test/examples/anonymous-admission-community.test.ts</code></pre>
+<p>The integration uses separate HTTP sessions and two database connections to check competing redemptions. It checks copied requests, wrong URLs, changed bodies, write delays, rate limits, exact expiry, and revocation across a database restart. Any ordinary response retries use the same session key. Once the grant is committed, the session key can authorise a new action even if the admission response was lost.</p>
+<h2>Privacy and operation</h2>
+<ul><li>Give clients a trusted copy of the complete roster and period before they sign. Use dedicated enrolment keys and keep the roster fixed for a period. The gate recognises repeat attempts by the same member within the period. Posts signed by one session key are linkable within that session.</li><li>A session ban applies to the protected actions and to replacement attempts using that enrolment key during the rest of its period. For compromised enrolment keys, remove the key from the operator's approved roster and switch to a new period. Stop serving the old gate when switching.</li><li>Keep enrolment keys client-side and admission requests off public relays. Minimise timing and network correlation with a private transport and short proxy logs. Small rosters, connection metadata, shared keys and identifying post content can weaken anonymity. An enrolment key compromise allows past attempts by that key to be identified where the proofs were retained.</li><li>Configure the exact HTTPS origin used by clients when proxying the loopback example. Keep the database and backups in an operator-private directory, limit ingress before signature checks, and expire replay and rate-limit state with the associated grants. The operator governs enrolment, moderation, retention and appeals.</li></ul>
 <h2>What to publish</h2>
-<ul><li>Publish the vouch as a signed NIP-85 kind 30382 event produced by <code>aggregateContributions()</code>.</li><li>Keep the vouch tags canonical: <code>d</code>, <code>p</code>, metric tags such as <code>rank</code>, and <code>veil-*</code> proof tags. Do not add <code>admission-*</code> tags to the NIP-85 event.</li><li>Publish or distribute the signed deployment bundle from a trusted operator key. This can be HTTPS, a release artefact, operator config, or a NIP-78 kind 30078 application data event.</li><li>Do not publish the challenge as long-lived state. It is an admission attempt, so keep it short-lived and store only the replay cache or audit record needed by the relay.</li></ul>
-<h2>Operator recipe</h2>
-<ol><li>Build an admission circle manifest with the reviewer pubkeys and the <code>relay-community-admission</code> profile id.</li><li>Build a deployment policy for the applicant pubkey, requiring <code>rank</code>, proof v2, an accepted circle, fresh events, and valid Nostr signatures.</li><li>Sign that policy with <code>createSignedDeploymentBundle()</code> and pin the bundle signer in relay config.</li><li>When an applicant connects, create an admission challenge for <code>relay:wss://your-relay.example</code>.</li><li>Ask the applicant to return <code>createAdmissionPresentation(challenge, applicantPrivateKey)</code>, or the equivalent wallet/client signature.</li><li>Fetch the applicant's signed kind 30382 vouch and the current signed bundle.</li><li>Call <code>verifyAdmissionRequest(vouch, bundle, challenge, presentation, { trustedPublishers, expectedAudience, usedChallengeIds, revokedApplicantPubkeys })</code>. Both lists are read with each entry trimmed and in lower case. An entry that is not a 64-character hex value, such as an <code>npub</code>, denies the request (an applicant on the readable part of the list is still revoked), so keep them to hex keys and challenge ids, and leave a list out rather than pass <code>null</code>. Pass arrays or <code>Set</code>s: a one-shot iterator is spent by its first call.</li><li>Act on the decision band: <code>admit</code>, <code>rate-limit</code>, <code>manual-review</code>, <code>deny</code>, or <code>revoke</code>.</li></ol>
-<pre><code class="language-ts"><span class="tok-keyword">const</span> challenge = <span class="tok-fn">createAdmissionChallenge</span>({
-  applicantPubkey,
-  audience: <span class="tok-string">'relay:wss://relay.example.com'</span>,
-  maxAgeSeconds: <span class="tok-number">120</span>,
-})
-
-<span class="tok-keyword">const</span> result = <span class="tok-fn">verifyAdmissionRequest</span>(vouchFromRelay, signedBundle, challenge, presentation, {
+<p>Distribute the agreed roster and period through the community's trusted configuration source. Keep membership requests and session grants private. The optional public NIP-85 vouch is a separate assertion about a named account.</p>
+<h2>What not to claim</h2>
+<p>The proof hides which roster key signed. The gate can recognise repeated attempts within one period. Anonymity against network or content correlation depends on the transport and what clients share.</p>
+<h2>Failure handling</h2>
+<p>Refuse access on an unissued, expired or spent challenge, a proof for a different session or roster, a revoked handle, or an unavailable grant store. A signed write needs a current grant and permission to post. The service rejects writes during the trial delay or above the quota. A client can sign a fresh request when its limit permits. Each signed write creates at most one post.</p>
+<h2>Public pubkey-bound vouch</h2>
+<p>Where a community wants to admit a known Nostr account, use the existing kind 30382 assertion. The <code>d</code> and <code>p</code> tags name the candidate account pubkey. The review circle contributes <code>rank</code> as its admission confidence, and proof v2 binds the kind and subject. Keep the assertion tags canonical and carry the signed operator policy separately.</p>
+<ol><li>Build an admission circle manifest and a signed deployment bundle for the candidate key. Pin the reviewer circle, threshold, allowed publishers, freshness, signature checks and a bounded <code>rank</code>.</li><li>Create an admission challenge for the candidate key and relay or community audience. The candidate signs it with <code>createAdmissionPresentation()</code>.</li><li>Verify the fetched vouch, bundle, challenge and presentation with <code>verifyAdmissionRequest()</code>. Provide the expected audience, trusted bundle publishers, used challenge ids and revoked candidate keys from verifier state. Supply revocation and replay lists as arrays or sets of hex keys and ids. An invalid list entry denies the request.</li><li>Apply the decision band. Admit, stage or rate-limit, queue for manual review, deny, or revoke per the operator's policy. Consume the challenge atomically with any access grant.</li></ol>
+<pre><code class="language-ts"><span class="tok-keyword">const</span> result = <span class="tok-fn">verifyAdmissionRequest</span>(vouchFromRelay, signedBundle, challenge, presentation, {
   admitRank: <span class="tok-number">90</span>,
   expectedAudience: <span class="tok-string">'relay:wss://relay.example.com'</span>,
-  now: Math.<span class="tok-fn">floor</span>(Date.<span class="tok-fn">now</span>() / <span class="tok-number">1000</span>),
   rateLimitRank: <span class="tok-number">75</span>,
   revokedApplicantPubkeys,
   trustedPublishers: [operatorBundlePubkey],
   usedChallengeIds,
-})
-
-<span class="tok-keyword">if</span> (result.decision === <span class="tok-string">'admit'</span>) <span class="tok-fn">admit</span>(applicantPubkey)
-<span class="tok-keyword">if</span> (result.decision === <span class="tok-string">'rate-limit'</span>) <span class="tok-fn">admitWithLimits</span>(applicantPubkey)
-<span class="tok-keyword">if</span> (result.decision === <span class="tok-string">'manual-review'</span>) <span class="tok-fn">queueReview</span>(applicantPubkey, result.errors)
-<span class="tok-keyword">if</span> (result.decision === <span class="tok-string">'deny'</span>) <span class="tok-fn">rejectAdmission</span>(applicantPubkey, result.errors)
-<span class="tok-keyword">if</span> (result.decision === <span class="tok-string">'revoke'</span>) <span class="tok-fn">revokeSession</span>(applicantPubkey)</code></pre>
-<h2 id="worked-example">Worked example for the vouch</h2>
+})</code></pre>
+<p>The public vouch hides which reviewers signed while naming the candidate's account key. The candidate's signature demonstrates control of that key for the specific challenge. In the private membership flow the operator instead gets a roster proof bound to a session key.</p>
+<h2 id="worked-example">Worked example</h2>
 <div class="code-sample" data-example-slug="relay-community-admission">
   <div class="code-sample-toolbar">
     <span class="code-sample-path">examples/use-cases/relay-community-admission.ts</span>
@@ -795,10 +799,14 @@
   NIP85_KINDS,
   aggregateContributions,
   contributeAssertion,
+  createAnonymousAdmissionGate,
   createTrustCircle,
 } <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
+<span class="tok-keyword">import</span> <span class="tok-keyword">type</span> { AnonymousAdmissionGrant, CommitAnonymousAdmission } <span class="tok-keyword">from</span> <span class="tok-string">'nostr-veil'</span>
 <span class="tok-keyword">import</span> {
   defaultMembers,
+  exampleKeys,
+  exampleNow,
   memberIndex,
   proofVersion,
   subjectPubkey,
@@ -807,6 +815,34 @@
 } <span class="tok-keyword">from</span> <span class="tok-string">'./_shared.js'</span>
 
 <span class="tok-keyword">const</span> slug = <span class="tok-string">'relay-community-admission'</span>
+
+<span class="tok-comment">// Private admission uses independent enrolment and session keys.</span>
+<span class="tok-keyword">const</span> [enrolledMember, ...otherMembers] = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'a4'</span>, <span class="tok-string">'a5'</span>, <span class="tok-string">'a6'</span>, <span class="tok-string">'a7'</span>, <span class="tok-string">'a8'</span>, <span class="tok-string">'a9'</span>])
+<span class="tok-keyword">const</span> [session] = <span class="tok-fn">exampleKeys</span>([<span class="tok-string">'b7'</span>])
+<span class="tok-keyword">const</span> gate = <span class="tok-fn">createAnonymousAdmissionGate</span>({
+  audience: <span class="tok-string">'community:https://community.example'</span>,
+  members: [enrolledMember, ...otherMembers].<span class="tok-fn">map</span>(member =&gt; member.pub),
+  startsAt: exampleNow,
+  endsAt: exampleNow + <span class="tok-number">600</span>,
+})
+<span class="tok-keyword">const</span> challenge = gate.<span class="tok-fn">createChallenge</span>(session.pub, exampleNow)
+<span class="tok-keyword">const</span> issuedChallenges = <span class="tok-keyword">new</span> <span class="tok-type">Set</span>([challenge.id])
+<span class="tok-keyword">const</span> grants = <span class="tok-keyword">new</span> <span class="tok-type">Map</span>&lt;string, AnonymousAdmissionGrant&gt;()
+<span class="tok-keyword">const</span> commit: CommitAnonymousAdmission = (issued, grant) =&gt; {
+  <span class="tok-keyword">if</span> (exampleNow &gt;= issued.expiresAt || !issuedChallenges.<span class="tok-fn">has</span>(issued.id)) <span class="tok-keyword">return</span> <span class="tok-string">'challenge-unavailable'</span>
+  <span class="tok-keyword">if</span> (grants.<span class="tok-fn">has</span>(grant.keyImage)) <span class="tok-keyword">return</span> <span class="tok-string">'already-admitted'</span>
+  issuedChallenges.<span class="tok-fn">delete</span>(issued.id)
+  grants.<span class="tok-fn">set</span>(grant.keyImage, grant)
+  <span class="tok-keyword">return</span> <span class="tok-string">'admitted'</span>
+}
+<span class="tok-keyword">const</span> request = gate.<span class="tok-fn">createRequest</span>(challenge, session.priv, enrolledMember.priv, exampleNow)
+<span class="tok-keyword">const</span> privateAdmission = <span class="tok-keyword">await</span> gate.<span class="tok-fn">admit</span>(request, commit, exampleNow)
+<span class="tok-keyword">const</span> replay = <span class="tok-keyword">await</span> gate.<span class="tok-fn">admit</span>(request, commit, exampleNow)
+<span class="tok-keyword">if</span> (!privateAdmission.admitted || privateAdmission.grant.sessionPubkey !== session.pub || replay.admitted) {
+  <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span>(<span class="tok-string">`${slug}: the private session grant or replay check failed`</span>)
+}
+
+<span class="tok-comment">// The public relay harness publishes the existing pubkey-bound NIP-85 vouch.</span>
 <span class="tok-keyword">const</span> applicantPubkey = subjectPubkey
 <span class="tok-keyword">const</span> circle = <span class="tok-fn">createTrustCircle</span>(defaultMembers.<span class="tok-fn">map</span>(member =&gt; member.pub))
 
@@ -838,29 +874,14 @@
 })</code></pre>
 </div>
 <h2>Live relay proof</h2>
-<p>The public live smoke test publishes two signed events to <code>wss://relay.primal.net</code>:</p>
-<ul><li>a NIP-85 kind 30382 admission vouch whose tags stay byte-for-byte aligned with the canonical example;</li><li>a NIP-78 kind 30078 application data event that carries the signed deployment bundle for the verifier.</li></ul>
-<p>The test fetches both events back by id, verifies their Nostr signatures, parses the signed bundle, verifies the bundle signature and trusted publisher, then runs <code>verifyAdmissionRequest()</code> against the fetched vouch. Run it locally with:</p>
-<pre><code class="language-bash">npm run test:admission-gate:relay -- --dry-run
-npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.json</code></pre>
-<h2>What to verify</h2>
-<ul><li>The vouch is NIP-85 kind 30382, with <code>d</code> and <code>p</code> equal to the applicant pubkey.</li><li>The vouch has strict syntax and a valid proof v2.</li><li>The vouch Nostr event signature is valid after relay fetch.</li><li>The admission circle is accepted by the signed deployment bundle and has enough distinct signers.</li><li>The <code>rank</code> metric is present, numeric, bounded, and has a documented decision meaning.</li><li>The deployment bundle is signed, unexpired, and signed by a trusted operator key.</li><li>The challenge is fresh, for the expected relay or community audience, and not in the replay cache.</li><li>The presentation signature verifies against the applicant pubkey.</li><li>The presentation applicant matches the vouch subject.</li><li>The applicant is not revoked, banned, or already rate-limited by local policy.</li></ul>
-<h2>What this proves today</h2>
-<ul><li>Enough distinct admission-circle members vouched for the applicant pubkey.</li><li>The public vouch does not reveal which circle members contributed.</li><li>The live applicant controlled the vouched pubkey for this challenge.</li><li>The relay can make an admission decision using signed policy instead of handwritten glue.</li></ul>
-<h2>What this does not solve by itself</h2>
-<div class="table-wrap"><table><thead><tr><th>Boundary</th><th>What to do</th></tr></thead><tbody><tr><td>The applicant pubkey is public in the kind 30382 vouch.</td><td>Use this as pubkey-bound admission today. For anonymous admission, add a credential/session profile that does not reuse the public applicant pubkey as the access token.</td></tr><tr><td>IP address, timing, and relay metadata are outside the proof.</td><td>Add transport privacy, batching, short logs, and metadata-minimising client flows.</td></tr><tr><td>A valid vouch is not a permanent right to enter.</td><td>Keep bans, revocation, expiry, rate limits, and appeal policy in the relay/community system.</td></tr><tr><td>A signed bundle says what policy was configured, not that the policy is socially good.</td><td>Govern circle membership, reviewer independence, conflicts, evidence retention, and incident response.</td></tr><tr><td>Replay protection is local state.</td><td>Store used challenge ids until expiry and reject duplicates before applying the admission decision.</td></tr></tbody></table></div>
-<h2>What not to claim</h2>
-<ul><li>Do not claim nostr-veil currently implements complete anonymous relay access.</li><li>Do not claim the vouch hides the applicant pubkey; today's building block is a public assertion about that pubkey.</li><li>Do not claim a valid vouch overrides relay policy, bans, rate limits, moderation action, or abuse response.</li><li>Do not treat the NIP-78 kind 30078 bundle transport event as a NIP-85 assertion. It is just a signed carrier for operator policy in the live test.</li></ul>
-<h2>Failure handling</h2>
-<ul><li>Reject vouches for the wrong pubkey, wrong kind, stale proof, unknown circle, insufficient threshold, or invalid Nostr signature.</li><li>Reject bundles that are missing, expired, unsigned, tampered, or signed by an untrusted publisher.</li><li>Reject presentations for the wrong audience, expired challenges, replayed challenge ids, invalid applicant signatures, or a pubkey mismatch.</li><li>Move to manual review when the proof is valid but the score falls into the manual band.</li><li>Rate-limit instead of fully admitting when the score is enough to reduce friction but not enough for normal privileges.</li><li>Revoke or deny when the applicant is in local revocation, ban, or abuse state, even if the old vouch still verifies.</li></ul>
-<h2>Operational controls</h2>
-<div class="table-wrap"><table><thead><tr><th>Risk to handle</th><th>Required control</th></tr></thead><tbody><tr><td>Challenge replay</td><td>Short challenge TTL, replay cache keyed by challenge id, and one decision per challenge.</td></tr><tr><td>Clock skew</td><td>Small tolerance in the relay, short bundle/assertion expiry, and monitoring for future-dated events.</td></tr><tr><td>Stale reviewers</td><td>Circle manifests with expiry, supersession, and revoked circle ids.</td></tr><tr><td>Untrusted policy updates</td><td>Pin trusted bundle publisher pubkeys and rotate with an explicit operator process.</td></tr><tr><td>Applicant compromise</td><td>Revocation list, re-admission rules, session invalidation, and appeal path.</td></tr><tr><td>Reviewer abuse</td><td>Circle governance, independence rules, evidence retention, audit logs, and conflict handling.</td></tr></tbody></table></div>
+<p>The live checks use synthetic data. The atlas harness publishes the example's kind 30382 vouch. The pubkey-bound smoke test publishes the vouch and a NIP-78 kind 30078 carrier for the signed bundle, fetches both by id and verifies that <code>verifyAdmissionRequest()</code> admits the fetched material. Private membership proofs and session requests are exercised locally.</p>
+<pre><code class="language-bash">npm run test:admission-gate:relay -- --dry-run</code></pre>
         <h2>Live admission gate test</h2>
-<p>The opt-in admission gate test publishes the normal NIP-85 kind 30382 vouch and a separate NIP-78 kind 30078 carrier for the signed deployment bundle to <code>wss://relay.primal.net</code>, fetches both back by id, and runs <code>verifyAdmissionRequest()</code> against the fetched material.</p>
+<p>The pubkey-bound admission test publishes the NIP-85 kind 30382 vouch and a separate NIP-78 kind 30078 carrier for the signed deployment bundle to <code>wss://relay.primal.net</code>, fetches both back by id, and runs <code>verifyAdmissionRequest()</code> against the fetched material. The private membership gate runs in the local HTTP integration.</p>
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-10-30T05:31:36.000Z</strong>
+    <strong>2026-12-06T09:10:09.000Z</strong>
   </div>
   <dl>
     <div>
@@ -888,8 +909,8 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
     <li class="pass"><span aria-hidden="true"></span>verifyAdmissionRequest() admits the fetched material</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="c3586f2c1f6fb870248bcf9fb876a677080fffc53e328544ece11805d608448f">vouch c3586f2c1f6f...d608448f</code>
-    <code title="5fd1d1301388409ad33c7b6b5893488b686cffbb6a1472db1432aac32d2c333f">bundle 5fd1d1301388...2d2c333f</code>
+    <code title="41f45e12e204a1fd060e84897002f826a8b571e93ea4f7d4d41a4f4649a2c067">vouch 41f45e12e204...49a2c067</code>
+    <code title="a0e62be6f3a2ec55f0681a1b333074f656aa05a83ee9e6a873b795f4c76495e5">bundle a0e62be6f3a2...c76495e5</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.json</code>.</p>
 </div>
@@ -928,7 +949,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
 <div class="relay-evidence pass">
   <div class="relay-evidence-head">
     <span>Passed</span>
-    <strong>2026-12-05T20:55:24.000Z</strong>
+    <strong>2026-12-06T09:09:51.000Z</strong>
   </div>
   <dl>
     <div>
@@ -941,7 +962,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
     </div>
     <div>
       <dt>Run</dt>
-      <dd><code>tplbgc-26076eab40</code></dd>
+      <dd><code>tpm9gf-cd676e9e3f</code></dd>
     </div>
   </dl>
   <ul class="relay-checks">
@@ -954,7 +975,7 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
     <li class="pass"><span aria-hidden="true"></span>Deployment profile verifier passes</li>
   </ul>
   <div class="relay-event-ids">
-    <code title="c1bab8af55249dec4dd1fd93c65f23dd9d36baa54299d3fb0b0d118825e1abdc">c1bab8af5524...25e1abdc</code>
+    <code title="ef393ae59b59df2e0d0f258c2cc8f6a6e501fa22c2fbceb367c1eb51685da452">ef393ae59b59...685da452</code>
   </div>
   <p class="relay-command">Run the same check with <code>npm run test:use-cases:relay -- --write docs/use-case-relay-checks.json</code>.</p>
 </div>
@@ -1009,13 +1030,13 @@ npm run test:admission-gate:relay -- --write docs/admission-gate-relay-check.jso
 <p>Use <code>validateUseCaseProfileDefinition()</code> for custom profiles, then <code>verifyProductionDeployment()</code> with trusted bundle publishers, signed relay events, accepted circle manifests, expected subject, freshness, and threshold policy so these checks are not left to application glue. For application UI and audit logs, use <code>verifyProductionDeploymentReport()</code> or <code>createProductionDecisionReport()</code> so failures include issue codes, remediation text, a recommended action, pass/fail/not-checked status for the controls, and the profile's <code>proofClaims</code>, <code>proofLimitations</code>, <code>requiredControls</code>, and <code>recommendedActions</code>.</p>
         <h2>Next examples</h2>
         <div class="next-grid">
-          <a class="next-card" href="../claimable-anonymous-entries/">
+          <a class="next-card" href="../anonymous-credential-attestation-cosigning/">
             <span>Previous</span>
-            <strong>Anonymous entries, claimable later</strong>
+            <strong>Anonymous credential or attestation co-signing</strong>
           </a>
-          <a class="next-card" href="../user-reputation-abuse-reporting/">
+          <a class="next-card" href="../community-moderator-review/">
             <span>Next</span>
-            <strong>User reputation and abuse reporting</strong>
+            <strong>Community moderators and admins</strong>
           </a>
         </div>
       </article>

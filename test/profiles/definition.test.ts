@@ -29,6 +29,17 @@ describe('validateUseCaseProfileDefinition', () => {
     })
   })
 
+  it('supports private admission alongside the existing pubkey-bound vouch', () => {
+    expect(getUseCaseProfile('relay-community-admission')).toMatchObject({
+      status: 'supported',
+      group: 'People',
+      kind: NIP85_KINDS.USER,
+      subjectTag: 'p',
+      proofVersion: 'v2',
+      minDistinctSigners: 3,
+    })
+  })
+
   it('supports credential co-signing while preserving the existing event assertion and aggregate', () => {
     expect(getUseCaseProfile('anonymous-credential-attestation-cosigning')).toMatchObject({
       status: 'supported',

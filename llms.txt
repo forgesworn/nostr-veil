@@ -348,8 +348,13 @@ relay/community admission, keep the NIP-85 vouch as kind 30382 and use the
 admission helpers as a separate challenge/presentation companion. The live
 admission-gate example publishes that kind 30382 vouch plus a separate NIP-78
 kind 30078 deployment-bundle carrier to a relay, fetches both back, and verifies
-the fetched material with `verifyAdmissionRequest()`. Kind 30078 is only a
-transport wrapper, not a NIP-85 assertion. For anonymous group decisions and
+the fetched material with `verifyAdmissionRequest()`. The kind 30078 event
+carries the signed bundle. For private community admission, use
+`createAnonymousAdmissionGate()` with a fixed approved roster, audience and
+period. Issue a challenge for a fresh session key, verify the holder's private
+request and atomically spend the member's period-scoped key image. The
+reference service checks session signatures, expiry, revocation and write
+quotas. For anonymous group decisions and
 voting, aggregate a `rank` ballot with `{ aggregate: 'sum' }` over
 `aggregateEventContributions` for a verifiable one-vote-per-member tally, and
 verify it through the profile or with `requireAggregate: 'sum'` and
