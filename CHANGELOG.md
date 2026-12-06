@@ -1,3 +1,11 @@
+## 0.65.0 (2026-12-06)
+
+### Features
+
+- add anonymous community admission
+
+
+
 ## 0.64.0 (2026-12-05)
 
 ### Features
