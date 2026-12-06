@@ -106,8 +106,9 @@ What would make it stronger:
   and resolver helpers now derive that evidence from npm metadata, SBOM
   metadata, vulnerability feed output, optional artefact digests, and
   fixture-tested collectors for npm metadata, SBOM JSON, and OSV-style reports.
-- Optional resolver/adaptor examples for GitHub releases, repository tags,
-  package signatures, provenance services, and additional vulnerability feeds.
+- The GitHub release asset example binds observed npm artefact bytes to the
+  published asset and a pinned tag commit. Package-signature, provenance-service
+  and additional vulnerability-feed integrations remain candidates.
 - A production recipe that distinguishes `surface-reviewed-release`,
   `manual-review`, `warn`, and `block`.
 - Tests that reject mismatched package names, version drift, unverified release
