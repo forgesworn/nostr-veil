@@ -116,6 +116,54 @@ want the same harness to use live npm, OSV, NIP-05, HTTPS, and relay I/O.
 Live package checks should be expected to fail closed unless npm exposes
 trusted-publishing provenance and a real SBOM URL is supplied.
 
+### GitHub release artefact evidence
+
+For a digest-bound npm review, a deployment can require `github-release-asset`
+evidence as well. The reference adapter hashes the bytes the verifier will
+use and checks the name, size and digest of the published GitHub release
+asset. It resolves the exact Git tag to a commit and compares it to the
+pinned SHA. The operator supplies the relationship between the package
+version and the GitHub release as trusted configuration.
+[Reference adapter](../examples/github-release-asset-evidence.ts) · [GitHub commits API](https://docs.github.com/en/rest/commits/commits#get-a-commit) · [GitHub release assets API](https://docs.github.com/en/rest/releases/assets)
+
+For example, use these pins to check a downloaded `nostr-veil@0.66.0` tarball
+from the repository root.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { canonicalPackageDigestSubject } from 'nostr-veil/profiles'
+import {
+  collectGitHubReleaseAssetEvidence,
+  GITHUB_RELEASE_ASSET_EVIDENCE_ID,
+} from './examples/github-release-asset-evidence.js'
+
+const release = {
+  repository: 'forgesworn/nostr-veil',
+  tag: 'v0.66.0',
+  commit: 'c3874b0b5a42f1e0b72e48ca696e2aa5f4bf549d',
+  assetName: 'nostr-veil-0.66.0.tgz',
+  packageName: 'nostr-veil',
+  packageVersion: '0.66.0',
+  sha256: 'a7b4be65e63e3dfd968f3351c3fdfb205b00dc34d6bb031fd466dc938a85439e',
+}
+const subject = canonicalPackageDigestSubject('npm', release.packageName, release.packageVersion, 'sha256', release.sha256)
+const githubRequirement = {
+  id: GITHUB_RELEASE_ASSET_EVIDENCE_ID,
+  expectedSubject: subject,
+  maxAgeSeconds: 300,
+}
+const githubEvidence = await collectGitHubReleaseAssetEvidence({
+  ...release,
+  artefact: await readFile(release.assetName),
+})
+```
+
+Build the review assertion and deployment policy for `subject`, include
+`githubRequirement` in the signed policy's `companionEvidence`, and supply
+`githubEvidence` when verifying the deployment. The adapter verifies agreement
+with the publication record and pinned bytes. Use `verifyProvenance` for
+signature and build-attestation checks required by `npm-provenance`.
+
 The production verifier is intentionally stricter than
 `verifyDeploymentBundle()`: by default it requires a trusted bundle publisher,
 an expiring signed bundle, and a bundled policy that requires valid Nostr event
