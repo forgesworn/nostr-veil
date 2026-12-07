@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { closeSync, openSync, readSync } from 'node:fs'
 import { loadConfig } from './config.js'
 import { signEvent } from '../dist/signing.js'
 import {
@@ -11,6 +12,7 @@ import {
 } from '../dist/nip85/builders.js'
 import { verifyProof } from '../dist/proof/verify.js'
 import { AGGREGATES, isAggregateName } from '../dist/proof/aggregate.js'
+import { createAnonymousAdmissionGate } from '../dist/profiles/anonymous-admission.js'
 
 const USAGE = `nostr-veil — anonymous trust assertions for Nostr
 
@@ -28,13 +30,15 @@ Usage:
                                                             mean, sum, min or max. The publisher chooses it and
                                                             the circle does not sign it, so without the flag the
                                                             same signatures also verify as a max or a min)
+  nostr-veil complete-admission <gate.json> <signed-device-request.json>
+                                                           Read the enrolment key from stdin and print the completed proof
   nostr-veil --help                                        Show this message
 
-Environment:
+Environment for assert and provider-declare:
   NOSTR_SECRET_KEY       64-char hex private key
   NOSTR_SECRET_KEY_FILE  Path to secret key file (takes precedence)
 
-Output is signed event JSON to stdout. Pipe to other tools for relay publishing.
+Commands print JSON to stdout.
 `
 
 // ---------------------------------------------------------------------------
@@ -205,6 +209,73 @@ function cmdVerify(args) {
   console.log(JSON.stringify(result, null, 2))
 }
 
+function readBoundedUtf8(fd, maximum) {
+  const buffer = Buffer.alloc(maximum + 1)
+  let length = 0
+  try {
+    while (length < buffer.length) {
+      const bytes = readSync(fd, buffer, length, buffer.length - length, null)
+      if (bytes === 0) return buffer.toString('utf8', 0, length)
+      length += bytes
+    }
+    throw new Error('Input is too large')
+  } finally {
+    buffer.fill(0)
+  }
+}
+
+function readAdmissionJson(path, label) {
+  try {
+    const fd = openSync(path, 'r')
+    try {
+      const value = JSON.parse(readBoundedUtf8(fd, 16 * 1024))
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value
+    } finally {
+      closeSync(fd)
+    }
+  } catch {
+    // Parser errors can quote the input. Report only the expected format.
+  }
+  throw new Error(`Read ${label} as a JSON object of at most 16 KiB`)
+}
+
+function readEnrolmentKey() {
+  const error = 'Supply one lowercase 64-character hexadecimal enrolment key on stdin'
+  if (process.stdin.isTTY) throw new Error(error)
+  let key
+  try {
+    key = readBoundedUtf8(0, 128).trim()
+  } catch {
+    throw new Error(error)
+  }
+  if (!/^[0-9a-f]{64}$/u.test(key)) throw new Error(error)
+  return key
+}
+
+function cmdCompleteAdmission(args) {
+  if (args.length !== 2) {
+    console.error('Usage: nostr-veil complete-admission <gate.json> <signed-device-request.json>')
+    process.exitCode = 1
+    return
+  }
+
+  try {
+    const config = readAdmissionJson(args[0], 'the trusted gate configuration')
+    const { challenge, presentation } = readAdmissionJson(args[1], 'the signed device request')
+    const key = readEnrolmentKey()
+    let completed
+    try {
+      completed = createAnonymousAdmissionGate(config).createRequestFromPresentation(challenge, presentation, key)
+    } catch {
+      throw new Error('Could not complete the membership proof. Check the room configuration, request deadline and enrolment key.')
+    }
+    console.log(JSON.stringify(completed))
+  } catch (error) {
+    console.error(`Error: ${error.message}`)
+    process.exitCode = 1
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
@@ -226,6 +297,9 @@ switch (command) {
     break
   case 'verify':
     cmdVerify(args.slice(1))
+    break
+  case 'complete-admission':
+    cmdCompleteAdmission(args.slice(1))
     break
   default:
     console.error(`Error: unknown command '${command}'. Run nostr-veil --help for usage.`)

@@ -421,6 +421,7 @@ nostr-veil assert address <address> [--json '<metrics>']
 nostr-veil assert identifier <id> <k-tag> [--json '<metrics>']
 nostr-veil provider-declare [--json '<entries>']
 nostr-veil verify '<event-json>' [--kind <n>] [--aggregate <fn>]
+nostr-veil complete-admission <gate.json> <signed-device-request.json>
 nostr-veil --help
 ```
 
@@ -428,6 +429,7 @@ nostr-veil --help
 - `provider-declare` builds and signs a kind 10040 provider declaration. `--json` takes a JSON array of `{ kind, metric, servicePubkey, relayHint }` entries.
 - `assert` and `provider-declare` read the signing key from `NOSTR_SECRET_KEY` (64-char hex) or from the file named by `NOSTR_SECRET_KEY_FILE`, which takes precedence. They print the signed event as JSON on stdout, ready to pipe to a relay publisher.
 - `verify` needs no key. `<event-json>` is the event itself as an inline JSON string, not a file path (for a file use `nostr-veil verify "$(cat event.json)" --kind 30382`). The event must be a JSON object with a `tags` array. `--kind <n>` takes a non-negative integer and applies the `expectedKind` check; it is recommended for v1 proofs. `--aggregate <fn>` takes `median`, `mean`, `sum`, `min` or `max` and applies the `requireAggregate` check. Without it `verify` accepts whichever function the event names, and the publisher chooses that, so the same signatures also verify as a `max` or a `min`. An option may come before or after the event, written `--kind 30382` or `--kind=30382`. An option `verify` does not know, or one given twice, is an error: both options make the check stricter, so a mistyped one is never dropped in silence.
+- `complete-admission` uses the trusted room configuration and the device's signed request to build a membership proof locally. Pipe the dedicated enrolment key in lowercase hex to stdin. The completed request is JSON on stdout, ready to paste into the device's membership prompt. [Admission CLI guide](./docs/use-case-pages/relay-community-admission.md#complete-the-membership-proof-with-the-cli)
 - `verify` prints the `verifyProof` result as JSON. It exits 0 even when `valid` is `false`, and exits 1 only for bad arguments or unparseable JSON, so read the `valid` field rather than the exit code.
 
 ---

@@ -52,3 +52,7 @@ jobs:
       - run: npm --prefix demo ci
       - run: npm exec -- playwright install chromium --with-deps --only-shell
       - run: npm run test:demo
+      - name: Check the generated atlas
+        run: |
+          git diff --exit-code -- demo/public/use-cases
+          test -z "$(git ls-files --others --exclude-standard -- demo/public/use-cases)"

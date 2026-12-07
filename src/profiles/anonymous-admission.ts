@@ -12,7 +12,9 @@ import {
 } from './admission.js'
 import { nowSeconds } from './time.js'
 import type { AdmissionChallenge, AdmissionPresentation } from './admission.js'
-import type { AnonymousAdmissionGate, AnonymousAdmissionOptions, AnonymousAdmissionProof } from './types.js'
+import type {
+  AnonymousAdmissionGateWithPresentation, AnonymousAdmissionOptions, AnonymousAdmissionProof, AnonymousAdmissionRequest,
+} from './types.js'
 
 const DOMAIN = 'nostr-veil:anonymous-admission:v1'
 const MAX_MEMBERS = 64
@@ -78,7 +80,7 @@ function readProof(input: unknown, ringSize: number) {
 }
 
 /** Configure a private membership gate using the roster approved for this community and period. */
-export function createAnonymousAdmissionGate(options: AnonymousAdmissionOptions): AnonymousAdmissionGate {
+export function createAnonymousAdmissionGate(options: AnonymousAdmissionOptions): AnonymousAdmissionGateWithPresentation {
   const { audience, members, startsAt, endsAt } = options
   if (typeof audience !== 'string' || !/^[!-~]{1,256}$/u.test(audience) || audience.trim() !== audience
     || !isTimestamp(startsAt) || !isTimestamp(endsAt) || startsAt >= endsAt) {
@@ -111,7 +113,27 @@ export function createAnonymousAdmissionGate(options: AnonymousAdmissionOptions)
     return canonical.id === challenge.id ? canonical : undefined
   }
 
-  return Object.freeze<AnonymousAdmissionGate>({
+  function checkedPresentation(input: unknown, challenge: AdmissionChallenge, now: number): AdmissionPresentation | undefined {
+    const presentation = snapshot<AdmissionPresentation>(input, PRESENTATION_FIELDS)
+    if (presentation.version !== 1 || presentation.type !== ADMISSION_PRESENTATION_TYPE
+      || presentation.applicantPubkey !== challenge.applicantPubkey || presentation.audience !== audience
+      || presentation.challengeId !== challenge.id || !isTimestamp(presentation.createdAt) || presentation.createdAt > now
+      || !verifyAdmissionPresentation(presentation, challenge, { now }).valid) return undefined
+    return presentation
+  }
+
+  function signMembership(
+    challenge: AdmissionChallenge, presentation: AdmissionPresentation, memberPrivateKey: string,
+  ): AnonymousAdmissionRequest {
+    if (!isHex64(memberPrivateKey)) throw new Error('Invalid enrolment private key')
+    const member = bytesToHex(schnorr.getPublicKey(hexToBytes(memberPrivateKey)))
+    const signerIndex = circle.members.indexOf(member)
+    if (signerIndex === -1) throw new Error('Enrolment key is outside the approved roster')
+    const { keyImage, c0, responses } = lsagSign(messageFor(challenge), circle.members, signerIndex, memberPrivateKey, electionId, DOMAIN)
+    return { challenge, presentation, proof: { keyImage, c0, responses } }
+  }
+
+  return Object.freeze<AnonymousAdmissionGateWithPresentation>({
     id,
     periodId,
     audience,
@@ -136,21 +158,19 @@ export function createAnonymousAdmissionGate(options: AnonymousAdmissionOptions)
       } catch {
         throw new Error('Session key does not match the anonymous admission challenge')
       }
-      if (!isHex64(memberPrivateKey)) throw new Error('Invalid enrolment private key')
-      const member = bytesToHex(schnorr.getPublicKey(hexToBytes(memberPrivateKey)))
-      const signerIndex = circle.members.indexOf(member)
-      if (signerIndex === -1) throw new Error('Enrolment key is outside the approved roster')
-      const { keyImage, c0, responses } = lsagSign(messageFor(challenge), circle.members, signerIndex, memberPrivateKey, electionId, DOMAIN)
-      return { challenge, presentation, proof: { keyImage, c0, responses } }
+      return signMembership(challenge, presentation, memberPrivateKey)
+    },
+    createRequestFromPresentation(input, signedPresentation, memberPrivateKey, now = nowSeconds()) {
+      const challenge = checkedChallenge(input, now)
+      if (challenge === undefined) throw new Error('Anonymous admission challenge is invalid or expired')
+      const presentation = checkedPresentation(signedPresentation, challenge, now)
+      if (presentation === undefined) throw new Error('Invalid anonymous admission session proof')
+      return signMembership(challenge, Object.freeze(presentation), memberPrivateKey)
     },
     async admit(input, commit, now = nowSeconds()) {
       const challenge = checkedChallenge(dataField(input, 'challenge'), now)
       if (challenge === undefined) return { admitted: false, reason: 'invalid-challenge' }
-      const presentation = snapshot<AdmissionPresentation>(dataField(input, 'presentation'), PRESENTATION_FIELDS)
-      if (presentation.version !== 1 || presentation.type !== ADMISSION_PRESENTATION_TYPE
-        || presentation.applicantPubkey !== challenge.applicantPubkey || presentation.audience !== audience
-        || presentation.challengeId !== challenge.id || !isTimestamp(presentation.createdAt) || presentation.createdAt > now
-        || !verifyAdmissionPresentation(presentation, challenge, { now }).valid) {
+      if (checkedPresentation(dataField(input, 'presentation'), challenge, now) === undefined) {
         return { admitted: false, reason: 'invalid-session-proof' }
       }
       const proof = readProof(dataField(input, 'proof'), circle.size)
