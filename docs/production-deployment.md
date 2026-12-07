@@ -208,9 +208,11 @@ When rotating release keys, keep the original public pin for previously
 verified release tags. Record the new pin and its first accepted tag in the
 consumer's trusted configuration.
 
-Pin the release public key and expected package and source identifiers in
-the verifier's trusted configuration. Supply the tarball bytes the application
-will use and the signed JSON record to the verifier.
+After verifying the files it reads back from GitHub, the signing job adds the
+publisher's public key and source revision to the release notes. Pin that key
+and the expected package and source identifiers in the verifier's trusted
+configuration. Supply the tarball bytes the application will use and the signed
+JSON record to the verifier.
 
 ```ts
 import { readFile } from 'node:fs/promises'

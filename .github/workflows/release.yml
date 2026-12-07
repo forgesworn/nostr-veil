@@ -127,7 +127,7 @@ jobs:
             "$RUNNER_TEMP/anvil-release" "$RUNNER_TEMP/release-attestation/npm-release-attestation.json" \
             "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$(git rev-parse HEAD)" "$1"
 
-      - name: Attach and verify the release inventory and attestation
+      - name: Verify the attached release evidence and publish its key
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -147,7 +147,7 @@ jobs:
               --pattern "$filename" --dir "$RUNNER_TEMP/release-readback"
             cmp "$asset" "$RUNNER_TEMP/release-readback/$filename"
           done
-          node --import tsx examples/anvil-release-attestation.ts \
+          node --import tsx examples/anvil-release-attestation.ts --publish-release-notes \
             "$RUNNER_TEMP/anvil-release" \
             "$RUNNER_TEMP/release-readback/npm-release-attestation.json" \
             "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$(git rev-parse HEAD)" \
