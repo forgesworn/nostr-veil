@@ -72,6 +72,31 @@ and Unix seconds for `createdAt`.
 Validate the challenge and derive the digest in the client before asking the
 device to sign. Use the same device key for Wok room `AUTH` after admission.
 
+### Complete the membership proof with the CLI
+
+Save a trusted copy of the operator's `audience`, `members`, `startsAt` and
+`endsAt` in `gate.json`. Use the complete enrolment roster and the operator's
+Unix-second period. For KithMoot, the audience is `wok-room:<room ID>` and
+`endsAt` is the finite room's signed end time. Tap **Copy signed request** and
+save the copied JSON as `device-request.json`. Prepare the gate configuration
+before asking to join because the device request expires within two minutes.
+
+Pipe the member's dedicated 64-character lowercase hexadecimal enrolment key
+from their local key store to stdin. If the member keeps it in an
+owner-readable key file, the command is
+
+```bash
+umask 077
+nostr-veil complete-admission gate.json device-request.json \
+  < enrolment.key > membership-proof.json
+```
+
+Each JSON input may be up to 16 KiB. The command checks the challenge and
+device signature against the trusted room configuration locally. Return the
+completed JSON through the private channel. In KithMoot, paste it into
+**Membership proof** and tap **Check proof**. After expiry, get a fresh
+signed request from the app.
+
 ## Self-hosted community example
 
 The reference service uses a loopback HTTP listener and SQLite. A valid grant
