@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { describe, expect, it, vi } from 'vitest'
-import { createAdmissionPresentation, createAnonymousAdmissionGate } from '../../src/profiles/index.js'
+import { createAdmissionPresentation, createAnonymousAdmissionGate, prepareAdmissionPresentation } from '../../src/profiles/index.js'
 import type { AnonymousAdmissionRequest, CommitAnonymousAdmission } from '../../src/profiles/index.js'
 
 const now = 1_800_000_000
@@ -38,6 +39,66 @@ describe('anonymous admission', () => {
     expect(JSON.stringify(request)).not.toContain(pubkey(memberKey))
     expect(JSON.stringify(grant)).not.toContain(pubkey(memberKey))
     expect(() => gate.createChallenge(pubkey(memberKey), now)).toThrow(/session key/i)
+  })
+
+  it('accepts a presentation signed separately by the session device', async () => {
+    const gate = createAnonymousAdmissionGate(period)
+    const sessionPubkey = pubkey(sessionKey)
+    const challenge = gate.createChallenge(sessionPubkey, now)
+    const { payload, digest } = prepareAdmissionPresentation(challenge, {
+      expectedApplicantPubkey: sessionPubkey, expectedAudience: audience, createdAt: now,
+    })
+    const canonical = JSON.stringify({
+      applicantPubkey: sessionPubkey, audience, challengeId: challenge.id, createdAt: now,
+      type: 'nostr-veil-admission-presentation', version: 1,
+    })
+    expect(digest).toBe(createHash('sha256').update(`nostr-veil-admission-presentation:v1\n${canonical}`).digest('hex'))
+    const signature = bytesToHex(schnorr.sign(hexToBytes(digest), hexToBytes(sessionKey)))
+    const request = gate.createRequestFromPresentation(challenge, { ...payload, signature }, memberKey, now)
+    const commit = vi.fn<CommitAnonymousAdmission>(() => 'admitted')
+
+    expect(await gate.admit(JSON.parse(JSON.stringify(request)), commit, now)).toMatchObject({
+      admitted: true, grant: { sessionPubkey, expiresAt: period.endsAt },
+    })
+    expect(commit).toHaveBeenCalledExactlyOnceWith(challenge, expect.objectContaining({ sessionPubkey }))
+    expect(request.proof.keyImage).toBe(gate.createRequest(challenge, sessionKey, memberKey, now).proof.keyImage)
+  })
+
+  it('prepares only a current challenge for the expected device and audience', () => {
+    const gate = createAnonymousAdmissionGate(period)
+    const challenge = gate.createChallenge(pubkey(sessionKey), now)
+    const signer = { expectedApplicantPubkey: pubkey(sessionKey), expectedAudience: audience, createdAt: now }
+    expect(() => prepareAdmissionPresentation(challenge, { ...signer, expectedApplicantPubkey: pubkey(otherSessionKey) }))
+      .toThrow(/applicant/i)
+    expect(() => prepareAdmissionPresentation(challenge, { ...signer, expectedAudience: 'community:elsewhere' }))
+      .toThrow(/audience/i)
+    expect(() => prepareAdmissionPresentation({ ...challenge, id: '00'.repeat(32) }, signer)).toThrow(/challenge id/i)
+    expect(() => prepareAdmissionPresentation(challenge, { ...signer, createdAt: now - 1 })).toThrow(/issuedAt/i)
+    expect(() => prepareAdmissionPresentation(challenge, { ...signer, createdAt: challenge.expiresAt + 1 }))
+      .toThrow(/expiry/i)
+  })
+
+  it('refuses to use a roster key for an invalid session presentation', () => {
+    const gate = createAnonymousAdmissionGate(period)
+    const { challenge, presentation } = requestFor(gate)
+    const { digest } = prepareAdmissionPresentation(challenge, {
+      expectedApplicantPubkey: pubkey(sessionKey), expectedAudience: audience, createdAt: now,
+    })
+    const otherSignature = bytesToHex(schnorr.sign(hexToBytes(digest), hexToBytes(otherSessionKey)))
+    const getSignature = vi.fn(() => presentation.signature)
+    const accessor = { ...presentation, get signature() { return getSignature() } }
+    for (const invalid of [
+      { ...presentation, signature: otherSignature },
+      requestFor(gate).presentation,
+      { ...presentation, audience: 'community:elsewhere' },
+      createAdmissionPresentation(challenge, sessionKey, { createdAt: now + 1 }),
+      accessor,
+    ]) {
+      expect(() => gate.createRequestFromPresentation(challenge, invalid, memberKey, now)).toThrow(/session proof/i)
+    }
+    expect(getSignature).not.toHaveBeenCalled()
+    expect(() => gate.createRequestFromPresentation(challenge, presentation, memberKey, challenge.expiresAt))
+      .toThrow(/challenge is invalid or expired/i)
   })
 
   it('keeps one key image per member within a community and period', () => {

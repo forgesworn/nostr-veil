@@ -43,6 +43,35 @@ member. Another audience or period produces a different handle. Keep revoked
 grants in the store until period end so the same member cannot redeem another
 grant in that period.
 
+### Use a device-held session key
+
+The application can keep the session key in its own signer. In step 3,
+prepare the presentation inside the client, using its configured audience,
+the signer's public key and the local clock. Sign the digest with the device
+key. Give the signed presentation to the code that holds the enrolment key.
+
+```ts
+import { hexToBytes } from '@noble/hashes/utils.js'
+import { prepareAdmissionPresentation } from 'nostr-veil/profiles'
+
+const { payload, digest } = prepareAdmissionPresentation(challenge, {
+  expectedApplicantPubkey: device.pubkey,
+  expectedAudience: gate.audience,
+})
+// This app-owned method returns the BIP-340 signature as lowercase hex.
+const signature = await device.signBip340Digest(hexToBytes(digest))
+const request = gate.createRequestFromPresentation(challenge, { ...payload, signature }, memberPrivateKey)
+```
+
+For a native signer, the v1 digest is SHA-256 of the UTF-8 prefix
+`nostr-veil-admission-presentation:v1` followed by a newline and compact JSON.
+Serialise the fields in alphabetical order (`applicantPubkey`, `audience`,
+`challengeId`, `createdAt`, `type`, `version`). Use
+`nostr-veil-admission-presentation` for `type`, the integer `1` for `version`
+and Unix seconds for `createdAt`.
+Validate the challenge and derive the digest in the client before asking the
+device to sign. Use the same device key for Wok room `AUTH` after admission.
+
 ## Self-hosted community example
 
 The reference service uses a loopback HTTP listener and SQLite. A valid grant
@@ -56,7 +85,7 @@ a restart when the operator uses a database file. [NIP-98](https://github.com/no
 [Reference service](https://github.com/forgesworn/nostr-veil/blob/main/examples/anonymous-admission-community.ts)
 
 The HTTP client posts `{ sessionPubkey }` to `/challenge`, then posts the
-request from `createRequest()` to `/admit`. For each post, send `{ text }` to
+admission request to `/admit`. For each post, send `{ text }` to
 `/posts` with the base64-encoded signed kind 27235 event in the
 `Authorization: Nostr …` header. The reference
 `buildCommunityPostAuthorization()` helper prepares the event for signing.
@@ -137,11 +166,12 @@ that checkout. Pass the path to the built binary when running these tests.
 WOK_ROOMD_BIN=/path/to/wok/target/debug/wok-roomd npm test -- test/examples/anonymous-admission-wok.test.ts
 ```
 
-The relay test starts a disposable loopback instance and checks room login,
-staged publishing, refusal before the restarted relay receives its allowlist,
-history recovery, outsider denial and durable revocation. The control socket
-test also checks automatic lease renewal and recovery after a lost
-acknowledgement.
+The relay test starts a disposable loopback instance. A separate signer
+signs the admission presentation and uses the same key to log into the room.
+The test checks staged publishing, refusal before the restarted relay receives
+its allowlist, history recovery, outsider denial and durable revocation. The
+control socket test also checks automatic lease renewal and recovery after a
+lost acknowledgement.
 
 ## Privacy and operation
 

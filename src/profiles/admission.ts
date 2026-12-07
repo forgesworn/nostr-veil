@@ -57,6 +57,13 @@ export interface CreateAdmissionPresentationOptions {
   createdAt?: number
 }
 
+export interface PrepareAdmissionPresentationOptions extends CreateAdmissionPresentationOptions {
+  /** The public key of the signer selected by the client. */
+  expectedApplicantPubkey: string
+  /** The admission audience selected by the client. */
+  expectedAudience: string
+}
+
 export interface VerifyAdmissionPresentationOptions {
   expectedApplicantPubkey?: string
   expectedAudience?: string
@@ -304,6 +311,15 @@ export function createAdmissionChallenge(options: CreateAdmissionChallengeOption
   })
 }
 
+function createPresentationPayload(
+  { applicantPubkey, audience, id }: Pick<AdmissionChallenge, 'applicantPubkey' | 'audience' | 'id'>,
+  options: CreateAdmissionPresentationOptions,
+): AdmissionPresentationPayload {
+  const createdAt = field(options, 'createdAt') ?? nowSeconds()
+  assertSafeUnix(createdAt, 'createdAt')
+  return { version: 1, type: ADMISSION_PRESENTATION_TYPE, applicantPubkey, audience, challengeId: id, createdAt }
+}
+
 /**
  * Sign an admission challenge as the applicant.
  *
@@ -321,37 +337,15 @@ export function createAdmissionPresentation(
     throw new Error('privateKey does not match challenge applicantPubkey')
   }
 
-  const payload: AdmissionPresentationPayload = {
-    version: 1,
-    type: ADMISSION_PRESENTATION_TYPE,
-    applicantPubkey,
-    audience: challenge.audience,
-    challengeId: challenge.id,
-    createdAt: field(options, 'createdAt') as number | undefined ?? nowSeconds(),
-  }
-  assertSafeUnix(payload.createdAt, 'createdAt')
-
+  const payload = createPresentationPayload({ applicantPubkey, audience: challenge.audience, id: challenge.id }, options)
   return Object.freeze({
     ...payload,
     signature: bytesToHex(schnorr.sign(presentationDigest(payload), hexToBytes(privateKey))),
   })
 }
 
-export function verifyAdmissionPresentation(
-  givenPresentation: AdmissionPresentation,
-  givenChallenge: AdmissionChallenge,
-  options: VerifyAdmissionPresentationOptions = {},
-): AdmissionPresentationVerification {
+function checkAdmissionChallenge(challenge: AdmissionChallenge) {
   const errors: string[] = []
-  // A presentation comes from the applicant and can be anything. One that is
-  // not an object reads as one with nothing in it, and so fails every check
-  // below. The same goes for a challenge that was read back from storage.
-  const presentation = (givenPresentation !== null && typeof givenPresentation === 'object'
-    ? givenPresentation
-    : {}) as AdmissionPresentation
-  const challenge = (givenChallenge !== null && typeof givenChallenge === 'object'
-    ? givenChallenge
-    : {}) as AdmissionChallenge
   // Undefined when the challenge cannot be serialised at all: a field nested
   // thousands deep overflows the stack, and a number that is not finite has no
   // JSON form. No id matches such a challenge.
@@ -363,7 +357,6 @@ export function verifyAdmissionPresentation(
   }
   const challengeIssuedAtValid = isSafeUnix(challenge.issuedAt)
   const challengeExpiresAtValid = isSafeUnix(challenge.expiresAt)
-  const presentationCreatedAtValid = isSafeUnix(presentation.createdAt)
 
   if (challenge.version !== 1) errors.push('challenge version must be 1')
   if (challenge.type !== ADMISSION_CHALLENGE_TYPE) {
@@ -387,6 +380,50 @@ export function verifyAdmissionPresentation(
   }
   if (!matches(HEX64_RE, challenge.id)) errors.push('challenge id must be a 64-character lowercase hex string')
   if (challenge.id !== expectedChallengeId) errors.push('challenge id does not match challenge payload')
+  return { errors, challengeIssuedAtValid, challengeExpiresAtValid }
+}
+
+/**
+ * Prepare a presentation for an application-held BIP-340 key. Use the client's
+ * independently selected public key and audience, and its own clock.
+ * Sign the 32 bytes encoded by `digest` and add the lowercase hex signature to `payload`.
+ */
+export function prepareAdmissionPresentation(
+  givenChallenge: AdmissionChallenge,
+  options: PrepareAdmissionPresentationOptions,
+): Readonly<{ payload: Readonly<AdmissionPresentationPayload>; digest: string }> {
+  const challenge = { ...challengePayload(givenChallenge), id: givenChallenge.id }
+  const { errors } = checkAdmissionChallenge(challenge)
+  if (errors.length > 0) throw new Error(errors[0])
+  if (challenge.applicantPubkey !== field(options, 'expectedApplicantPubkey')) {
+    throw new Error('Admission challenge applicant does not match expected applicant')
+  }
+  if (challenge.audience !== field(options, 'expectedAudience')) {
+    throw new Error('Admission challenge audience does not match expected audience')
+  }
+  const payload = createPresentationPayload(challenge, options)
+  if (payload.createdAt < challenge.issuedAt) throw new Error('presentation createdAt is before challenge issuedAt')
+  if (payload.createdAt > challenge.expiresAt) throw new Error('presentation createdAt is after challenge expiry')
+  return Object.freeze({ payload: Object.freeze(payload), digest: bytesToHex(presentationDigest(payload)) })
+}
+
+export function verifyAdmissionPresentation(
+  givenPresentation: AdmissionPresentation,
+  givenChallenge: AdmissionChallenge,
+  options: VerifyAdmissionPresentationOptions = {},
+): AdmissionPresentationVerification {
+  // A presentation comes from the applicant and can be anything. One that is
+  // not an object reads as one with nothing in it, and so fails every check
+  // below. The same goes for a challenge that was read back from storage.
+  const presentation = (givenPresentation !== null && typeof givenPresentation === 'object'
+    ? givenPresentation
+    : {}) as AdmissionPresentation
+  const challenge = (givenChallenge !== null && typeof givenChallenge === 'object'
+    ? givenChallenge
+    : {}) as AdmissionChallenge
+  const { errors, challengeIssuedAtValid, challengeExpiresAtValid } = checkAdmissionChallenge(challenge)
+  const presentationCreatedAtValid = isSafeUnix(presentation.createdAt)
+
   if (presentation.version !== 1) errors.push('presentation version must be 1')
   if (presentation.type !== ADMISSION_PRESENTATION_TYPE) {
     errors.push(`presentation type must be ${ADMISSION_PRESENTATION_TYPE}`)

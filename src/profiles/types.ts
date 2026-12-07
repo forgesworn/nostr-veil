@@ -267,3 +267,13 @@ export interface AnonymousAdmissionGate {
   createRequest(challenge: AdmissionChallenge, sessionPrivateKey: string, memberPrivateKey: string, now?: number): AnonymousAdmissionRequest
   admit(request: AnonymousAdmissionRequest, commit: CommitAnonymousAdmission, now?: number): Promise<AnonymousAdmissionDecision>
 }
+
+export interface AnonymousAdmissionGateWithPresentation extends AnonymousAdmissionGate {
+  /** Construct locally from the trusted roster, the device-signed presentation and the enrolment key. */
+  createRequestFromPresentation(
+    challenge: AdmissionChallenge,
+    presentation: AdmissionPresentation,
+    memberPrivateKey: string,
+    now?: number,
+  ): AnonymousAdmissionRequest
+}

@@ -1510,7 +1510,12 @@ then calls `verifyAdmissionRequest()` on the fetched objects.
 an operator-approved roster of 2 to 64 keys. Pin the same audience, period
 and roster on both sides. Store the challenge from `createChallenge()`
 before giving it to the client. The client calls `createRequest()` with its
-enrolment key and fresh session key. The verifier calls `admit()` and
+enrolment key and fresh session key. With an app-held session key, call
+`prepareAdmissionPresentation()` using the locally selected applicant
+pubkey and audience. Have the device sign the 32 bytes of the returned hex
+digest using BIP-340. Add the lowercase hex signature to the returned
+payload and pass it to `createRequestFromPresentation()` with the challenge
+and enrolment key. The verifier calls `admit()` and
 atomically consumes the challenge and grants access once per period-scoped
 key image and session key. The SQLite reference checks signed NIP-98 writes
 against the current grant, revocation, write delay and quota in each
