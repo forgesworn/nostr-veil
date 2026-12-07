@@ -119,6 +119,30 @@ test('starts the proof worker before timers run and clears pending status on fai
   await expect(page.getByRole('button', { name: /^continue$/i })).toHaveCount(0)
 })
 
+test('loads atlas pages and fonts from the atlas origin', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  for (const path of ['/use-cases/', '/use-cases/user-reputation-abuse-reporting/']) {
+    expect((await page.goto(path))?.ok()).toBe(true)
+
+    const externalHints = await page.locator('link[rel="preconnect"], link[rel="dns-prefetch"]')
+      .evaluateAll(links => links.map(link => (link as HTMLLinkElement).href)
+        .filter(href => new URL(href).origin !== location.origin))
+
+    const loadedFonts = await page.evaluate(async () => {
+      const faces = await Promise.all([
+        document.fonts.load('600 16px Inter'),
+        document.fonts.load('600 16px "JetBrains Mono"'),
+      ])
+      return faces.map(fonts => fonts.some(font => font.status === 'loaded'))
+    })
+
+    expect(traffic.requests).toEqual([])
+    expect(traffic.sockets).toEqual([])
+    expect(externalHints).toEqual([])
+    expect(loadedFonts).toEqual([true, true])
+  }
+})
+
 test('reviews local signed events before sending one to the relay', async ({ page }) => {
   const traffic = await observeExternalTraffic(page)
   const signer = await useSigner(page)
