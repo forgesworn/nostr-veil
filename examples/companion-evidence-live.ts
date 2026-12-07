@@ -4,14 +4,15 @@
  * The default dry run uses deterministic fixtures and is safe for CI:
  *   npm run test:companion-evidence
  *
- * Live mode exercises real fetch/WebSocket paths. Package gates may fail
- * closed unless a real provenance source and SBOM URL are supplied:
- *   npm run test:companion-evidence:live -- --sbom-url https://example.com/sbom.json
+ * Live mode exercises real fetch/WebSocket paths. To check only a package
+ * with a first-party NIP-VA release, supply a trusted pins file:
+ *   npm run test:companion-evidence:live -- --signed-release release/pins.json
  *
  * Refresh the public evidence file from the deterministic dry run:
  *   npm run test:companion-evidence -- --write docs/companion-evidence-checks.json
  */
 import { readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import {
@@ -21,6 +22,7 @@ import {
   collectListLabelerCompanionEvidence,
   collectNip05DomainCompanionEvidence,
   collectPackageReleaseCompanionEvidence,
+  resolvePackageReleaseCompanionEvidence,
 } from 'nostr-veil/profiles'
 import { signEvent } from 'nostr-veil'
 import type {
@@ -33,6 +35,7 @@ import type {
   NostrRelayWebSocketListener,
 } from 'nostr-veil/profiles'
 import type { SignedEvent } from 'nostr-veil'
+import { collectNpmReleaseAttestationEvidence } from './npm-release-attestation.js'
 
 declare const process: {
   argv: string[]
@@ -75,6 +78,17 @@ interface CompanionEvidenceReport {
   }
   useCases: CompanionEvidenceUseCaseReport[]
   version: 1
+}
+
+interface SignedReleasePins {
+  archiveSha256: string
+  filename: string
+  inventorySha256?: string
+  name: string
+  packageVersion: string
+  provenanceVersion: 1 | 2
+  publisher: string
+  source: { repository: string, tag: string, commit: string }
 }
 
 function optionValue(name: string): string | undefined {
@@ -311,14 +325,49 @@ async function packageEvidence(currentMode: ReportMode): Promise<CompanionEviden
         : { sbomUrl }),
     subject,
     verifyProvenance: packageVersion =>
-      currentMode === 'fixture-dry-run'
-        ? packageVersion.dist?.integrity === 'sha512-fixture'
-        : packageVersion.provenance ?? false,
+      currentMode === 'fixture-dry-run' && packageVersion.dist?.integrity === 'sha512-fixture',
   })
 
+  const missingControls = resolvePackageReleaseCompanionEvidence({
+    checkedAt, packageVersion: { name, version }, subject,
+  })
   return useCaseReport('release-package-maintainer-reputation', subject, evidence, {
     collectorReturnedAllEvidence: evidence.length === 3,
-    failClosedWhenControlsMissing: currentMode === 'fixture-dry-run' || evidence.some(item => item.status === 'fail'),
+    failClosedWhenControlsMissing: missingControls.every(item => item.status === 'fail'),
+  })
+}
+
+async function signedPackageEvidence(pinsPath: string): Promise<CompanionEvidenceUseCaseReport> {
+  const pins = JSON.parse(await readFile(pinsPath, 'utf8')) as SignedReleasePins
+  if (pins === null || typeof pins.filename !== 'string' || !/^[A-Za-z0-9_.+-]+\.tgz$/u.test(pins.filename)) {
+    throw new Error('Supply a trusted pins file with the release tarball filename')
+  }
+  const directory = dirname(pinsPath)
+  const inventoryFilename = pins.filename.replace(/\.tgz$/u, '.cdx.json')
+  const [artefact, record, inventoryBytes] = await Promise.all([
+    readFile(join(directory, pins.filename)),
+    readFile(join(directory, 'npm-release-attestation.json'), 'utf8'),
+    readFile(join(directory, inventoryFilename)),
+  ])
+  const { repository, tag, commit } = pins.source
+  const evidence = await collectNpmReleaseAttestationEvidence({
+    repository,
+    tag,
+    commit,
+    assetName: pins.filename,
+    packageName: pins.name,
+    packageVersion: pins.packageVersion,
+    sha256: pins.archiveSha256,
+    artefact,
+    attestation: JSON.parse(record),
+    trustedPublisher: pins.publisher,
+    checkedAt,
+    inventory: { filename: inventoryFilename, bytes: inventoryBytes },
+    inventorySha256: pins.inventorySha256,
+    provenanceVersion: pins.provenanceVersion,
+  })
+  return useCaseReport('release-package-maintainer-reputation', evidence[0].subject, evidence, {
+    collectorReturnedAllEvidence: evidence.length === 4,
   })
 }
 
@@ -395,17 +444,22 @@ async function listEvidence(currentMode: ReportMode, relay: string): Promise<Com
 async function buildReport(): Promise<CompanionEvidenceReport> {
   const currentMode = mode()
   const relay = relayUrl()
-  const useCases = [
-    await packageEvidence(currentMode),
-    await nip05Evidence(currentMode),
-    await listEvidence(currentMode, relay),
-  ]
+  const pinsPath = optionValue('--signed-release')
+  if ((pinsPath !== undefined || hasFlag('--signed-release'))
+    && (currentMode !== 'live' || !pinsPath || pinsPath.startsWith('--'))) {
+    throw new Error('Use --live --signed-release with a path to trusted release pins')
+  }
+  const useCases = pinsPath !== undefined
+    ? [await signedPackageEvidence(pinsPath)]
+    : [await packageEvidence(currentMode), await nip05Evidence(currentMode), await listEvidence(currentMode, relay)]
 
   return {
     checkedAt: new Date(checkedAt * 1000).toISOString(),
-    command: currentMode === 'fixture-dry-run'
-      ? 'npm run test:companion-evidence'
-      : 'npm run test:companion-evidence:live',
+    command: pinsPath !== undefined
+      ? 'npm run test:companion-evidence:live -- --signed-release <pins.json>'
+      : currentMode === 'fixture-dry-run'
+        ? 'npm run test:companion-evidence'
+        : 'npm run test:companion-evidence:live',
     mode: currentMode,
     relay,
     summary: {

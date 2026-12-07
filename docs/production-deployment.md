@@ -113,9 +113,8 @@ policy, so missing, failed, stale, or wrong-subject observations produce stable
 Run `npm run test:companion-evidence` to exercise the collector path with
 deterministic fixtures. Run `npm run test:companion-evidence:live` when you
 want the same harness to use live npm, OSV, NIP-05, HTTPS, and relay I/O.
-The live harness reads provenance metadata advertised by npm and needs a real
-SBOM URL to pass the SBOM check. A signed deployment policy can require the
-first-party NIP-VA release record described below.
+The package-only mode below verifies the first-party release signature,
+registry integrity, inventory and OSV evidence against the release pins.
 
 ### GitHub release artefact evidence
 
@@ -241,7 +240,26 @@ to the policy's canonical package digest subject for those pins. Include
 companion evidence along with the SBOM and vulnerability checks the policy
 requires.
 
-### Verify npm build provenance
+### Verify a ForgeSworn package release
+
+Save the npm tarball, `npm-release-attestation.json` and the CycloneDX
+inventory beside a trusted `pins.json`. The pins supply `publisher`, `name`,
+`packageVersion`, `filename`, `archiveSha256`, `provenanceVersion` and
+`source` with `repository`, `tag` and `commit`. For a version 1 record,
+include the independently pinned `inventorySha256`. A version 2 signature
+binds the inventory bytes.
+
+```sh
+npm run test:companion-evidence:live -- --signed-release release/pins.json
+```
+
+The check uses the first-party NIP-VA verifier, compares the npm registry's
+SHA-512 integrity to the same tarball, verifies the pinned inventory and
+queries OSV for the package version. Every result is bound to the canonical
+package digest subject. The same example helper returns the evidence for a
+signed deployment policy. [Companion evidence helper](../examples/npm-release-attestation.ts)
+
+### Verify a supplied Sigstore build record
 
 The build provenance example supplies the collector's `verifyProvenance`
 callback for tagged GitHub Actions releases.
