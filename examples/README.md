@@ -38,7 +38,10 @@ deployment API, not only the low-level proof verifier.
 `createCircleManifest()`, `createDeploymentPolicy()`,
 `createSignedDeploymentBundle()`, and `verifyProductionDeployment()`: package
 release reputation, relay preference, NIP-05/domain trust, federated moderation
-review, list/labeler selection, and relay/community admission. The recipes run
+review, list/labeler selection, and relay/community admission. The package
+release recipe requires a synthetic NIP-VA signature and checks the registry
+integrity, signed inventory and advisory evidence against one tarball digest.
+The recipes run
 `validateUseCaseProfileDefinition()` before building each deployment policy, so
 custom profile mistakes are caught before a score drives automation. The recipes
 use stable issue codes for audit/error handling. Production apps can pass those codes to

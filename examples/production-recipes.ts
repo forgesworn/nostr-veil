@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import {
+  aggregateIdentifierContributions,
+  contributeIdentifierAssertion,
+  createTrustCircle,
   describeNip85Kind,
   signEvent,
 } from 'nostr-veil'
@@ -15,14 +19,13 @@ import {
   VERIFIER_ISSUER_LEGITIMACY_PROFILE,
   type UseCaseProfile,
   canonicalNip05Subject,
-  canonicalNpmPackageSubject,
+  canonicalPackageDigestSubject,
   createProductionDecisionReport,
   createCircleManifest,
   createDeploymentPolicy,
   createSignedDeploymentBundle,
   collectListLabelerCompanionEvidence,
   collectNip05DomainCompanionEvidence,
-  collectPackageReleaseCompanionEvidence,
   listLabelerCompanionEvidenceRequirements,
   nip05DomainCompanionEvidenceRequirements,
   packageReleaseCompanionEvidenceRequirements,
@@ -30,14 +33,18 @@ import {
   verifyProductionDeployment,
 } from 'nostr-veil/profiles'
 import type { CompanionEvidence, EvidenceFetch, EvidenceFetchResponse } from 'nostr-veil/profiles'
+import {
+  collectNpmReleaseAttestationEvidence,
+  createNpmReleaseAttestation,
+  NIP_VA_RELEASE_PROVENANCE_ID,
+} from './npm-release-attestation.js'
 import { assertion as listLabelerAssertion } from './use-cases/list-labeler-moderation-list-reputation.js'
 import { assertion as nip05Assertion } from './use-cases/nip05-domain-service-provider-trust.js'
-import { assertion as packageAssertion } from './use-cases/release-package-maintainer-reputation.js'
 import { assertion as relayAdmissionAssertion } from './use-cases/relay-community-admission.js'
 import { assertion as relayReputationAssertion } from './use-cases/relay-service-reputation.js'
 import { assertion as verifierLegitimacyAssertion } from './use-cases/verifier-issuer-legitimacy.js'
 import { events as moderationEvents } from './use-cases/federated-moderation.js'
-import { keys } from './use-cases/_shared.js'
+import { defaultMembers, externalProfileKind, keys, memberIndex, proofVersion, withCreatedAt } from './use-cases/_shared.js'
 
 interface RecipeResult {
   action: string
@@ -185,30 +192,64 @@ function recipeDiagnostics(result: ReturnType<typeof verifyWithSignedBundle>) {
 
 async function packageReleaseGate(): Promise<RecipeResult> {
   const profileWarnings = profileDefinitionWarnings(RELEASE_PACKAGE_MAINTAINER_REPUTATION_PROFILE)
-  const subject = canonicalNpmPackageSubject('nostr-veil', '0.14.0')
-  const fetch = fixtureFetch({
-    'https://registry.npmjs.org/nostr-veil': jsonResponse({
-      versions: {
-        '0.14.0': {
-          dist: { integrity: 'sha512-demo-provenance' },
-          name: 'nostr-veil',
-          version: '0.14.0',
+  const artefact = new TextEncoder().encode('Release archive fixture')
+  const release = {
+    artefact,
+    assetName: 'review-fixture-1.0.0.tgz',
+    commit: 'ab'.repeat(20),
+    packageName: 'review-fixture',
+    packageVersion: '1.0.0',
+    repository: 'example/review-fixture',
+    sha256: createHash('sha256').update(artefact).digest('hex'),
+    tag: 'v1.0.0',
+  }
+  const { packageName, packageVersion, sha256 } = release
+  const subject = canonicalPackageDigestSubject('npm', packageName, packageVersion, 'sha256', sha256)
+  const circle = createTrustCircle(defaultMembers.map(member => member.pub))
+  const contributions = defaultMembers.map((reviewer, index) => contributeIdentifierAssertion(
+    circle, subject, externalProfileKind, { rank: 86 + index },
+    reviewer.priv, memberIndex(circle, reviewer.pub), { proofVersion },
+  ))
+  const assertion = withCreatedAt(aggregateIdentifierContributions(
+    circle, subject, externalProfileKind, contributions, { proofVersion },
+  ))
+  const now = assertion.created_at
+  const inventory = {
+    filename: 'review-fixture-1.0.0.cdx.json',
+    bytes: new TextEncoder().encode(JSON.stringify({
+      bomFormat: 'CycloneDX',
+      metadata: {
+        component: {
+          name: packageName, version: packageVersion,
+          hashes: [{ alg: 'SHA-256', content: sha256 }],
         },
       },
-    }),
-    'https://evidence.example.com/nostr-veil-0.14.0.spdx.json': jsonResponse({
-      spdxVersion: 'SPDX-2.3',
-      name: 'nostr-veil',
-      versionInfo: '0.14.0',
+    })),
+  }
+  const releaseSigner = '66'.repeat(32)
+  const trustedPublisher = bytesToHex(schnorr.getPublicKey(hexToBytes(releaseSigner)))
+  const attestation = signEvent(createNpmReleaseAttestation({ ...release, sbom: inventory }, now), releaseSigner)
+  const fetch = fixtureFetch({
+    [`https://registry.npmjs.org/${packageName}`]: jsonResponse({
+      versions: {
+        [packageVersion]: {
+          dist: { integrity: `sha512-${createHash('sha512').update(artefact).digest('base64')}` },
+          name: packageName,
+          version: packageVersion,
+        },
+      },
     }),
     'https://api.osv.dev/v1/query': jsonResponse({ vulns: [] }),
   })
   const policy = createDeploymentPolicy(RELEASE_PACKAGE_MAINTAINER_REPUTATION_PROFILE, {
     circleManifests: [
-      manifestFor(packageAssertion, RELEASE_PACKAGE_MAINTAINER_REPUTATION_PROFILE.id, 'Package reviewers', 'Release safety review'),
+      manifestFor(assertion, RELEASE_PACKAGE_MAINTAINER_REPUTATION_PROFILE.id, 'Package reviewers', 'Release safety review'),
     ],
-    now: packageAssertion.created_at ?? 0,
-    companionEvidence: packageReleaseCompanionEvidenceRequirements(subject, { maxAgeSeconds: 300 }),
+    now,
+    companionEvidence: [
+      { id: NIP_VA_RELEASE_PROVENANCE_ID, expectedSubject: subject, maxAgeSeconds: 300 },
+      ...packageReleaseCompanionEvidenceRequirements(subject, { maxAgeSeconds: 300 }),
+    ],
     expectedSubject: subject,
     metricPolicies: {
       rank: { required: true, min: 0, max: 100, integer: true },
@@ -217,15 +258,11 @@ async function packageReleaseGate(): Promise<RecipeResult> {
     acceptedPublishers: [RELAY_PUBLISHER],
     requireNostrSignature: true,
   })
-  const companionEvidence = await collectPackageReleaseCompanionEvidence({
-    checkedAt: packageAssertion.created_at ?? 0,
-    fetch,
-    osv: true,
-    sbomUrl: 'https://evidence.example.com/nostr-veil-0.14.0.spdx.json',
-    subject,
-    verifyProvenance: packageVersion => packageVersion.dist?.integrity === 'sha512-demo-provenance',
+  const companionEvidence = await collectNpmReleaseAttestationEvidence({
+    ...release, attestation, checkedAt: now, fetch, inventory, provenanceVersion: 2,
+    trustedPublisher,
   })
-  const result = verifyWithSignedBundle(packageAssertion, policy, companionEvidence)
+  const result = verifyWithSignedBundle(assertion, policy, companionEvidence)
   const rank = result.valid ? firstMetric(result.deployment.metrics, 'rank') : 0
 
   return {

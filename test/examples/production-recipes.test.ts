@@ -16,7 +16,7 @@ describe('production recipes', () => {
 
     expect(output).toContain('package-release-gate: valid=yes')
     expect(output).toContain('action=surface-reviewed-release')
-    expect(output).toContain('evidence=npm-provenance,sbom,vulnerability-feed')
+    expect(output).toMatch(/^package-release-gate: .* evidence=nip-va-release-provenance,npm-provenance,sbom,vulnerability-feed profileWarnings=0$/m)
     expect(output).toContain('nip05-domain-warning: valid=yes')
     expect(output).toContain('action=show-provider-trust-signal')
     expect(output).toContain('evidence=nip05-resolution,https-probe,dns-owner-check')
