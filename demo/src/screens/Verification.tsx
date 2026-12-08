@@ -12,6 +12,8 @@ import { CONTRIBUTOR_COUNT, type useVeilFlow } from '../hooks/useVeilFlow.js'
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
 
+const VERIFY_TIMEOUT_MS = 10_000
+
 const verificationChecks = [
   'Read the member public keys from the veil-ring tag',
   'Read the anonymous signatures from the veil-sig tags',
@@ -48,19 +50,28 @@ export function Verification({ flow }: Props) {
   const [signedAssertion, setSignedAssertion] = useState<SignedEvent>()
   const [savedAttestation, setSavedAttestation] = useState(false)
   const [verificationError, setVerificationError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
     let worker: Worker | undefined
+    let timeout: number | undefined
 
-    const fail = () => {
+    const stop = () => {
+      if (!active) return false
+      active = false
+      window.clearTimeout(timeout)
       worker?.terminate()
-      if (active) setVerificationError('The walkthrough could not verify this proof.')
+      return true
     }
 
+    const fail = (message: string) => {
+      if (stop()) setVerificationError(message)
+    }
+    const handleWorkerError = () => fail('The walkthrough could not verify this proof.')
+
     const receiveProof = ({ data: verification }: MessageEvent<ProofVerification>) => {
-      worker?.terminate()
-      if (!active) return
+      if (!stop()) return
       setResult(verification)
       flow.setProofResult(verification)
 
@@ -91,8 +102,9 @@ export function Verification({ flow }: Props) {
         const circle = createTrustCircle(journalists.map(journalist => journalist.publicKey))
         worker = new Worker(new URL('../verify-worker.ts', import.meta.url), { type: 'module' })
         worker.onmessage = receiveProof
-        worker.onerror = fail
-        worker.onmessageerror = fail
+        worker.onerror = handleWorkerError
+        worker.onmessageerror = handleWorkerError
+        timeout = window.setTimeout(() => fail('Proof verification timed out.'), VERIFY_TIMEOUT_MS)
         addLogEntry({
           kind: 30382, subject: '', anonymous: false,
           timestamp: Math.floor(Date.now() / 1000),
@@ -100,16 +112,13 @@ export function Verification({ flow }: Props) {
         })
         worker.postMessage({ event, circleId: circle.circleId, maxSignatureWork: circle.members.length * CONTRIBUTOR_COUNT })
       } catch {
-        fail()
+        handleWorkerError()
       }
     })
 
-    return () => {
-      active = false
-      worker?.terminate()
-    }
+    return () => { stop() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [attempt])
 
   async function signAssertion() {
     const nostr = window.nostr
@@ -229,7 +238,30 @@ export function Verification({ flow }: Props) {
           )}
           {savedAttestation && <p role="status">Verifier attestation saved in this session.</p>}
           {signingError && <p role="alert" style={{ color: '#f87171' }}>{signingError}</p>}
-          {verificationError && <p role="alert" style={{ color: '#f87171' }}>{verificationError}</p>}
+          {verificationError && (
+            <>
+              <p role="alert" style={{ color: '#f87171' }}>{verificationError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setVerificationError('')
+                  setAttempt(current => current + 1)
+                }}
+                style={{
+                  padding: '0.7rem 2rem',
+                  background: '#7b68ee',
+                  border: '1px solid #7b68ee',
+                  color: '#08080d',
+                  fontFamily: 'inherit',
+                  fontSize: '0.8rem',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                Retry verification
+              </button>
+            </>
+          )}
         </div>
 
         <div style={{ minWidth: 0 }}>

@@ -119,6 +119,47 @@ test('starts the proof worker before timers run and clears pending status on fai
   await expect(page.getByRole('button', { name: /^continue$/i })).toHaveCount(0)
 })
 
+test('retries a proof after a stalled worker is stopped', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  let workerRequests = 0
+  await page.route('**/verify-worker-*.js', async route => {
+    workerRequests++
+    if (workerRequests === 1) {
+      await route.fulfill({ contentType: 'text/javascript', body: 'self.onmessage = () => {}' })
+    } else {
+      await route.continue()
+    }
+  })
+
+  await page.clock.install()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start demo' }).click()
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await submitScores(page)
+
+  const workerStarted = page.waitForEvent('worker')
+  await page.getByRole('button', { name: /^verify$/i }).click()
+  await workerStarted
+  const pending = page.getByRole('status').filter({ hasText: 'Verifying the proof' })
+  await expect(pending).toBeVisible()
+  await page.clock.fastForward(15_000)
+
+  await expect(page.getByRole('alert')).toHaveText('Proof verification timed out.')
+  await expect(pending).toHaveCount(0)
+  await expect.poll(() => page.workers().length).toBe(0)
+  await page.getByRole('button', { name: 'Retry verification' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Ring signature proof verified' })).toBeVisible()
+  expect(workerRequests).toBe(2)
+
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await page.getByRole('button', { name: 'Reveal identity' }).click()
+  await page.getByRole('button', { name: 'Recap' }).click()
+  await expect(page.getByText('4 events in this session')).toBeVisible()
+  expect(traffic.requests).toEqual([])
+  expect(traffic.sockets).toEqual([])
+})
+
 test('loads atlas pages and fonts from the atlas origin', async ({ page }) => {
   const traffic = await observeExternalTraffic(page)
   for (const path of ['/use-cases/', '/use-cases/user-reputation-abuse-reporting/']) {
