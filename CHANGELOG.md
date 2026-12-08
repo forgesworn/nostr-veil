@@ -1,3 +1,11 @@
+## 0.70.1 (2026-12-08)
+
+### Bug Fixes
+
+- recover stalled demo proof verification
+
+
+
 ## 0.70.0 (2026-12-08)
 
 ### Features
