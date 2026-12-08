@@ -98,7 +98,54 @@ describe('nostr-veil verify --aggregate', () => {
   })
 })
 
-// Both options make the check stricter. An argument the command dropped in
+describe('nostr-veil verify --max-signature-work', () => {
+  const assertion = published('median')
+
+  it('accepts a proof at the limit alongside the kind and aggregate checks', () => {
+    const { status, result } = cli('verify', '--max-signature-work=9', assertion, '--kind', '30382', '--aggregate', 'median')
+
+    expect(status).toBe(0)
+    expect(result.valid).toBe(true)
+    expect(result.distinctSigners).toBe(3)
+  })
+
+  it('refuses work above the limit before counting signatures, including a limit of zero', () => {
+    for (const limit of ['8', '0']) {
+      const { status, result } = cli('verify', assertion, '--max-signature-work', limit)
+
+      expect(status).toBe(0)
+      expect(result.valid).toBe(false)
+      expect(result.distinctSigners).toBe(0)
+      expect(result.errors).toEqual([`Proof signature work 9 exceeds the limit of ${limit}`])
+    }
+  })
+
+  it('refuses a limit that is not a non-negative integer in the safe range', () => {
+    for (const limit of ['', ' ', '-1', '9.5', '0x09', '9e0', 'Infinity', '9007199254740992']) {
+      const { status, stderr, stdout } = cli('verify', assertion, '--max-signature-work', limit)
+
+      expect(status, limit).toBe(1)
+      expect(stderr, limit).toContain('Error: --max-signature-work must be a non-negative integer')
+      expect(stdout, limit).toBe('')
+    }
+  })
+
+  it('refuses missing and duplicate limits', () => {
+    const missing = cli('verify', assertion, '--max-signature-work')
+    const duplicate = cli('verify', assertion, '--max-signature-work=9', '--max-signature-work', '8')
+
+    expect(missing.status).toBe(1)
+    expect(missing.stderr).toContain('Error: --max-signature-work requires a value')
+    expect(duplicate.status).toBe(1)
+    expect(duplicate.stderr).toContain('Error: --max-signature-work given more than once')
+  })
+
+  it('lists the limit in the usage text', () => {
+    expect(cli('--help').stdout).toContain('[--max-signature-work n]')
+  })
+})
+
+// These options make the check stricter. An argument the command dropped in
 // silence would let the proof verify without the check the caller asked for.
 describe('nostr-veil verify arguments', () => {
   const asMax = published('max')

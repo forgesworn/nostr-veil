@@ -22,14 +22,15 @@ Usage:
   nostr-veil assert address <address> [--json metrics]     Build kind 30384 addressable assertion
   nostr-veil assert identifier <id> <k-tag> [--json metrics]  Build kind 30385 identifier assertion
   nostr-veil provider-declare [--json entries]             Build kind 10040 provider declaration
-  nostr-veil verify <event-json> [--kind n] [--aggregate fn]
+  nostr-veil verify <event-json> [--kind n] [--aggregate fn] [--max-signature-work n]
                                                            Verify veil ring proof, print result
                                                            (--kind binds the expected NIP-85 kind; recommended
                                                             for v1 proofs, which are not kind-bound.
                                                             --aggregate requires that aggregate function: median,
                                                             mean, sum, min or max. The publisher chooses it and
                                                             the circle does not sign it, so without the flag the
-                                                            same signatures also verify as a max or a min)
+                                                            same signatures also verify as a max or a min.
+                                                            --max-signature-work caps ring size times signature count)
   nostr-veil complete-admission <gate.json> <signed-device-request.json>
                                                            Read the enrolment key from stdin and print the completed proof
   nostr-veil --help                                        Show this message
@@ -115,11 +116,27 @@ function cmdProviderDeclare(args) {
   console.log(JSON.stringify(signed, null, 2))
 }
 
-const VERIFY_OPTIONS = new Set(['--kind', '--aggregate'])
+const VERIFY_OPTIONS = new Set(['--kind', '--aggregate', '--max-signature-work'])
+
+function readVerifyInteger(options, name) {
+  if (!options.has(name)) return undefined
+  const value = options.get(name)
+  if (value === undefined) {
+    console.error(`Error: ${name} requires a value`)
+    process.exit(1)
+  }
+  // Decimal digits only: Number() also reads '', ' ', '0x10' and '3e4' as integers
+  const parsed = Number(value)
+  if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(parsed)) {
+    console.error(`Error: ${name} must be a non-negative integer`)
+    process.exit(1)
+  }
+  return parsed
+}
 
 /**
  * Split verify's arguments into the event JSON and its options. Every argument
- * has to be accounted for: both options make the check stricter, so one that
+ * has to be accounted for: these options make the check stricter, so one that
  * was mistyped and dropped in silence would let the proof verify without the
  * check the caller asked for. An option is `--name value` or `--name=value`,
  * before or after the event.
@@ -153,20 +170,7 @@ function parseVerifyArgs(args) {
     process.exit(1)
   }
 
-  let expectedKind
-  if (options.has('--kind')) {
-    const value = options.get('--kind')
-    if (value === undefined) {
-      console.error('Error: --kind requires a value')
-      process.exit(1)
-    }
-    // Decimal digits only: Number() also reads '', ' ', '0x10' and '3e4' as integers
-    if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(Number(value))) {
-      console.error('Error: --kind must be a non-negative integer')
-      process.exit(1)
-    }
-    expectedKind = Number(value)
-  }
+  const expectedKind = readVerifyInteger(options, '--kind')
 
   let requireAggregate
   if (options.has('--aggregate')) {
@@ -179,11 +183,12 @@ function parseVerifyArgs(args) {
     requireAggregate = name
   }
 
-  return { eventJson: positionals[0], expectedKind, requireAggregate }
+  const maxSignatureWork = readVerifyInteger(options, '--max-signature-work')
+  return { eventJson: positionals[0], expectedKind, requireAggregate, maxSignatureWork }
 }
 
 function cmdVerify(args) {
-  const { eventJson, expectedKind, requireAggregate } = parseVerifyArgs(args)
+  const { eventJson, expectedKind, requireAggregate, maxSignatureWork } = parseVerifyArgs(args)
   if (!eventJson) {
     console.error('Error: verify requires <event-json>')
     process.exit(1)
@@ -203,8 +208,9 @@ function cmdVerify(args) {
   const options = {
     ...(expectedKind === undefined ? {} : { expectedKind }),
     ...(requireAggregate === undefined ? {} : { requireAggregate }),
+    ...(maxSignatureWork === undefined ? {} : { limits: { maxSignatureWork } }),
   }
-  // With neither flag the call is the same bare verifyProof(event) as before
+  // With no options the call is the same bare verifyProof(event) as before
   const result = verifyProof(event, Object.keys(options).length === 0 ? undefined : options)
   console.log(JSON.stringify(result, null, 2))
 }
