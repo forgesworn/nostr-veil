@@ -1,3 +1,26 @@
+## 0.70.0 (2026-12-08)
+
+### Features
+
+- expose the signature work limit in the CLI
+- complete device admission with the Veil CLI
+- support device-signed anonymous admission
+- bound proof verification signature work
+- sign Anvil attestations from the Mac Keychain
+- bind runtime SBOMs to first-party npm release attestations
+
+### Bug Fixes
+
+- require first-party provenance in the production recipe
+- exercise ForgeSworn provenance in the live release check
+- serve atlas fonts from the atlas origin
+- publish the verified NIP-VA release key
+- show live proof verification progress
+- keep the generated atlas in sync with its source
+- reuse the prepared inventory on release retries
+
+
+
 ## 0.69.1 (2026-12-06)
 
 ### Bug Fixes
