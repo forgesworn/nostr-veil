@@ -113,9 +113,8 @@ policy, so missing, failed, stale, or wrong-subject observations produce stable
 Run `npm run test:companion-evidence` to exercise the collector path with
 deterministic fixtures. Run `npm run test:companion-evidence:live` when you
 want the same harness to use live npm, OSV, NIP-05, HTTPS, and relay I/O.
-The live harness reads provenance metadata advertised by npm and needs a real
-SBOM URL to pass the SBOM check. A signed deployment policy can require the
-first-party NIP-VA release record described below.
+The package-only mode below verifies the first-party release signature,
+registry integrity, inventory and OSV evidence against the release pins.
 
 ### GitHub release artefact evidence
 
@@ -175,6 +174,18 @@ The signed record binds the package name, version, size and digest to the Git
 repository, release tag and commit. GitHub carries the record as the
 `npm-release-attestation.json` release asset. [Release workflow](../.github/workflows/release.yml) · [NIP-VA specification](https://github.com/forgesworn/nostr-attestations/blob/main/NIP-VA.md)
 
+The release evidence job reads Anvil's verified tarball and the lockfile from
+the exact tag. It prepares a CycloneDX SBOM of the locked runtime dependency
+versions and queries OSV for those versions and the release itself. The
+`npm-release-evidence-<attempt>` workflow artefact holds the SBOM and the dated
+feed results. npm consumers can resolve newer versions within the published
+ranges, so check the lockfile of an actual deployment as well.
+
+Pass the prepared SBOM to the signer when issuing a version 2 release record.
+It signs the filename, digest and size of the SBOM alongside the tarball and
+source. Verify by downloading both artefacts. Supply only the tarball for
+legacy version 1 records. [Evidence preparation](../examples/anvil-release-evidence.ts)
+
 To enable the signing job, set the repository variable `NOSTR_RELEASE_PUBKEY`
 to the dedicated release public key in lowercase hex. In the
 `release-attestation` GitHub environment, set the secret
@@ -184,9 +195,23 @@ record and keeps that asset. For a key held outside CI, build the same
 unsigned record with `createNpmReleaseAttestation()` and pass it to the
 release signer. [Attestation builder and verifier](../examples/npm-release-attestation.ts)
 
-Pin the release public key and expected package and source identifiers in
-the verifier's trusted configuration. Supply the tarball bytes the application
-will use and the signed JSON record to the verifier.
+For a Mac-held generic-password entry, set `NOSTR_RELEASE_KEYCHAIN_SERVICE` to
+its service name and `NOSTR_RELEASE_PUBKEY` to the trusted public key. The
+entry's account is the release repository, such as `forgesworn/nostr-veil`.
+Run `examples/anvil-release-attestation.ts` with the downloaded Anvil artefact,
+the release pins and the prepared SBOM path. The signing process reads the key
+directly from the Keychain. A rerun over an existing record verifies the record
+using the public pin.
+
+When rotating release keys, keep the original public pin for previously
+verified release tags. Record the new pin and its first accepted tag in the
+consumer's trusted configuration.
+
+After verifying the files it reads back from GitHub, the signing job adds the
+publisher's public key and source revision to the release notes. Pin that key
+and the expected package and source identifiers in the verifier's trusted
+configuration. Supply the tarball bytes the application will use and the signed
+JSON record to the verifier.
 
 ```ts
 import { readFile } from 'node:fs/promises'
@@ -215,7 +240,26 @@ to the policy's canonical package digest subject for those pins. Include
 companion evidence along with the SBOM and vulnerability checks the policy
 requires.
 
-### Verify npm build provenance
+### Verify a ForgeSworn package release
+
+Save the npm tarball, `npm-release-attestation.json` and the CycloneDX
+inventory beside a trusted `pins.json`. The pins supply `publisher`, `name`,
+`packageVersion`, `filename`, `archiveSha256`, `provenanceVersion` and
+`source` with `repository`, `tag` and `commit`. For a version 1 record,
+include the independently pinned `inventorySha256`. A version 2 signature
+binds the inventory bytes.
+
+```sh
+npm run test:companion-evidence:live -- --signed-release release/pins.json
+```
+
+The check uses the first-party NIP-VA verifier, compares the npm registry's
+SHA-512 integrity to the same tarball, verifies the pinned inventory and
+queries OSV for the package version. Every result is bound to the canonical
+package digest subject. The same example helper returns the evidence for a
+signed deployment policy. [Companion evidence helper](../examples/npm-release-attestation.ts)
+
+### Verify a supplied Sigstore build record
 
 The build provenance example supplies the collector's `verifyProvenance`
 callback for tagged GitHub Actions releases.
@@ -437,6 +481,19 @@ A production verifier should reject, or move to manual review, when:
   by a pubkey that does not match the vouched applicant.
 
 ## Operational controls
+
+Bound the size of incoming events at your transport and choose a signature
+verification budget for the devices that consume them. Pass
+`limits.maxSignatureWork` to your verifier to bound ring members times
+signature tags per proof. Use a worker for interactive browser verification
+and bound concurrent requests or batches at the application boundary.
+
+On a Pixel 10 Pro XL running Vanadium, three valid proof runs per size gave
+median worker round-trip times of 127 ms for 5 members and 3 signers,
+1.7 seconds for 25 members and 10 signers, and 4.4 seconds for 25 members and
+25 signers. The respective JSON event sizes were 4,407, 27,676 and 65,791 bytes.
+Measure your expected proof sizes on the slowest supported device before
+choosing the limit.
 
 These checks do not replace governance. Keep a separate policy for circle
 admission, rotation, revocation, evidence handling, appeals, and incident

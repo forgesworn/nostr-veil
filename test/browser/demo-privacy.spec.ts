@@ -72,14 +72,76 @@ async function useSigner(page: Page) {
   return { publicKeyRequests, signRequests }
 }
 
-async function reachVerification(page: Page) {
+async function submitScores(page: Page) {
   await page.getByRole('button', { name: /select journalist/i }).first().press('Enter')
   await page.getByRole('button', { name: 'Join the circle' }).click()
   await page.getByRole('slider', { name: 'Credibility score' }).fill('84')
   await page.getByRole('button', { name: 'Submit scores' }).click()
+}
+
+async function reachVerification(page: Page) {
+  await submitScores(page)
   await page.getByRole('button', { name: /^verify$/i }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Ring signature proof verified' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^continue$/i })).toBeVisible()
 }
+
+test('starts the proof worker before timers run and clears pending status on failure', async ({ page }) => {
+  await observeExternalTraffic(page)
+  let workerRequested = false
+  let releaseWorker = () => {}
+  const holdWorker = new Promise<void>(resolve => { releaseWorker = resolve })
+  await page.route('**/verify-worker-*.js', async route => {
+    workerRequested = true
+    await holdWorker
+    await route.abort()
+  })
+
+  await page.clock.install()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start demo' }).click()
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await submitScores(page)
+  const verify = page.getByRole('button', { name: /^verify$/i })
+  await expect(verify).toBeVisible()
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+  const pending = page.getByRole('status').filter({ hasText: 'Verifying the proof' })
+  try {
+    await verify.press('Enter')
+    await expect.poll(() => workerRequested, { timeout: 2000 }).toBe(true)
+    await expect(pending).toBeVisible()
+  } finally {
+    releaseWorker()
+    await page.clock.resume()
+  }
+  await expect(page.getByRole('alert')).toHaveText('The walkthrough could not verify this proof.')
+  await expect(pending).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^continue$/i })).toHaveCount(0)
+})
+
+test('loads atlas pages and fonts from the atlas origin', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  for (const path of ['/use-cases/', '/use-cases/user-reputation-abuse-reporting/']) {
+    expect((await page.goto(path))?.ok()).toBe(true)
+
+    const externalHints = await page.locator('link[rel="preconnect"], link[rel="dns-prefetch"]')
+      .evaluateAll(links => links.map(link => (link as HTMLLinkElement).href)
+        .filter(href => new URL(href).origin !== location.origin))
+
+    const loadedFonts = await page.evaluate(async () => {
+      const faces = await Promise.all([
+        document.fonts.load('600 16px Inter'),
+        document.fonts.load('600 16px "JetBrains Mono"'),
+      ])
+      return faces.map(fonts => fonts.some(font => font.status === 'loaded'))
+    })
+
+    expect(traffic.requests).toEqual([])
+    expect(traffic.sockets).toEqual([])
+    expect(externalHints).toEqual([])
+    expect(loadedFonts).toEqual([true, true])
+  }
+})
 
 test('reviews local signed events before sending one to the relay', async ({ page }) => {
   const traffic = await observeExternalTraffic(page)

@@ -210,6 +210,15 @@ describe('the production report', () => {
     for (const id of EVENT_READ_CONTROLS) expect(status[id][0]).toBe('pass')
   })
 
+  it('rejects an otherwise valid signed proof when the deployment budget is too small', () => {
+    const { production, status } = controls(assertion, { limits: { maxSignatureWork: 2 } })
+
+    expect(production.decision).toBe('reject')
+    expect(codes(production)).toContain('proof.invalid')
+    expect(status['proof-threshold'][0]).toBe('fail')
+    expect(status['event-signatures'][0]).toBe('pass')
+  })
+
   it.each([
     ['too many tags', withTags(1_201)],
     ['a tag name too long', { ...assertion, tags: [...assertion.tags, ['n'.repeat(65), '1']] }],

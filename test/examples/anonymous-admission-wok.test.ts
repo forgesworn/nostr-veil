@@ -7,29 +7,43 @@ import { join } from 'node:path'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { describe, expect, it, vi } from 'vitest'
-import { createAnonymousAdmissionGate, signEvent } from '../../src/index.js'
-import type { AdmissionChallenge, AnonymousAdmissionGate } from '../../src/profiles/index.js'
+import { createAnonymousAdmissionGate, prepareAdmissionPresentation, signEvent } from '../../src/index.js'
+import type { AdmissionChallenge, AnonymousAdmissionGateWithPresentation } from '../../src/profiles/index.js'
 
 const memberKey = '31'.repeat(32)
-const sessionKey = '41'.repeat(32)
-const outsiderKey = '42'.repeat(32)
 const roomId = 'ab'.repeat(32)
 const pubkey = (key: string) => bytesToHex(schnorr.getPublicKey(hexToBytes(key)))
 const inviterPubkey = pubkey('51'.repeat(32))
 const roster = [memberKey, '32'.repeat(32), '33'.repeat(32)].map(pubkey)
 const unixSeconds = () => Math.floor(Date.now() / 1000)
 
+function device(key: string) {
+  return {
+    pubkey: pubkey(key),
+    signDigest: (digest: string) => bytesToHex(schnorr.sign(hexToBytes(digest), hexToBytes(key))),
+    signEvent: (event: Parameters<typeof signEvent>[0]) => signEvent(event, key),
+  }
+}
+
+const session = device('41'.repeat(32))
+const outsider = device('42'.repeat(32))
+
 function gateFor(startsAt: number) {
   return createAnonymousAdmissionGate({ audience: `wok-room:${roomId}`, members: roster, startsAt, endsAt: startsAt + 300 })
 }
 
-async function admit(origin: string, gate: AnonymousAdmissionGate, now: number, key = sessionKey) {
+async function admit(origin: string, gate: AnonymousAdmissionGateWithPresentation, now: () => number, signer = session) {
   const post = (path: string, input: unknown) => fetch(origin + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
   })
-  const issued = await post('/challenge', { sessionPubkey: pubkey(key) })
+  const issued = await post('/challenge', { sessionPubkey: signer.pubkey })
   expect(issued.status).toBe(201)
-  const request = gate.createRequest(await issued.json() as AdmissionChallenge, key, memberKey, now)
+  const challenge = await issued.json() as AdmissionChallenge
+  const createdAt = now()
+  const { payload, digest } = prepareAdmissionPresentation(challenge, {
+    expectedApplicantPubkey: signer.pubkey, expectedAudience: gate.audience, createdAt,
+  })
+  const request = gate.createRequestFromPresentation(challenge, { ...payload, signature: signer.signDigest(digest) }, memberKey, createdAt)
   const result = await post('/admit', request)
   return { status: result.status, body: await result.json() }
 }
@@ -67,15 +81,15 @@ describe.skipIf(!isBuiltin('node:sqlite') || process.platform === 'win32')('priv
       const snapshot = (grants: unknown[], rooms = [room]) => ({ v: 1, op: 'sync', rooms, grants })
       expect(snapshots.at(-1)).toEqual(snapshot([]))
 
-      const admitted = await admit(community.origin, gate, now)
-      expect(admitted).toEqual({ status: 201, body: { sessionPubkey: pubkey(sessionKey), expiresAt: gate.endsAt } })
-      const device = { room: roomId, device: pubkey(sessionKey), read: true }
-      await vi.waitFor(() => expect(snapshots.at(-1)).toEqual(snapshot([{ ...device, expires: now + 15, write: false }])), { timeout: 5000 })
+      const admitted = await admit(community.origin, gate, () => now)
+      expect(admitted).toEqual({ status: 201, body: { sessionPubkey: session.pubkey, expiresAt: gate.endsAt } })
+      const grant = { room: roomId, device: session.pubkey, read: true }
+      await vi.waitFor(() => expect(snapshots.at(-1)).toEqual(snapshot([{ ...grant, expires: now + 15, write: false }])), { timeout: 5000 })
       expect(JSON.stringify(snapshots)).not.toContain(pubkey(memberKey))
 
       now += 10
       await sync!()
-      expect(snapshots.at(-1)).toEqual(snapshot([{ ...device, expires: now + 15, write: true }]))
+      expect(snapshots.at(-1)).toEqual(snapshot([{ ...grant, expires: now + 15, write: true }]))
 
       loseReceipt = true
       await expect(sync!()).rejects.toThrow(/Wok room synchronisation failed/)
@@ -85,12 +99,12 @@ describe.skipIf(!isBuiltin('node:sqlite') || process.platform === 'win32')('priv
       expect(snapshots).toHaveLength(sendsBeforeExpiry)
       now += 15
       await sync!()
-      expect(snapshots.at(-1)).toEqual(snapshot([{ ...device, expires: now + 15, write: true }]))
+      expect(snapshots.at(-1)).toEqual(snapshot([{ ...grant, expires: now + 15, write: true }]))
 
       now = gate.endsAt - 1
       await sync!()
-      expect(snapshots.at(-1)).toEqual(snapshot([{ ...device, expires: gate.endsAt, write: true }]))
-      expect(community.revokeSession(pubkey(sessionKey))).toBe(true)
+      expect(snapshots.at(-1)).toEqual(snapshot([{ ...grant, expires: gate.endsAt, write: true }]))
+      expect(community.revokeSession(session.pubkey)).toBe(true)
       acknowledge = false
       await expect(sync!()).rejects.toThrow(/Wok room synchronisation failed/)
       acknowledge = true
@@ -152,7 +166,7 @@ describe.skipIf(!isBuiltin('node:sqlite') || process.platform === 'win32')('priv
       await vi.waitFor(() => expect(existsSync(controlSocket), stderr).toBe(true))
     }
 
-    async function connect(key: string) {
+    async function connect(signer: ReturnType<typeof device>) {
       const socket = new WebSocket(url)
       sockets.push(socket)
       const frames: unknown[][] = []
@@ -164,10 +178,10 @@ describe.skipIf(!isBuiltin('node:sqlite') || process.platform === 'win32')('priv
       const send = (frame: unknown[]) => socket.send(JSON.stringify(frame))
       const challenge = await next()
       expect(challenge).toEqual(['AUTH', expect.any(String)])
-      const auth = signEvent({
+      const auth = signer.signEvent({
         kind: 22242, created_at: unixSeconds(), content: '',
         tags: [['relay', url], ['challenge', challenge![1] as string], ['room', roomId], ['mode', 'room']],
-      }, key)
+      })
       send(['AUTH', auth])
       const result = await next()
       expect(result?.slice(0, 2)).toEqual(['OK', auth.id])
@@ -177,15 +191,15 @@ describe.skipIf(!isBuiltin('node:sqlite') || process.platform === 'win32')('priv
     try {
       await startRelay()
       community = await startAnonymousAdmissionCommunity(options)
-      expect((await connect(outsiderKey)).allowed).toBe(false)
-      expect((await admit(community.origin, gate, now())).status).toBe(201)
+      expect((await connect(outsider)).allowed).toBe(false)
+      expect((await admit(community.origin, gate, now)).status).toBe(201)
       await community.relay!.sync()
-      const member = await connect(sessionKey)
+      const member = await connect(session)
       expect(member.allowed).toBe(true)
 
-      const note = signEvent({
+      const note = session.signEvent({
         kind: 1, created_at: unixSeconds(), content: 'A private room note', tags: [['expiration', String(gate.endsAt)]],
-      }, sessionKey)
+      })
       member.send(['EVENT', note])
       expect((await member.next())?.slice(0, 3)).toEqual(['OK', note.id, false])
       offset = 10
@@ -197,21 +211,21 @@ describe.skipIf(!isBuiltin('node:sqlite') || process.platform === 'win32')('priv
       await vi.waitFor(() => expect(member.socket.readyState).toBe(WebSocket.CLOSED))
       await stopRelay!()
       await startRelay()
-      expect((await connect(sessionKey)).allowed).toBe(false)
+      expect((await connect(session)).allowed).toBe(false)
       community = await startAnonymousAdmissionCommunity(options)
-      const restored = await connect(sessionKey)
+      const restored = await connect(session)
       expect(restored.allowed).toBe(true)
       restored.send(['REQ', 'history', { ids: [note.id] }])
       expect(await restored.next()).toEqual(['EVENT', 'history', note])
       expect(await restored.next()).toEqual(['EOSE', 'history'])
 
-      expect(community.revokeSession(pubkey(sessionKey))).toBe(true)
+      expect(community.revokeSession(session.pubkey)).toBe(true)
       await community.relay!.sync()
       await vi.waitFor(() => expect(restored.socket.readyState).toBe(WebSocket.CLOSED))
       await community.close()
       community = await startAnonymousAdmissionCommunity(options)
-      expect((await connect(sessionKey)).allowed).toBe(false)
-      expect((await admit(community.origin, gate, now(), outsiderKey)).body).toEqual({ reason: 'revoked' })
+      expect((await connect(session)).allowed).toBe(false)
+      expect((await admit(community.origin, gate, now, outsider)).body).toEqual({ reason: 'revoked' })
     } finally {
       for (const socket of sockets) socket.close()
       try {

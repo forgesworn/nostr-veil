@@ -17,7 +17,7 @@ import { canonicalMessage, canonicalMessageV2, computeCircleId, electionId, elec
 import { reservedMetricNameReason } from './metric-names.js'
 import { parseSignatureTag, parseSignedMessage } from './veil-sig.js'
 import { DEFAULT_LSAG_DOMAIN, forRingSig } from './lsag-domain.js'
-import { DEFAULT_VERIFY_LIMITS, eventLimitExcess, givenLimits, limitExcessText, limitsProblem, resolveLimits } from './limits.js'
+import { DEFAULT_VERIFY_LIMITS, eventLimitExcess, givenLimits, limitExcessText, limitsProblem, resolveLimits, signatureWorkProblem } from './limits.js'
 import type { ResolvedLimits } from './limits.js'
 import { field, hasField, optionalField } from '../field.js'
 import type { VerifyLimits } from './verify.js'
@@ -503,6 +503,8 @@ function aggregateContributionsWithSubjectTags(
       const problem = verifierProblem(sigTags[i], circle.members, contributions[i].metrics, i, limits)
       if (problem !== undefined) throw new Error(`Contribution index ${i} would fail verifyProof: ${problem}`)
     }
+    const workProblem = signatureWorkProblem(circle.members.length, sigTags.length, limits)
+    if (workProblem !== undefined) throw new Error(`The aggregated event would fail verifyProof: ${workProblem}`)
   }
 
   const tags: string[][] = [

@@ -95,13 +95,6 @@ function AppInner() {
 
         <ScreenComponent flow={flow} />
       </main>
-
-      {/* Spinner keyframes for Verification screen */}
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   )
 }

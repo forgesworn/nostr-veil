@@ -38,7 +38,10 @@ deployment API, not only the low-level proof verifier.
 `createCircleManifest()`, `createDeploymentPolicy()`,
 `createSignedDeploymentBundle()`, and `verifyProductionDeployment()`: package
 release reputation, relay preference, NIP-05/domain trust, federated moderation
-review, list/labeler selection, and relay/community admission. The recipes run
+review, list/labeler selection, and relay/community admission. The package
+release recipe requires a synthetic NIP-VA signature and checks the registry
+integrity, signed inventory and advisory evidence against one tarball digest.
+The recipes run
 `validateUseCaseProfileDefinition()` before building each deployment policy, so
 custom profile mistakes are caught before a score drives automation. The recipes
 use stable issue codes for audit/error handling. Production apps can pass those codes to
@@ -55,9 +58,10 @@ identifier assertion" so the subject route is explicit.
 `companion-evidence-live.ts` is the dedicated smoke test for those collectors.
 `npm run test:companion-evidence` uses deterministic fixtures and can refresh
 `docs/companion-evidence-checks.json`. `npm run test:companion-evidence:live`
-uses live npm/OSV/NIP-05/HTTPS/relay I/O; package release checks intentionally
-fail closed unless npm exposes trusted-publishing provenance and an SBOM URL is
-supplied.
+exercises npm, OSV, NIP-05, HTTPS and relay I/O. To check a package against a
+pinned first-party NIP-VA release and inventory, run
+`npm run test:companion-evidence:live -- --signed-release release/pins.json`.
+[Release pins and evidence](../docs/production-deployment.md#verify-a-forgesworn-package-release)
 
 `admission-gate.ts` shows the additive relay/community admission pattern. The
 vouch remains a normal NIP-85 kind 30382 user assertion with `veil-*` proof

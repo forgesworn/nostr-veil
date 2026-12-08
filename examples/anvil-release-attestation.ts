@@ -1,10 +1,14 @@
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { basename, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { signEvent } from 'nostr-veil'
 import type { SignedEvent, UnsignedEvent } from 'nostr-veil'
+import { publishReleaseSigningNotes } from './anvil-release-notes.js'
 import { collectGitHubReleaseAssetEvidence } from './github-release-asset-evidence.js'
 import { createNpmReleaseAttestation, verifyNpmReleaseAttestation } from './npm-release-attestation.js'
+import type { NpmReleaseSbom } from './npm-release-attestation.js'
 
 interface AnvilReleaseAttestationOptions {
   metadata: string
@@ -16,6 +20,7 @@ interface AnvilReleaseAttestationOptions {
   createdAt: number
   trustedPublisher: string
   existingAttestation?: unknown
+  sbom?: NpmReleaseSbom
   readArtefact(filename: string): Promise<Uint8Array>
   sign(template: UnsignedEvent): SignedEvent | Promise<SignedEvent>
   fetch?: typeof globalThis.fetch
@@ -56,7 +61,7 @@ export async function attestAnvilRelease(options: AnvilReleaseAttestationOptions
   const artefact = await options.readArtefact(filename)
   if (artefact.byteLength !== size) throw new Error('Anvil tarball size differs from its metadata')
 
-  const release = { repository, tag, commit, packageName, packageVersion, assetName: filename, sha256, artefact }
+  const release = { repository, tag, commit, packageName, packageVersion, assetName: filename, sha256, artefact, sbom: options.sbom }
   const published = await collectGitHubReleaseAssetEvidence({ ...release, fetch: options.fetch })
   if (published.status !== 'pass') throw new Error(published.summary)
 
@@ -72,9 +77,10 @@ export async function attestAnvilRelease(options: AnvilReleaseAttestationOptions
 }
 
 async function main() {
-  const [anvilDirectory, eventPath, repository, tag, commit] = process.argv.slice(2)
+  const publishNotes = process.argv[2] === '--publish-release-notes'
+  const [anvilDirectory, eventPath, repository, tag, commit, sbomPath] = process.argv.slice(publishNotes ? 3 : 2)
   if (!anvilDirectory || !eventPath || !repository || !tag || !commit) {
-    throw new Error('Usage: anvil-release-attestation <anvil-directory> <event-path> <owner/repo> <tag> <commit>')
+    throw new Error('Usage: anvil-release-attestation [--publish-release-notes] <anvil-directory> <event-path> <owner/repo> <tag> <commit> [sbom-path]')
   }
   const trustedPublisher = process.env.NOSTR_RELEASE_PUBKEY ?? ''
   if (trustedPublisher.length !== 64 || !/^[0-9a-f]{64}$/u.test(trustedPublisher)) {
@@ -86,14 +92,45 @@ async function main() {
     if (error.code !== 'ENOENT') throw error
     return undefined
   })
+  const metadata = await readFile(join(anvilDirectory, 'tarball.meta'), 'utf8')
+  const sbom = sbomPath === undefined ? undefined : { filename: basename(sbomPath), bytes: await readFile(sbomPath) }
+  let attachments: Array<{ filename: string; sha256: string }> | undefined
+  if (publishNotes) {
+    if (existing === undefined || sbom === undefined) throw new Error('Read back the signed release record and inventory before publishing the release key')
+    attachments = [
+      parseAnvilTarballMetadata(metadata),
+      { filename: 'npm-release-attestation.json', sha256: createHash('sha256').update(existing).digest('hex') },
+      { filename: sbom.filename, sha256: createHash('sha256').update(sbom.bytes).digest('hex') },
+    ]
+  }
   const signed = await attestAnvilRelease({
     repository, tag, commit, createdAt: Math.floor(Date.now() / 1000),
     packageName: manifest.name, packageVersion: manifest.version, trustedPublisher,
-    metadata: await readFile(join(anvilDirectory, 'tarball.meta'), 'utf8'),
+    metadata,
     readArtefact: filename => readFile(join(anvilDirectory, filename)),
+    sbom,
     existingAttestation: existing === undefined ? undefined : JSON.parse(existing),
     sign(template) {
+      const service = process.env.NOSTR_RELEASE_KEYCHAIN_SERVICE
       const key = process.env.NOSTR_RELEASE_SIGNING_KEY ?? ''
+      if (service !== undefined) {
+        if (process.platform !== 'darwin' || !service || key) {
+          throw new Error('Use one release signer and run the Keychain signer on macOS')
+        }
+        const reader = fileURLToPath(new URL('./read-release-keychain-item.swift', import.meta.url))
+        const lookup = spawnSync('/usr/bin/swift', [reader, service, repository], {
+          timeout: 60000, maxBuffer: 32768, stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        const bytes = lookup.stdout
+        try {
+          if (lookup.status !== 0 || bytes?.length !== 32) {
+            throw new Error('Could not read the configured release signing key from the Mac Keychain')
+          }
+          return signEvent(template, bytes.toString('hex'))
+        } finally {
+          bytes?.fill(0)
+        }
+      }
       if (key.length !== 64 || !/^[0-9a-f]{64}$/u.test(key)) {
         throw new Error('NOSTR_RELEASE_SIGNING_KEY must be a 64-character lowercase hex signing key')
       }
@@ -106,6 +143,12 @@ async function main() {
   })
   if (signed === undefined) {
     console.log('Verified the existing NIP-VA release attestation')
+    if (attachments !== undefined) {
+      const updated = await publishReleaseSigningNotes({
+        repository, tag, commit, attachments, publisher: trustedPublisher, githubToken: process.env.GH_TOKEN ?? '',
+      })
+      console.log(updated ? 'Published the release key in the GitHub notes' : 'Verified the release key in the GitHub notes')
+    }
     return
   }
   await writeFile(eventPath, `${JSON.stringify(signed)}\n`, { flag: 'wx' })

@@ -1,9 +1,12 @@
 import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
-import { aggregateContributions, contributeAssertion, createTrustCircle } from '../src/index.js'
-import type { AggregateName, ProofVerification } from '../src/index.js'
+import { aggregateContributions, contributeAssertion, createAdmissionPresentation, createAnonymousAdmissionGate, createTrustCircle } from '../src/index.js'
+import type { AggregateName, AnonymousAdmissionRequest, ProofVerification } from '../src/index.js'
 
 // The binary imports the built library, so these tests need `npm run build` first, as the example tests do
 
@@ -95,7 +98,54 @@ describe('nostr-veil verify --aggregate', () => {
   })
 })
 
-// Both options make the check stricter. An argument the command dropped in
+describe('nostr-veil verify --max-signature-work', () => {
+  const assertion = published('median')
+
+  it('accepts a proof at the limit alongside the kind and aggregate checks', () => {
+    const { status, result } = cli('verify', '--max-signature-work=9', assertion, '--kind', '30382', '--aggregate', 'median')
+
+    expect(status).toBe(0)
+    expect(result.valid).toBe(true)
+    expect(result.distinctSigners).toBe(3)
+  })
+
+  it('refuses work above the limit before counting signatures, including a limit of zero', () => {
+    for (const limit of ['8', '0']) {
+      const { status, result } = cli('verify', assertion, '--max-signature-work', limit)
+
+      expect(status).toBe(0)
+      expect(result.valid).toBe(false)
+      expect(result.distinctSigners).toBe(0)
+      expect(result.errors).toEqual([`Proof signature work 9 exceeds the limit of ${limit}`])
+    }
+  })
+
+  it('refuses a limit that is not a non-negative integer in the safe range', () => {
+    for (const limit of ['', ' ', '-1', '9.5', '0x09', '9e0', 'Infinity', '9007199254740992']) {
+      const { status, stderr, stdout } = cli('verify', assertion, '--max-signature-work', limit)
+
+      expect(status, limit).toBe(1)
+      expect(stderr, limit).toContain('Error: --max-signature-work must be a non-negative integer')
+      expect(stdout, limit).toBe('')
+    }
+  })
+
+  it('refuses missing and duplicate limits', () => {
+    const missing = cli('verify', assertion, '--max-signature-work')
+    const duplicate = cli('verify', assertion, '--max-signature-work=9', '--max-signature-work', '8')
+
+    expect(missing.status).toBe(1)
+    expect(missing.stderr).toContain('Error: --max-signature-work requires a value')
+    expect(duplicate.status).toBe(1)
+    expect(duplicate.stderr).toContain('Error: --max-signature-work given more than once')
+  })
+
+  it('lists the limit in the usage text', () => {
+    expect(cli('--help').stdout).toContain('[--max-signature-work n]')
+  })
+})
+
+// These options make the check stricter. An argument the command dropped in
 // silence would let the proof verify without the check the caller asked for.
 describe('nostr-veil verify arguments', () => {
   const asMax = published('max')
@@ -161,5 +211,100 @@ describe('nostr-veil verify arguments', () => {
       expect(stdout, kind).toBe('')
     }
     expect(cli('verify', asMax, '--kind').stderr).toContain('Error: --kind requires a value')
+  })
+})
+
+function deviceRequest() {
+  const now = Math.floor(Date.now() / 1000)
+  const config = {
+    audience: `wok-room:${'17'.repeat(32)}`,
+    members: members.map(member => member.pub),
+    startsAt: now - 180,
+    endsAt: now + 600,
+  }
+  const deviceKey = '44'.repeat(32)
+  const devicePubkey = bytesToHex(schnorr.getPublicKey(hexToBytes(deviceKey)))
+  const gate = createAnonymousAdmissionGate(config)
+  const at = (issuedAt: number) => {
+    const challenge = gate.createChallenge(devicePubkey, issuedAt)
+    const presentation = createAdmissionPresentation(challenge, deviceKey, { createdAt: issuedAt })
+    return { challenge, presentation }
+  }
+  return { now, config, gate, devicePubkey, wire: at(now), expired: at(now - 121) }
+}
+
+function completeAdmission(config: object, request: object | string, input = `${members[0].priv}\n`) {
+  const directory = mkdtempSync(join(tmpdir(), 'veil-admission-cli-'))
+  const configPath = join(directory, 'gate.json')
+  const requestPath = join(directory, 'signed request.json')
+  try {
+    writeFileSync(configPath, JSON.stringify(config))
+    writeFileSync(requestPath, typeof request === 'string' ? request : JSON.stringify(request))
+    return spawnSync(process.execPath, ['bin/cli.js', 'complete-admission', configPath, requestPath], {
+      cwd: process.cwd(), encoding: 'utf8', input, timeout: 10_000,
+      env: { ...process.env, NOSTR_SECRET_KEY: members[0].priv },
+    })
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+describe('nostr-veil complete-admission', () => {
+  it('prints only a membership request the gate can commit for the device', async () => {
+    const { config, wire, gate, devicePubkey, now } = deviceRequest()
+    const { status, stdout, stderr } = completeAdmission(config, wire)
+
+    expect(status, stderr).toBe(0)
+    expect(stderr).toBe('')
+    expect(stdout).not.toContain(members[0].priv)
+    const request = JSON.parse(stdout) as AnonymousAdmissionRequest
+    expect(Object.keys(request).sort()).toEqual(['challenge', 'presentation', 'proof'])
+    expect(request.challenge).toEqual(wire.challenge)
+    expect(request.presentation).toEqual(wire.presentation)
+    const admission = await gate.admit(request, (_challenge, grant) => {
+      expect(grant.sessionPubkey).toBe(devicePubkey)
+      return 'admitted'
+    }, now)
+    expect(admission.admitted).toBe(true)
+  })
+
+  it('holds the request to the trusted room, signature and challenge deadline', () => {
+    const { config, wire, expired } = deviceRequest()
+    const changedAudience = { ...config, audience: 'wok-room:separate-room' }
+    const changedSignature = { ...wire, presentation: { ...wire.presentation, signature: '00'.repeat(64) } }
+    for (const [trustedConfig, request] of [[changedAudience, wire], [config, changedSignature], [config, expired]]) {
+      const { status, stdout, stderr } = completeAdmission(trustedConfig, request)
+      expect(status).toBe(1)
+      expect(stdout).toBe('')
+      expect(stderr).toContain('Could not complete the membership proof')
+    }
+    const outsideRoster = completeAdmission(config, wire, '43'.repeat(32))
+    expect(outsideRoster.status).toBe(1)
+    expect(outsideRoster.stdout).toBe('')
+    expect(outsideRoster.stderr).toContain('Could not complete the membership proof')
+  })
+
+  it('needs a valid enrolment key on stdin and keeps rejected input out of errors', () => {
+    const { config, wire } = deviceRequest()
+    const privateInput = 'mock-private-input'
+    for (const key of ['', privateInput, `${members[0].priv}${' '.repeat(129)}`]) {
+      const { status, stdout, stderr } = completeAdmission(config, wire, key)
+      expect(status).toBe(1)
+      expect(stdout).toBe('')
+      expect(stderr).toContain('enrolment key on stdin')
+      expect(stderr).not.toContain(privateInput)
+      expect(stderr).not.toContain(members[0].priv)
+    }
+  })
+
+  it('rejects a malformed or oversized device request with a safe diagnostic', () => {
+    const { config, wire } = deviceRequest()
+    for (const request of ['{mock-private-input', JSON.stringify(wire) + ' '.repeat(16 * 1024)]) {
+      const { status, stdout, stderr } = completeAdmission(config, request)
+      expect(status).toBe(1)
+      expect(stdout).toBe('')
+      expect(stderr).toContain('Read the signed device request as a JSON object')
+      expect(stderr).not.toContain('mock-private-input')
+    }
   })
 })
