@@ -4,6 +4,7 @@ import { signEvent, verifySignedEvent } from '../../src/signing.js'
 const relayUrl = 'wss://relay.primal.net/'
 
 async function observeExternalTraffic(page: Page) {
+  const origin = new URL(test.info().project.use.baseURL!).origin
   const requests: string[] = []
   const sockets: string[] = []
   const relayMessages: unknown[][] = []
@@ -13,7 +14,7 @@ async function observeExternalTraffic(page: Page) {
 
   await page.route('**/*', async route => {
     const url = new URL(route.request().url())
-    if (url.origin === 'http://127.0.0.1:4317') {
+    if (url.origin === origin) {
       await route.continue()
       return
     }
@@ -91,7 +92,7 @@ async function reachVerification(page: Page) {
 }
 
 async function openRingAssertion(page: Page) {
-  await page.goto('/')
+  await page.goto('./')
   await page.getByRole('button', { name: 'Start demo' }).click()
   await page.getByRole('button', { name: /^continue$/i }).click()
   await reachVerification(page)
@@ -113,7 +114,7 @@ test('starts the proof worker before timers run and clears pending status on fai
   })
 
   await page.clock.install()
-  await page.goto('/')
+  await page.goto('./')
   await page.getByRole('button', { name: 'Start demo' }).click()
   await page.getByRole('button', { name: /^continue$/i }).click()
   await submitScores(page)
@@ -147,7 +148,7 @@ test('retries a proof after a stalled worker is stopped', async ({ page }) => {
   })
 
   await page.clock.install()
-  await page.goto('/')
+  await page.goto('./')
   await page.getByRole('button', { name: 'Start demo' }).click()
   await page.getByRole('button', { name: /^continue$/i }).click()
   await submitScores(page)
@@ -177,7 +178,7 @@ test('retries a proof after a stalled worker is stopped', async ({ page }) => {
 
 test('loads atlas pages and fonts from the atlas origin', async ({ page }) => {
   const traffic = await observeExternalTraffic(page)
-  for (const path of ['/use-cases/', '/use-cases/user-reputation-abuse-reporting/']) {
+  for (const path of ['./use-cases/', './use-cases/user-reputation-abuse-reporting/']) {
     expect((await page.goto(path))?.ok()).toBe(true)
 
     const externalHints = await page.locator('link[rel="preconnect"], link[rel="dns-prefetch"]')
@@ -204,7 +205,7 @@ test('reviews local signed events before sending one to the relay', async ({ pag
   const signer = await useSigner(page)
   const proofWorkers: string[] = []
   page.on('worker', worker => proofWorkers.push(worker.url()))
-  await page.goto('/')
+  await page.goto('./')
   await expect(page.getByRole('button', { name: 'Start demo' })).toBeVisible()
   expect(traffic.requests).toEqual([])
   expect(traffic.sockets).toEqual([])
@@ -275,7 +276,8 @@ test('can confirm a sent event after losing the relay acknowledgement', async ({
   await expect(page.getByRole('status').filter({ hasText: 'Publication is unconfirmed. The event may be public.' })).toBeVisible()
   expect(traffic.relayMessages.filter(frame => frame[0] === 'REQ')).toEqual([])
 
-  const sent = writes()[0][1] as { id: string }
+  const sent = writes()[0][1] as Parameters<typeof verifySignedEvent>[0]
+  expect(verifySignedEvent(sent)).toBe(true)
   await page.getByRole('button', { name: 'Check relay for sent events' }).click()
   await expect(page.getByRole('status').filter({ hasText: '1 event from relay.primal.net' })).toBeVisible()
   const reads = traffic.relayMessages.filter(frame => frame[0] === 'REQ')
@@ -288,6 +290,54 @@ test('can confirm a sent event after losing the relay acknowledgement', async ({
   await expect(page.getByRole('button', { name: 'Publish selected event' })).toBeDisabled()
   expect(traffic.sockets).toEqual([relayUrl, relayUrl])
   expect(traffic.requests).toEqual([])
+})
+
+test('keeps the inspected recap readable and keyboard operable at 320 pixels', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await openRingAssertion(page)
+
+  const row = page.getByRole('button', { name: 'Inspect ring assertion' })
+  await row.press('Enter')
+  await expect(row).toHaveAttribute('aria-expanded', 'false')
+  const timestamp = row.getByText(/\d{1,2}:\d{2}:\d{2}/)
+  const contrast = await timestamp.evaluate(element => {
+    const luminance = (colour: string) => {
+      const [red, green, blue] = [...colour.matchAll(/\d+(?:\.\d+)?/g)].map(([value]) => {
+        const channel = Number(value) / 255
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+    const text = luminance(getComputedStyle(element).color)
+    const background = luminance(getComputedStyle(element.closest('button')!).backgroundColor)
+    return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05)
+  })
+  expect(contrast).toBeGreaterThanOrEqual(4.5)
+
+  await row.press('Enter')
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+  const details = page.getByRole('region', { name: 'NIP-85 Ring Assertion' })
+  await expect(details.getByRole('heading', { name: 'NIP-85 Ring Assertion' })).toBeFocused()
+  const close = details.getByRole('button', { name: 'Close event details' })
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+
+  for (const name of ['sig 1', 'Raw JSON']) {
+    const toggle = details.getByRole('button', { name: new RegExp(`^${name}\\b`, 'i') })
+    await toggle.press('Enter')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  }
+  const overflow = await details.evaluate(element => ({
+    panel: element.scrollWidth - element.clientWidth,
+    page: document.documentElement.scrollWidth - window.innerWidth,
+  }))
+  expect(overflow).toEqual({ panel: 0, page: 0 })
+
+  await close.press('Enter')
+  await expect(details).toHaveCount(0)
+  await expect(row).toBeFocused()
+  expect(traffic.sockets).toEqual([])
 })
 
 test('offers manual event copy when the clipboard write is denied', async ({ page }) => {
@@ -335,7 +385,7 @@ test('reports a copied key only after the clipboard has updated', async ({ page 
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: mock.writeClipboardKey } })
   })
 
-  await page.goto('/')
+  await page.goto('./')
   await page.getByRole('button', { name: 'Start demo' }).click()
   try {
     await page.getByRole('button', { name: /^copy(?: master public key)?$/i }).first().click()
@@ -355,7 +405,7 @@ test('reports a copied key only after the clipboard has updated', async ({ page 
 test('opens the signer only on request and keeps hardware-signed events local', async ({ page }) => {
   const traffic = await observeExternalTraffic(page)
   const signer = await useSigner(page)
-  await page.goto('/')
+  await page.goto('./')
   const connect = page.getByRole('button', { name: 'Connect Heartwood' })
   await expect(connect).toBeVisible()
   expect(signer.publicKeyRequests).toEqual([])
