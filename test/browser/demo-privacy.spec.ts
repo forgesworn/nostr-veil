@@ -292,7 +292,7 @@ test('can confirm a sent event after losing the relay acknowledgement', async ({
   expect(traffic.requests).toEqual([])
 })
 
-test('keeps the inspected recap readable and keyboard operable at 320 pixels', async ({ page }) => {
+test('keeps the inspected recap readable and keyboard operable at 320 pixels', async ({ page, browserName }) => {
   const traffic = await observeExternalTraffic(page)
   await page.setViewportSize({ width: 320, height: 720 })
   await openRingAssertion(page)
@@ -320,7 +320,8 @@ test('keeps the inspected recap readable and keyboard operable at 320 pixels', a
   const details = page.getByRole('region', { name: 'NIP-85 Ring Assertion' })
   await expect(details.getByRole('heading', { name: 'NIP-85 Ring Assertion' })).toBeFocused()
   const close = details.getByRole('button', { name: 'Close event details' })
-  await page.keyboard.press('Tab')
+  // Safari on macOS uses Option-Tab to reach buttons with its default keyboard settings.
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')
   await expect(close).toBeFocused()
 
   for (const name of ['sig 1', 'Raw JSON']) {
