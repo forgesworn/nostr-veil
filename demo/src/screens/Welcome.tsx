@@ -4,6 +4,7 @@ import { nip19 } from 'nostr-tools'
 import { fromNsec, derive } from 'nsec-tree/core'
 import { connectNip07Identity, injectDemoIdentity } from '../data/journalists.js'
 import { useRelay } from '../components/RelayProvider.js'
+import { ClipboardCopy } from '../components/ClipboardCopy.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
@@ -167,8 +168,8 @@ function IdentityPanel({ identity, onContinue, onSwitch }: {
           NSEC-TREE DERIVATION
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-          <KeyRow label="master" value={identity.masterNpub} colour="#9ca3af" hex={identity.masterHex} />
-          <KeyRow label="&#x2514; persona" value={identity.personaNpub} colour="#7b68ee" hex={identity.personaPub} />
+          <KeyRow label="master" valueLabel="Master public key" value={identity.masterNpub} colour="#9ca3af" hex={identity.masterHex} />
+          <KeyRow label="&#x2514; persona" valueLabel="Persona public key" value={identity.personaNpub} colour="#7b68ee" hex={identity.personaPub} />
         </div>
         <div style={{ fontSize: '0.72rem', color: '#374151', marginTop: '0.6rem' }}>
           path: veil-demo-journalist / 0
@@ -231,11 +232,11 @@ function IdentityPanel({ identity, onContinue, onSwitch }: {
         padding: '0.8rem', marginBottom: '0.6rem',
         background: 'rgba(250, 204, 21, 0.04)', border: '1px solid rgba(250, 204, 21, 0.2)',
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
           <div style={{ fontSize: '0.68rem', color: '#facc15', letterSpacing: '0.1em' }}>
             MASTER NSEC
           </div>
-          <CopyButton value={identity.nsec} />
+          <ClipboardCopy value={identity.nsec} valueLabel="Master nsec" />
         </div>
         <div style={{
           fontSize: '0.75rem', color: '#facc15', fontFamily: 'monospace',
@@ -398,15 +399,15 @@ function ModeSelect({ connecting, connectionError, onHeartwood, onDemo }: {
 
 // ─── small components ────────────────────────────────────────────────────────
 
-function KeyRow({ label, value, colour, hex }: { label: string; value: string; colour: string; hex: string }) {
+function KeyRow({ label, valueLabel, value, colour, hex }: { label: string; valueLabel: string; value: string; colour: string; hex: string }) {
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' }}>
         <span style={{ color: colour, width: 70, flexShrink: 0, fontSize: '0.72rem' }}>{label}</span>
-        <span style={{ color: colour, fontFamily: 'monospace', fontSize: '0.72rem', wordBreak: 'break-all', flex: 1 }}>
+        <span style={{ color: colour, fontFamily: 'monospace', fontSize: '0.72rem', wordBreak: 'break-all', flex: 1, minWidth: 0 }}>
           {value}
         </span>
-        <CopyButton value={value} />
+        <ClipboardCopy value={value} valueLabel={valueLabel} />
       </div>
       <div style={{ paddingLeft: 76, fontSize: '0.65rem', color: '#374151', fontFamily: 'monospace', wordBreak: 'break-all' }}>
         {hex}
@@ -426,28 +427,6 @@ function Cmd({ children }: { children: React.ReactNode }) {
 
 function Spacer() {
   return <div style={{ height: '0.5rem' }} />
-}
-
-function CopyButton({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <button
-      onClick={() => {
-        navigator.clipboard.writeText(value)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1500)
-      }}
-      style={{
-        background: copied ? 'rgba(74, 222, 128, 0.1)' : 'none',
-        border: copied ? '1px solid rgba(74, 222, 128, 0.3)' : '1px solid #374151',
-        color: copied ? '#4ade80' : '#6b7280',
-        padding: '0.15rem 0.5rem', cursor: 'pointer', fontSize: '0.65rem',
-        fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.05em', flexShrink: 0,
-      }}
-    >
-      {copied ? 'COPIED' : 'COPY'}
-    </button>
-  )
 }
 
 function buttonStyle(colour: string): React.CSSProperties {

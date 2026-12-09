@@ -9,5 +9,26 @@ permissions:
   actions: write
 
 jobs:
+  package-changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        run: |
+          changed=$(bash scripts/package-changes.sh)
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          if [[ "$changed" == false ]]; then
+            echo "Package inputs match the latest release tag."
+          fi
+
   auto-release:
+    needs: package-changes
+    if: needs.package-changes.outputs.changed == 'true'
     uses: forgesworn/anvil/.github/workflows/auto-release.yml@v0
