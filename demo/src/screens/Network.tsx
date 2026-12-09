@@ -399,6 +399,7 @@ function DetailPanel({ id, ev, onClose, onPublish, publishing, publication }: {
   const rankTag = ev.tags.find(t => t[0] === 'rank')
   const veilRing = ev.tags.find(t => t[0] === 'veil-ring')
   const veilSigs = ev.tags.filter(t => t[0] === 'veil-sig')
+  const publishDisabled = publishing || publication === 'accepted'
 
   return (
     <section id={id} aria-labelledby={headingId} style={{
@@ -441,9 +442,9 @@ function DetailPanel({ id, ev, onClose, onPublish, publishing, publication }: {
           </p>
           <button
             type="button"
-            onClick={onPublish}
-            disabled={publishing || publication === 'accepted'}
-            style={relayButtonStyle}
+            onClick={publishDisabled ? undefined : onPublish}
+            aria-disabled={publishDisabled}
+            style={{ ...relayButtonStyle, cursor: publishDisabled ? 'default' : 'pointer' }}
           >
             {publishing ? 'Waiting for relay' : 'Publish selected event'}
           </button>
@@ -634,6 +635,7 @@ function serialiseEvents(events: RelayEvent[]): string {
 export function Network({ flow }: Props) {
   const panelId = useId()
   const selectedButton = useRef<HTMLButtonElement | null>(null)
+  const checkRelayButton = useRef<HTMLButtonElement>(null)
   const [relayEvents, setRelayEvents] = useState<RelayEvent[] | null>(null)
   const [loadingRelay, setLoadingRelay] = useState(false)
   const [relayError, setRelayError] = useState('')
@@ -643,6 +645,7 @@ export function Network({ flow }: Props) {
   const events = relayEvents ?? flow.state.generatedEvents
   const eventJson = useMemo(() => serialiseEvents(events), [events])
   const sentIds = Object.keys(publications).filter(id => publications[id] === 'accepted' || publications[id] === 'unconfirmed')
+  const checkDisabled = loadingRelay || publishing || sentIds.length === 0
   const status = loadingRelay
     ? 'Fetching published events'
     : relayEvents === null
@@ -695,7 +698,13 @@ export function Network({ flow }: Props) {
         The walkthrough keeps events in this session until you choose to publish.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
-        <button type="button" onClick={loadRelayEvents} disabled={loadingRelay || publishing || sentIds.length === 0} style={relayButtonStyle}>
+        <button
+          ref={checkRelayButton}
+          type="button"
+          onClick={checkDisabled ? undefined : loadRelayEvents}
+          aria-disabled={checkDisabled}
+          style={{ ...relayButtonStyle, cursor: checkDisabled ? 'default' : 'pointer' }}
+        >
           Check relay for sent events
         </button>
         {relayEvents !== null && (
@@ -703,6 +712,7 @@ export function Network({ flow }: Props) {
             setRelayEvents(null)
             setSelected(null)
             setRelayError('')
+            checkRelayButton.current?.focus()
           }} disabled={loadingRelay} style={relayButtonStyle}>
             Show this session
           </button>
