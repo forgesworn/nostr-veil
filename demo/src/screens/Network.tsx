@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { verifySignedEvent, type SignedEvent } from '../../../src/signing.js'
 import { nip19 } from 'nostr-tools'
 import { DEMO_RELAY, fetchPublishedEvents, publishToRelay, type RelayPublication } from '../publish.js'
+import { ClipboardCopy } from '../components/ClipboardCopy.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
@@ -604,6 +605,23 @@ const relayButtonStyle = {
   cursor: 'pointer',
 }
 
+function serialiseEvents(events: RelayEvent[]): string {
+  return JSON.stringify(events.map(ev => {
+    const meta = KIND_META[ev.kind]
+    return {
+      kind: ev.kind,
+      label: meta ? (isDisclosure(ev) ? 'Identity Disclosure' : meta.label) : `kind ${ev.kind}`,
+      id: ev.id,
+      pubkey: ev.pubkey,
+      npub: toNpub(ev.pubkey),
+      created_at: ev.created_at,
+      tags: ev.tags,
+      content: ev.content,
+      sig: ev.sig,
+    }
+  }), null, 2)
+}
+
 export function Network({ flow }: Props) {
   const [relayEvents, setRelayEvents] = useState<RelayEvent[] | null>(null)
   const [loadingRelay, setLoadingRelay] = useState(false)
@@ -611,8 +629,8 @@ export function Network({ flow }: Props) {
   const [selected, setSelected] = useState<RelayEvent | null>(null)
   const [publishing, setPublishing] = useState(false)
   const [publications, setPublications] = useState<Record<string, RelayPublication>>({})
-  const [copied, setCopied] = useState(false)
   const events = relayEvents ?? flow.state.generatedEvents
+  const eventJson = useMemo(() => serialiseEvents(events), [events])
   const sentIds = Object.keys(publications).filter(id => publications[id] === 'accepted' || publications[id] === 'unconfirmed')
   const status = loadingRelay
     ? 'Fetching published events'
@@ -684,7 +702,7 @@ export function Network({ flow }: Props) {
 
       {/* Status bar */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: '0.6rem',
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem',
         marginBottom: '1rem',
         padding: '0.5rem 0.8rem',
         background: '#0d0d14',
@@ -697,38 +715,7 @@ export function Network({ flow }: Props) {
         }} />
         <span role="status" style={{ fontSize: '0.82rem', color: '#9ca3af', flex: 1 }}>{status}</span>
         {events.length > 0 && (
-          <button
-            onClick={() => {
-              const dump = events.map(ev => {
-                const meta = KIND_META[ev.kind]
-                return {
-                  kind: ev.kind,
-                  label: meta ? (isDisclosure(ev) ? 'Identity Disclosure' : meta.label) : `kind ${ev.kind}`,
-                  id: ev.id,
-                  pubkey: ev.pubkey,
-                  npub: toNpub(ev.pubkey),
-                  created_at: ev.created_at,
-                  tags: ev.tags,
-                  content: ev.content,
-                  sig: ev.sig,
-                }
-              })
-              navigator.clipboard.writeText(JSON.stringify(dump, null, 2))
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
-            }}
-            style={{
-              background: copied ? 'rgba(74, 222, 128, 0.1)' : 'none',
-              border: copied ? '1px solid rgba(74, 222, 128, 0.3)' : '1px solid #374151',
-              color: copied ? '#4ade80' : '#6b7280',
-              padding: '0.2rem 0.6rem', cursor: 'pointer', fontSize: '0.7rem',
-              fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.05em',
-              flexShrink: 0,
-              transition: 'all 0.15s',
-            }}
-          >
-            {copied ? 'COPIED' : 'COPY ALL'}
-          </button>
+          <ClipboardCopy value={eventJson} valueLabel="Signed event JSON" label="Copy all" rows={6} />
         )}
       </div>
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { signEvent } from '../../src/signing.js'
+import { signEvent, verifySignedEvent } from '../../src/signing.js'
 
 const relayUrl = 'wss://relay.primal.net/'
 
@@ -288,6 +288,68 @@ test('can confirm a sent event after losing the relay acknowledgement', async ({
   await expect(page.getByRole('button', { name: 'Publish selected event' })).toBeDisabled()
   expect(traffic.sockets).toEqual([relayUrl, relayUrl])
   expect(traffic.requests).toEqual([])
+})
+
+test('offers manual event copy when the clipboard write is denied', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  const errors: Error[] = []
+  page.on('pageerror', error => errors.push(error))
+  await page.exposeFunction('denyClipboardWrite', () => {
+    throw new Error('Clipboard permission denied by the test')
+  })
+  await page.addInitScript(() => {
+    const mock = window as unknown as { denyClipboardWrite: (value: string) => Promise<void> }
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: mock.denyClipboardWrite } })
+  })
+
+  await openRingAssertion(page)
+  const copy = page.getByRole('button', { name: /^copy all/i })
+  await copy.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Clipboard access failed. Select the text to copy it manually.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^copied/i })).toHaveCount(0)
+  const manual = page.getByRole('textbox', { name: 'Signed event JSON' })
+  await expect(manual).toBeVisible()
+  await expect(manual).not.toBeEditable()
+  const exported = JSON.parse(await manual.inputValue()) as Parameters<typeof verifySignedEvent>[0][]
+  expect(exported).toHaveLength(4)
+  expect(exported.every(verifySignedEvent)).toBe(true)
+
+  await copy.press('Tab')
+  await expect(manual).toBeFocused()
+  expect(errors).toEqual([])
+  expect(traffic.requests).toEqual([])
+  expect(traffic.sockets).toEqual([])
+})
+
+test('reports a copied key only after the clipboard has updated', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  const written: string[] = []
+  let finishWrite = () => {}
+  const clipboardUpdate = new Promise<void>(resolve => { finishWrite = resolve })
+  await page.exposeFunction('writeClipboardKey', (value: string) => {
+    written.push(value)
+    return clipboardUpdate
+  })
+  await page.addInitScript(() => {
+    const mock = window as unknown as { writeClipboardKey: (value: string) => Promise<void> }
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: mock.writeClipboardKey } })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start demo' }).click()
+  try {
+    await page.getByRole('button', { name: /^copy(?: master public key)?$/i }).first().click()
+    await expect.poll(() => written.length).toBe(1)
+    expect(written[0]).toMatch(/^npub1/)
+    await expect(page.getByRole('button', { name: /^copied/i })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^copying.*master public key/i })).toBeDisabled()
+    await expect(page.getByRole('status').filter({ hasText: 'Master public key copied.' })).toHaveCount(0)
+  } finally {
+    finishWrite()
+  }
+  await expect(page.getByRole('status').filter({ hasText: 'Master public key copied.' })).toHaveCount(1)
+  await expect(page.getByRole('textbox', { name: 'Master public key' })).toHaveCount(0)
+  expect(traffic.sockets).toEqual([])
 })
 
 test('opens the signer only on request and keeps hardware-signed events local', async ({ page }) => {
