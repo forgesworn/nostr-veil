@@ -9,6 +9,7 @@ async function observeExternalTraffic(page: Page) {
   const relayMessages: unknown[][] = []
   const stored = new Map<string, unknown>()
   let relayAccepts = true
+  let relayAcknowledges = true
 
   await page.route('**/*', async route => {
     const url = new URL(route.request().url())
@@ -35,7 +36,9 @@ async function observeExternalTraffic(page: Page) {
       if (frame[0] === 'EVENT') {
         const event = frame[1] as { id: string }
         if (relayAccepts) stored.set(event.id, event)
-        socket.send(JSON.stringify(['OK', event.id, relayAccepts, relayAccepts ? '' : 'blocked: test refusal']))
+        if (relayAcknowledges) {
+          socket.send(JSON.stringify(['OK', event.id, relayAccepts, relayAccepts ? '' : 'blocked: test refusal']))
+        }
       }
     })
   })
@@ -45,6 +48,7 @@ async function observeExternalTraffic(page: Page) {
     sockets,
     relayMessages,
     setRelayAccepts(accepts: boolean) { relayAccepts = accepts },
+    setRelayAcknowledges(acknowledges: boolean) { relayAcknowledges = acknowledges },
   }
 }
 
@@ -84,6 +88,17 @@ async function reachVerification(page: Page) {
   await page.getByRole('button', { name: /^verify$/i }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Ring signature proof verified' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^continue$/i })).toBeVisible()
+}
+
+async function openRingAssertion(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Start demo' }).click()
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await reachVerification(page)
+  await page.getByRole('button', { name: /^continue$/i }).click()
+  await page.getByRole('button', { name: 'Reveal identity' }).click()
+  await page.getByRole('button', { name: 'Recap' }).click()
+  await page.getByRole('button', { name: 'Inspect ring assertion' }).click()
 }
 
 test('starts the proof worker before timers run and clears pending status on failure', async ({ page }) => {
@@ -212,7 +227,7 @@ test('reviews local signed events before sending one to the relay', async ({ pag
   expect(traffic.sockets).toEqual([])
   traffic.setRelayAccepts(false)
   await page.getByRole('button', { name: 'Publish selected event' }).click()
-  await expect(page.getByText('Relay did not accept this event. Try again.')).toBeVisible()
+  await expect(page.getByText('The relay refused this publication.')).toBeVisible()
   traffic.setRelayAccepts(true)
   await page.getByRole('button', { name: 'Publish selected event' }).click()
   await expect(page.getByText('Relay accepted this event.')).toBeVisible()
@@ -222,13 +237,57 @@ test('reviews local signed events before sending one to the relay', async ({ pag
   expect(published[1]).toEqual(published[0])
   expect(published[1]?.[1]).toMatchObject({ kind: 30382 })
 
-  await page.getByRole('button', { name: 'Fetch published events' }).click()
+  await page.getByRole('button', { name: 'Check relay for sent events' }).click()
   await expect(page.getByText('1 event from relay.primal.net')).toBeVisible()
   const requests = traffic.relayMessages.filter(frame => frame[0] === 'REQ')
   expect(requests).toHaveLength(1)
   expect(requests[0]?.[2]).toEqual({ ids: [(published[1]?.[1] as { id: string }).id] })
   await page.getByRole('button', { name: 'Show this session' }).click()
   await expect(page.getByText('4 events in this session')).toBeVisible()
+})
+
+test('reports a relay connection failure before sending the event', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  await page.addInitScript(() => {
+    window.WebSocket = new Proxy(window.WebSocket, {
+      construct() { throw new DOMException('Connection unavailable', 'NetworkError') },
+    })
+  })
+  await openRingAssertion(page)
+  await page.getByRole('button', { name: 'Publish selected event' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'The relay connection failed before sending the event.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Check relay for sent events' })).toBeDisabled()
+  expect(traffic.sockets).toEqual([])
+  expect(traffic.relayMessages).toEqual([])
+})
+
+test('can confirm a sent event after losing the relay acknowledgement', async ({ page }) => {
+  const traffic = await observeExternalTraffic(page)
+  traffic.setRelayAcknowledges(false)
+  await page.clock.install()
+  await openRingAssertion(page)
+
+  expect(traffic.sockets).toEqual([])
+  await page.getByRole('button', { name: 'Publish selected event' }).click()
+  const writes = () => traffic.relayMessages.filter(frame => frame[0] === 'EVENT')
+  await expect.poll(() => writes().length).toBe(1)
+  await page.clock.fastForward(10_000)
+  await expect(page.getByRole('status').filter({ hasText: 'Publication is unconfirmed. The event may be public.' })).toBeVisible()
+  expect(traffic.relayMessages.filter(frame => frame[0] === 'REQ')).toEqual([])
+
+  const sent = writes()[0][1] as { id: string }
+  await page.getByRole('button', { name: 'Check relay for sent events' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '1 event from relay.primal.net' })).toBeVisible()
+  const reads = traffic.relayMessages.filter(frame => frame[0] === 'REQ')
+  expect(reads).toHaveLength(1)
+  expect(reads[0][2]).toEqual({ ids: [sent.id] })
+  expect(writes()).toHaveLength(1)
+  await page.getByRole('button', { name: 'Show this session' }).click()
+  await page.getByRole('button', { name: 'Inspect ring assertion' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Relay accepted this event.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Publish selected event' })).toBeDisabled()
+  expect(traffic.sockets).toEqual([relayUrl, relayUrl])
+  expect(traffic.requests).toEqual([])
 })
 
 test('opens the signer only on request and keeps hardware-signed events local', async ({ page }) => {

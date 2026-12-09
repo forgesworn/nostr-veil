@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { verifySignedEvent, type SignedEvent } from '../../../src/signing.js'
 import { nip19 } from 'nostr-tools'
-import { DEMO_RELAY, fetchPublishedEvents, publishToRelay } from '../publish.js'
+import { DEMO_RELAY, fetchPublishedEvents, publishToRelay, type RelayPublication } from '../publish.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
 
 interface Props { flow: ReturnType<typeof useVeilFlow> }
@@ -372,12 +372,19 @@ function KeyPill({ label, hex, colour }: { label: string; hex: string; colour: s
 
 // ─── detail panel ─────────────────────────────────────────────────────────────
 
+const publicationStatus: Record<RelayPublication, { message: string; colour: string }> = {
+  accepted: { message: 'Relay accepted this event.', colour: '#4ade80' },
+  refused: { message: 'The relay refused this publication.', colour: '#f87171' },
+  unconfirmed: { message: 'Publication is unconfirmed. The event may be public.', colour: '#facc15' },
+  'not-sent': { message: 'The relay connection failed before sending the event.', colour: '#f87171' },
+}
+
 function DetailPanel({ ev, onClose, onPublish, publishing, publication }: {
   ev: RelayEvent
   onClose: () => void
   onPublish?: () => void
   publishing: boolean
-  publication?: 'accepted' | 'refused'
+  publication?: RelayPublication
 }) {
   const meta = KIND_META[ev.kind]
   if (!meta) return null
@@ -429,8 +436,8 @@ function DetailPanel({ ev, onClose, onPublish, publishing, publication }: {
             {publishing ? 'Waiting for relay' : 'Publish selected event'}
           </button>
           {publication && (
-            <p role="status" style={{ color: publication === 'accepted' ? '#4ade80' : '#f87171' }}>
-              {publication === 'accepted' ? 'Relay accepted this event.' : 'Relay did not accept this event. Try again.'}
+            <p role="status" style={{ color: publicationStatus[publication].colour }}>
+              {publicationStatus[publication].message}
             </p>
           )}
         </div>
@@ -603,26 +610,32 @@ export function Network({ flow }: Props) {
   const [relayError, setRelayError] = useState('')
   const [selected, setSelected] = useState<RelayEvent | null>(null)
   const [publishing, setPublishing] = useState(false)
-  const [publications, setPublications] = useState<Record<string, 'accepted' | 'refused'>>({})
+  const [publications, setPublications] = useState<Record<string, RelayPublication>>({})
   const [copied, setCopied] = useState(false)
   const events = relayEvents ?? flow.state.generatedEvents
-  const publishedIds = Object.keys(publications).filter(id => publications[id] === 'accepted')
+  const sentIds = Object.keys(publications).filter(id => publications[id] === 'accepted' || publications[id] === 'unconfirmed')
   const status = loadingRelay
     ? 'Fetching published events'
     : relayEvents === null
       ? `${events.length} events in this session`
       : events.length === 0
-        ? 'The relay returned none of the published events.'
+        ? 'The relay check returned no matching events.'
         : `${events.length} ${events.length === 1 ? 'event' : 'events'} from ${RELAY_HOST}`
 
   async function loadRelayEvents() {
     setLoadingRelay(true)
     setRelayError('')
     try {
-      const received = await fetchPublishedEvents(publishedIds)
-      setRelayEvents(received
-        .filter(event => publishedIds.includes(event.id) && verifySignedEvent(event))
-        .sort((a, b) => a.created_at - b.created_at))
+      const received = await fetchPublishedEvents(sentIds)
+      const verified = received
+        .filter(event => sentIds.includes(event.id) && verifySignedEvent(event))
+        .sort((a, b) => a.created_at - b.created_at)
+      setRelayEvents(verified)
+      setPublications(previous => {
+        const next = { ...previous }
+        for (const event of verified) next[event.id] = 'accepted'
+        return next
+      })
       setSelected(null)
     } catch {
       setRelayError('Could not load events from the relay. Try again.')
@@ -634,10 +647,13 @@ export function Network({ flow }: Props) {
   async function publishEvent(event: RelayEvent) {
     setPublishing(true)
     try {
-      await publishToRelay(event)
-      setPublications(previous => ({ ...previous, [event.id]: 'accepted' }))
-    } catch {
-      setPublications(previous => ({ ...previous, [event.id]: 'refused' }))
+      const result = await publishToRelay(event)
+      setPublications(previous => {
+        const earlier = previous[event.id]
+        // A failed retry cannot settle whether the relay accepted an earlier send.
+        if (earlier === 'accepted' || (earlier === 'unconfirmed' && result !== 'accepted')) return previous
+        return { ...previous, [event.id]: result }
+      })
     } finally {
       setPublishing(false)
     }
@@ -650,8 +666,8 @@ export function Network({ flow }: Props) {
         The walkthrough keeps events in this session until you choose to publish.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
-        <button type="button" onClick={loadRelayEvents} disabled={loadingRelay || publishing || publishedIds.length === 0} style={relayButtonStyle}>
-          Fetch published events
+        <button type="button" onClick={loadRelayEvents} disabled={loadingRelay || publishing || sentIds.length === 0} style={relayButtonStyle}>
+          Check relay for sent events
         </button>
         {relayEvents !== null && (
           <button type="button" onClick={() => {
