@@ -7,7 +7,13 @@ link it from the README, the public use-case atlas, or generated demo pages.
 Promotion to a public page still goes through the gates in the
 [future use-case delivery roadmap](./future-use-case-delivery-roadmap.md).
 
-Checked on 2026-11-23 against nostr-veil 0.34.1 and `@forgesworn/ring-sig`
+Use the [delivery register](./use-case-delivery-register.md) and
+[opportunities](./use-case-opportunities.md) for the decisions proposed on
+11 December 2026. This catalogue explains the underlying patterns. Its
+original measurements are historical. The private admission and advisory
+voting references, payload guidance and links reflect the later 0.70.1 review.
+
+First checked on 2026-11-23 against nostr-veil 0.34.1 and `@forgesworn/ring-sig`
 3.0.4. The [appendix](#appendix-what-was-run) lists what was run. Limits 4, 5
 and 9 were revised on 2026-11-24, after the aggregate pin, the contribution
 bounds and NIP-73 types in profile definitions were added in response to them.
@@ -72,8 +78,9 @@ Seven questions. A strong fit answers yes to all of them.
    proof stays inside the group, or members enrol per-circle keys.
 6. **Can nobody demand keys or alibis, and will nobody need to unmask a
    contributor later?**
-7. **Is it small?** Up to about 25 members when everyone signs, or a bigger
-   ring with few signers: 7 at 100 members, 2 at 250.
+7. **Does it fit?** Measure the full event with the expected number of
+   signers against the transport budget and the slowest reader. Even 25
+   members signing can exceed 64 KiB (limit 3).
 
 ## The settings
 
@@ -176,14 +183,17 @@ application lands in. "Run" means the behaviour was reproduced for this note.
    The figures fit `bytes = signers × (69 × ring + 630) + 67 × ring + 500` and
    `seconds = 0.0044 × ring × signers`, for one metric and a short subject on an
    Apple M4 Max. Signing one contribution costs the same as verifying one.
-   Phones were not measured and will be slower.
+   Treat these as estimates for that run. A later Pixel 10 Pro XL worker
+   test (local record `docs/record/quality-delivery/pixel-verify-worker.json`) recorded
+   27,676 bytes for 10 of 25 and 65,791 bytes for 25 of 25. The latter took
+   4,382 to 4,426 ms per round trip and exceeded a 65,536-byte event budget.
 
-   Stock strfry rejects events over 65,536 bytes (`maxEventSize`). Seven public
-   relays that answered a NIP-11 query advertise websocket frame limits from
-   128 KiB to 4 MB, but a frame limit is not an event limit, so treat 64 KiB as
-   the portable budget. Inside it: everyone signs up to about 25
-   members, 15 signers at ring 50, 7 at ring 100, 2 at ring 250, and one signer
-   up to a ring of about 470. The hard cap is 1,000 members.
+   The original survey used 64 KiB as a planning budget. The advertised
+   WebSocket frame size alone does not tell you what a relay accepts.
+   Measure the final signed event on the intended path. The [verifier
+   defaults](../../src/proof/limits.ts) allow rings of up to 1,000 keys.
+   Set `maxSignatureWork` explicitly to bound ring size times signature count.
+   Also limit the number of events and bytes processed in total.
 
    So nostr-veil is a small-circle tool today. A verifier should check the
    circle id and the publisher against its accept-list before running ring
@@ -259,21 +269,20 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 
 8. **Signing needs the raw private key, or a signer that does LSAG.**
    `contributeAssertion` takes the key as a hex string. The `*Async` helpers
-   take an external signer instead, but there is no signer to give them: the
-   NIP-07, NIP-46 and NIP-55 signer interfaces define event signing and
-   encryption, and no LSAG method. Heartwood's soft
-   signer had a `heartwood_lsag_sign` NIP-46 method from 0.6.0 until that
-   signer was retired in July 2026. So a member either pastes a secret key into
-   the app or enrols a per-circle key the app holds. The second is the
-   practical route, and it means rings over people's main Nostr keys are mostly
-   out of reach for ordinary users today.
+   need an external signer that can produce the required LSAG signature.
+   Check that operation on the intended device. Being able to sign a Nostr
+   event does not establish it. Where it is unavailable, enrol dedicated
+   keys with explicit storage, replacement and withdrawal arrangements.
+   Never ask members to paste a main account secret.
 
 9. **Strict NIP-85 allows few metric names, and `rank` runs from 0 to 100.**
    Kind 30385 accepts `rank`, `comment_cnt` and `reaction_cnt` only. Any other
    name verifies at the proof layer and passes loose validation, but fails
-   strict validation and the profile verifiers. Run: `day_rate_pence`. Anything
-   that is not a 0 to 100 score is therefore Loose, and a `sum` over `rank`
-   stops at 100.
+   strict validation and the profile verifiers. The original example used
+   `day_rate_pence`. A `sum` over `rank` stops at 100. Other permitted
+   metrics have their own meanings and bounds. Use count metrics only
+   for the thing they count. A price or a different unit needs a suitable
+   schema before a strict profile can carry it.
 
    The `k` tag had a narrower version of the same gap. A NIP-73 typed
    identifier (`doi`, `geo`, `web`, a blockchain address) passed strict
@@ -291,16 +300,19 @@ application lands in. "Run" means the behaviour was reproduced for this note.
 11. **The proof is not bound to whoever presents it.** The outer Nostr signature
     is the publisher's, and the circle does not sign it. Run: the same proof
     tags signed again by a different key verified. A proof used as a pass is a
-    bearer token, and whoever sees it can present it. Hand it over a private
-    channel, and put the verifier's name and the period in the subject. The
-    admission helpers avoid this by making the applicant's key the subject,
-    which is also why that gate is not anonymous.
+    bearer token unless a separate check binds the presenter. In named
+    admission, `verifyAdmissionRequest` checks a presentation by the
+    applicant key. In [private admission](../../src/profiles/anonymous-admission.ts),
+    `createAnonymousAdmissionGate` binds a fresh challenge and a separate
+    session key to roster membership for an audience and period. The host
+    must persist challenge consumption and grants. Actions in a session
+    remain linkable.
 
 12. **One contribution per member per subject, never per scope alone.** A member
     can contribute to as many subjects as they like, and those contributions
-    cannot be linked. That is the privacy property. It is also why nothing here
-    can cap vouches per member, enforce "choose exactly one", or hold a member
-    to one pseudonym.
+    have different key images. Veil assertions alone cannot cap a member's
+    vouches across unrelated subjects or enforce one choice across separate
+    proposals. A host can apply a quota to a session granted under P9.
 
 ## Patterns
 
@@ -515,16 +527,16 @@ consumes a challenge and enforces one grant for that handle.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| One response per member per survey or period | The roster | The survey id | Candour | Atlas, as member surveys: `survey:<roster id>:<survey id>:<question id>` under `k` 40010, as NIP-88's poll kind is the pulse profile's and its poll response kind names a response, one subject per question, so the key image keeps one response per member to each question rather than across the survey, and the collector keeps the first response for each key image, as a contribution signs no time and a later arrival can be an earlier response sent again | Very small rings; size: one event holds one question's responses from about 25 members who all respond |
+| One response per member per survey or period | The roster | The survey id | Candour | Atlas, as member surveys: `survey:<roster id>:<survey id>:<question id>` under `k` 40010, as NIP-88's poll kind is the pulse profile's and its poll response kind names a response, one subject per question, so the key image keeps one response per member to each question rather than across the survey, and the collector keeps the first response for each key image, as a contribution signs no time and a later arrival can be an earlier response sent again | Very small rings; measure the event at full turnout (limit 3) |
 | One session per period for community writes | Approved enrolment keys | A verifier-issued challenge bound to a session key | The gatekeeper verifies membership without learning the enrolment key | Atlas, with a fixed roster and private handshake | roster size, linkability within a period and transport metadata |
 | k passes per period | As above | Numbered slots | Slots cannot be linked to each other | Companion | bearer |
-| Age or eligibility gates: "one of these verified adults" | Credential holders with per-circle keys | The verifier and period | The site learns nothing else | Companion | Someone must issue the ring; a member can lend a pass; rings stop at 1,000 |
+| Age or eligibility gates: "one of these verified adults" | Credential holders with per-circle keys | The verifier and period | The site learns nothing else | Companion | A trusted issuer must enrol members. Passes can be lent. Measure ring and session costs. |
 | Ticket check-in with double-entry detection | Ticket holders | The event id | Attendance is private | Companion | size: time at the door for a large ring |
 | Seat licensing: "one of 50 seats, each active once per period" | Licensed keys | The product and period | The vendor cannot profile use per seat | Companion | bearer |
 | Subscriber-private reading and listening | Paid subscribers | The publisher and period | The publisher cannot tie what was read to a subscriber | Companion | bearer |
 | One claim per member: faucets, vouchers | Members | A claim id and period | Privacy of the claimant | Companion as a bearer claim. Extension to bind the claim to a payout key | bearer |
-| One pseudonym per member per community | Members | | Anonymous accounts that are not free | Extension | one-per-subject |
-| Rate-limited anonymous posting | Members | | Candour without spam | Extension | one-per-subject |
+| One pseudonym per member per community | Members | Community and period | Limit duplicate accounts | Companion for one session per period | A permanent pseudonym needs continuity, withdrawal and recovery rules |
+| Rate-limited anonymous posting | Members | Community and period | Candour without spam | Companion with a session quota | The host links posts in a session. A budget across unlinkable posts needs another design. |
 | Lottery and sortition: order members by the hash of their key image | The roster | A draw id that nobody in the ring chose, for example one derived from a public random value | Jurors or winners stay anonymous until they act | Companion | Not analysed formally. Needs a convention and a small check outside the library |
 
 ### P10. Federation, shards and rolling rosters
@@ -551,7 +563,7 @@ whether the same people signed.
 
 | Application | Circle | Subject | Why hide the contributor | Tier | Binding constraint |
 | --- | --- | --- | --- | --- | --- |
-| Threshold warrant canary: K of N staff attest each period | Staff who would know | `canary:<org>:<period>` | Someone served with an order can stay silent without being singled out | Atlas: `canary:<organisation id>:<YYYY-MM>:<opening value>` under `k` 40011, each attestation exactly 1 under `sum`, with the deployment's threshold set to the size of the month's ring, so any one member's silence trips it and an absence does too, and each month's ring and threshold recorded from the run's schedule, so that any change to them, a new run included, is a trip to ask about. One event holds a live count from a ring of at most 25. The opening value, published only once the month opens, stops a member signing a later month ahead of time (run: a count signed in May for June's subject verified once dated in June) | coercion: whoever served the order can ask who signed, or make them sign; curation |
+| Threshold warrant canary: K of N staff attest each period | Staff who would know | `canary:<org>:<period>` | Someone served with an order can stay silent without being singled out | Atlas: `canary:<organisation id>:<YYYY-MM>:<opening value>` under `k` 40011, each attestation exactly 1 under `sum`, with the deployment's threshold set to the size of the month's ring, so any one member's silence trips it and an absence does too, and each month's ring and threshold recorded from the run's schedule, so that any change to them, a new run included, is a trip to ask about. Budget for full turnout on the actual path (limit 3). The opening value, published only once the month opens, stops a member signing a later month ahead of time (run: a count signed in May for June's subject verified once dated in June) | coercion: whoever served the order can ask who signed, or make them sign; curation |
 | Dead-man quorum: "K of N trustees are still reachable" | Trustees | An identifier with the period | No log of who checked in | Atlas: `deadman:<arrangement id>:<YYYY-Www>:<opening value>` under `k` 40012, each check-in exactly 1 under `sum`, with the deployment's threshold set to one more than the number of trustees the arrangement needs to act, so that it trips while those still reachable can act as long as no more than one trustee is lost between two counts (higher for warning of more), and below the number it has | coercion: whoever holds a trustee can make them check in, or stop them; a script holding a key checks in for its trustee; curation |
 | Renewing confidence votes | A board | An identifier with the period | Pressure | Atlas, rescoped to confidence renewals: `confidence:<body id>:<mandate id>:<YYYY-Qn>:<opening value>` under `k` 40014, renewals only, each exactly 1 under `sum`, so withdrawal and absence read the same and confidence lapses unless the count meets the body's rule. For an advisory motion with ayes and noes, use the P4 voting workflow | Very small rings; whoever holds the mandate may sit on the body, so it is left out of the ring |
 | Circle liveness: how many members are still active | The roster | An identifier with the period | No activity log per member | Atlas: `liveness:<roster id>:<YYYY-MM>:<opening value>` under `k` 40013, each check-in exactly 1 under `sum`, from a ring formed for liveness only, so it says nothing about keys held in other circles | curation; a low count narrows who could have signed the roster's other proofs that month |
@@ -560,26 +572,31 @@ whether the same people signed.
 
 A way of deploying the other patterns more than a pattern of its own. Any row
 above can run with the proof kept inside the group's own encryption. The roster
-is the group and the verifiers are the members. Nothing reaches a public relay,
-so limit 1 stops mattering.
+is the group and the verifiers are the members. Every room key holder who
+receives the proof can read the enrolled keys and individual values. A relay
+can still observe traffic and omit messages.
 
-`examples/in-room-flags.ts` runs the first row end to end with the shipped API.
-Each flag is a one-signer event sealed to the room key and posted under a
-throwaway key. Every member's client verifies each flag once and counts the
-distinct key images of those that verify, so there is no aggregator and limit 5
-does not apply. A flag must carry one signature, made under the room's election
-id for the message: a circle's id leaves out its scope, so a flag signed under
-no scope, or another scope, has the room's ring and a key image of its own.
-What is missing is on the host side: no app carries or verifies these events
-yet, so every row stays Companion.
+[`examples/in-room-flags.ts`](../../examples/in-room-flags.ts) exercises
+the first row locally. Each flag is a one-signer event sealed to the room key
+and posted under a throwaway key. Members count distinct key images of
+verified flags. With no single aggregator choosing a subset, two clients can
+still see different sets. Check the exact election scope for the message
+as well as the roster. A circle id leaves out scope. The same ring under
+another scope can yield a different key image for the same member.
+
+A host still needs a delivery path and a review policy for these flags.
+The [local KithMoot pilot](./collective-action.md#local-kithmoot-pilot)
+tests a different workflow. A keeper receives private requests and the
+chair sees a prompt once the threshold is reached. For a binary poll,
+start with the [advisory voting workflow](../../src/profiles/voting.ts).
 
 When a proof never leaves the group, the NIP-85 event shape adds little. A host
 app can call `ring-sig` directly, signing the same message and election id that
 nostr-veil's v2 contributions use, and carry only the signature. Such a
 signature is still a valid nostr-veil contribution (run), so a publishable
-assertion can be built from it later without anyone signing again. The honest
-reading is that this mode is a use of the ring-signature primitive, and
-nostr-veil earns its place only where the result is meant to be published.
+assertion could be built later. Obtain explicit agreement about the
+audience before collecting. Veil is useful even for a private result when
+another reader needs its policy checks or a portable assertion.
 
 Two things a host app has to settle first. Its members' keys may sit behind a
 signer that cannot ring-sign,
@@ -611,7 +628,7 @@ circle proves nothing.
 
 ## What would unlock more
 
-Changes to nostr-veil that need no new cryptography:
+Implementation and interoperability work to consider before choosing new cryptography.
 
 | Change | Unlocks |
 | --- | --- |
@@ -622,8 +639,8 @@ Changes to nostr-veil that need no new cryptography:
 | A helper that combines the values of one-signer events | Publication with no aggregator (P10) |
 | A helper that counts the distinct signers of one-signer events, passing over any that fail | Reading in-room flags without reading key images by hand (P12) |
 | Faster verification: native code or WASM, and batching | Feeds, phones and larger rings (limit 3) |
-| A tally metric that is not `rank` | Sums above 100 (limit 9) |
-| A ballot and motion format | Already on the roadmap |
+| A defined count or tally format with an appropriate unit and range | Sums above 100 where a strict metric with the right meaning is missing (limit 9) |
+| Extend the [existing binary motion and ballot workflow](../../src/profiles/voting.ts) only after defining rules for each additional choice | Plurality and ranked decisions need separate validity and tally checks. |
 
 Cryptography neither library has:
 
