@@ -4,9 +4,13 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [react()],
+  worker: { format: 'es' },
+  // The voting, credential and admission examples await verification at module scope.
+  esbuild: { supported: { 'top-level-await': true } },
   resolve: {
     alias: [
       // nostr-veil subpath exports — must come before the root alias
+      { find: 'nostr-veil/membership', replacement: path.resolve(__dirname, '../src/membership/index.ts') },
       { find: 'nostr-veil/nip85', replacement: path.resolve(__dirname, '../src/nip85/index.ts') },
       { find: 'nostr-veil/proof', replacement: path.resolve(__dirname, '../src/proof/index.ts') },
       { find: /^nostr-veil$/, replacement: path.resolve(__dirname, '../src/index.ts') },

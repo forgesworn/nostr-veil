@@ -1777,7 +1777,8 @@ function renderPage(useCase, index) {
           <h1>${escapeHtml(useCase.title)}</h1>
           <p>${intro}</p>
           <div class="button-row">
-            <a class="button primary" href="#worked-example">Jump to worked example</a>
+            <a class="button primary" href="../../#example/${useCase.slug}">Run in browser</a>
+            <a class="button" href="#worked-example">Jump to worked example</a>
             <a class="button" href="../">Back to atlas</a>
           </div>
         </div>

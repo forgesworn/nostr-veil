@@ -6,8 +6,9 @@ import { connectNip07Identity, injectDemoIdentity } from '../data/journalists.js
 import { useRelay } from '../components/RelayProvider.js'
 import { ClipboardCopy } from '../components/ClipboardCopy.js'
 import type { useVeilFlow } from '../hooks/useVeilFlow.js'
+import { Home } from '../site/Home.js'
 
-interface Props { flow: ReturnType<typeof useVeilFlow> }
+interface Props { flow: ReturnType<typeof useVeilFlow>, home?: boolean }
 
 // ─── hardcoded demo identity ─────────────────────────────────────────────────
 // The shared practice identity makes the CLI examples reproducible.
@@ -34,7 +35,7 @@ interface DemoIdentity {
 
 // ─── component ───────────────────────────────────────────────────────────────
 
-export function Welcome({ flow }: Props) {
+export function Welcome({ flow, home }: Props) {
   const { addLogEntry } = useRelay()
   const [identity, setIdentity] = useState<DemoIdentity | null>(null)
   const [connecting, setConnecting] = useState(false)
@@ -103,6 +104,9 @@ export function Welcome({ flow }: Props) {
     )
     root.destroy()
   }
+
+  if (home) return <Home onDemo={handleDefault} onHeartwood={handleHeartwood}
+    connecting={connecting} connectionError={connectionError} />
 
   return (
     <div style={{ maxWidth: 640, margin: '0 auto' }}>

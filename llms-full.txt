@@ -1539,9 +1539,15 @@ writes.
 
 ---
 
+### `nostr-veil/membership` for private enrolment
+
+Start with `createMembershipRegistry(options, now)` and checked founders. Keep the returned registry private. Assign each entitlement a stable random 32-byte hex seat ID. Use `createMembershipRequest(registry, action, seat, now)` to prepare a join, renewal, removal or appeal. Each role signs the request separately with `signMembershipRequest(request, intent, privateKey)` or a BIP-340 signer over `membershipSigningDigest(request, intent)`. Check the registrar with `verifyMembershipInvitation` against independently trusted details. `verifyMembershipSignature` checks one detached signature.
+
+`applyMembershipDecision(registry, seatId, request, signatures, now)` checks the current roster and roles and returns the next registry. Commit it only if the stored ID and revision still match the input. Share only `membershipManifest(registry, now)` through an authenticated channel. If it returns undefined, pause. The organiser checks actual eligibility. See [ring membership](https://github.com/forgesworn/nostr-veil/blob/main/docs/ring-membership.md).
+
 ### `nostr-veil` root export -- everything, plus signing
 
-The root entry point re-exports all of `nostr-veil/nip85`, `nostr-veil/proof` and `nostr-veil/profiles`, and adds the signing utilities below, which exist only at the root. A `privateKey` is always a 64-char hex string.
+The root entry point re-exports `nostr-veil/nip85`, `nostr-veil/proof`, `nostr-veil/profiles` and `nostr-veil/membership`, and adds the Nostr event signing utilities below, which exist only at the root. A `privateKey` is always a 64-char hex string.
 
 #### `computeEventId(event) → string`
 

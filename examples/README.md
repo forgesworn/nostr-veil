@@ -8,10 +8,15 @@ For a local browser demonstration with an independent command-line check,
 try [the joint workshop](./workshop/README.md). It compares separate
 chapter thresholds with a requirement for six distinct keys.
 
+[Ring membership](./ring-membership.ts) starts with five founders and takes a
+reporter through invitation, sponsorship, admission, removal and appeal.
+Run `npm run build` first so the example can import the package subpaths.
+
 ## Run
 
 ```bash
 npx tsx examples/basic-circle.ts
+node --import tsx examples/ring-membership.ts
 npx tsx examples/partial-threshold.ts
 npx tsx examples/nip85-provider.ts
 npx tsx examples/typed-assertions.ts
