@@ -1,12 +1,15 @@
 import type { Topic } from './catalogue.js'
+import { portable } from './links.js'
 
 const paths = {
   arrow: 'M4 12h16m-7-7 7 7-7 7',
   down: 'M12 4v16m-7-7 7 7 7-7',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
   external: 'M6 18 18 6M6 6h12v12',
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM16 16l5 5',
   close: 'M5 5l14 14M5 19 19 5',
   play: 'M7 4.8v14.4L19 12Z',
+  pause: 'M8 5v14M16 5v14',
   check: 'm4 12 5 5L20 6',
   menu: 'M3 7h18M3 17h18',
   more: 'M5 12h14M12 5v14',
@@ -30,7 +33,7 @@ export const colours: Record<Topic, string> = {
 }
 
 export function Brand() {
-  return <a className="nv-brand" href="./" aria-label="nostr-veil home">
+  return <a className="nv-brand" href={portable ? '?' : './'} aria-label="nostr-veil home">
     <svg width="36" height="36" viewBox="-20 -20 40 40" aria-hidden="true">
       {Array.from({ length: 10 }, (_, i) => <ellipse key={i} rx="11" ry="18.5" fill="none"
         transform={`rotate(${i * 18})`} stroke="#b8a0ff" strokeWidth="1.25" />)}

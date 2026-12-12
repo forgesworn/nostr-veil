@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CircleManifest } from 'nostr-veil'
 import { createExercise, type Policy } from './enrolment.js'
 import { Brand, Icon } from './Icons.js'
-import { github } from './links.js'
+import { github, portable } from './links.js'
 import './home.css'
 import './joining.css'
 
@@ -145,11 +145,11 @@ function Exercise({ policy }: {policy: Policy}) {
 export function Joining() {
   const [policy, select] = useState<Policy>('newsroom')
   const [key, reset] = useState(0)
-  const offline = location.protocol === 'file:'
+  const offline = portable || location.protocol === 'file:'
   return <div className="nv">
     {!offline && <link rel="stylesheet" href="./use-cases/fonts/atlas-fonts.css" />}
-    <header className="nv-wrap nv-nav">{offline ? <><strong>nostr-veil</strong><small>Offline exercise</small></>
-      : <><Brand/><a href="./#examples">Back to examples</a></>}</header>
+    <header className="nv-wrap nv-nav">{offline && !portable ? <><strong>nostr-veil</strong><small>Offline exercise</small></>
+      : <><Brand/><a href={portable ? '?#examples' : './#examples'}>Back to examples</a></>}</header>
     <main className="nv-wrap nv-joining">
       <small>Circle membership</small>
       <h1>How do people join a ring?</h1>

@@ -3,7 +3,7 @@ import type { Example } from './catalogue.js'
 import type { Run } from './example-worker.js'
 import ExampleWorker from './example-worker.ts?worker'
 import { colours, Icon } from './Icons.js'
-import { github } from './links.js'
+import { github, portable, site } from './links.js'
 
 function Outcome({ example, run }: { example: Example, run: Run }) {
   const [mode, setMode] = useState<'original' | 'more' | 'change'>('original')
@@ -49,10 +49,15 @@ function Outcome({ example, run }: { example: Example, run: Run }) {
   </>
 }
 
-export function ExampleDialog({ example, close }: { example: Example, close: () => void }) {
+type Browse = { current: number, total: number, step: (direction: number) => void }
+
+export function ExampleDialog({ example, close, browse }: { example: Example, close: () => void, browse?: Browse }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [round, setRound] = useState(0)
   const [run, setRun] = useState<Run | null>()
+  const [share, setShare] = useState(false)
+  const link = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (share) link.current?.select() }, [share])
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
@@ -87,20 +92,29 @@ export function ExampleDialog({ example, close }: { example: Example, close: () 
     <div>
       <div className="nv-dialog-head">
         <span style={{ color: colours[example.topic] }}><Icon name={example.topic} />{example.topic}</span>
+        {browse && <div className="nv-browse">
+          <button aria-label="Previous example" onClick={() => browse.step(-1)}><Icon name="arrow" size={17}/></button>
+          <span>{browse.current + 1} / {browse.total}</span>
+          <button aria-label="Next example" onClick={() => browse.step(1)}><Icon name="arrow" size={17}/></button>
+        </div>}
         <button aria-label="Close example" onClick={close}><Icon name="close" /></button>
       </div>
       <h2 id="nv-title">{example.title}</h2>
       <p>{example.prompt}</p>
-      <p className="nv-note">Loaded from this site and checked on your device with public test keys and a fixed example time.</p>
+      <p className="nv-note">Checked on your device with public test keys and a fixed example time.</p>
       {run ? <Outcome run={run} example={example} /> : run === null
         ? <p role="alert">Couldn’t finish verification. Check that the example loaded and try again.</p>
         : <p role="status" className="nv-progress">Creating and checking signatures…</p>}
       <div className="nv-dialog-links">
         <button disabled={run === undefined} onClick={() => { setRun(undefined); setRound(n => n + 1) }}>
           {run === null ? 'Try again' : 'Run again'}</button>
-        <a href={`./use-cases/${example.slug}/`}>Read the guide</a>
+        <a href={`${site}use-cases/${example.slug}/`} rel="noreferrer">Read the guide</a>
         <a href={`${github}/blob/main/examples/use-cases/${example.slug}.ts`} rel="noreferrer" target="_blank">Source code <Icon name="external" size={14}/></a>
+        <button aria-expanded={share} onClick={() => setShare(!share)}>Share example</button>
       </div>
+      {share && <label className="nv-share">Copy this link to run the same example
+        <input ref={link} readOnly aria-label="Example link" value={(portable ? site : location.origin + location.pathname) + location.hash} onClick={event => event.currentTarget.select()}/>
+      </label>}
     </div>
   </dialog>
 }
