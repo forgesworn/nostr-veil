@@ -94,7 +94,8 @@ without names. Delete the note once the next step is decided.
 
 From a checkout with root and demo dependencies installed, run
 `npm run build` followed by `npm --prefix demo run build:trial`.
-Each build generates a fresh set of test keys. Compare the proposal IDs
+Open `demo/dist/use-cases/workshop-trial.html`. Each build generates
+a fresh set of test keys. Compare the proposal IDs
 under **Which proposal did I check?** if the copies might differ.
 The [regular demo](./README.md) uses the current clock. The comparison
 uses the [replay reader](./compare.ts) and never issues a live approval.

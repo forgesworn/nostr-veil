@@ -31,6 +31,8 @@ if (trial) {
 const html = template
   .replace('</head>', () => `<style>${css.source}</style></head>`)
   .replace(entry, () => `${cases}<script>${js.code.replace(/<\/script/gi, '<\\/script')}</script>`)
-await mkdir('dist', { recursive: true })
-await writeFile(`dist/${screen}.html`, html)
-console.log(`Built dist/${screen}.html`)
+// The demo host serves standalone HTML under the use-case atlas.
+const output = `dist/use-cases/${screen}.html`
+await mkdir('dist/use-cases', { recursive: true })
+await writeFile(output, html)
+console.log(`Built ${output}`)
