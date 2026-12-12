@@ -284,6 +284,10 @@ function ModeSelect({ connecting, connectionError, onHeartwood, onDemo }: {
         You'll form a trust circle, score a source, watch scores aggregate anonymously
         via ring signatures, verify the proof, and optionally disclose your identity.
       </p>
+      <p style={{ marginBottom: '1.5rem', lineHeight: 1.6 }}>
+        <a href="?workshop" style={{ color: '#beb1ff' }}>Try cross-group agreement</a>
+        {' '}· Can two chapters approve a joint workshop?
+      </p>
 
       {/* Trust Trilemma: three properties, clearest framing */}
       <div style={{

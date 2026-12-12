@@ -1,6 +1,6 @@
 # nostr-veil use-case delivery roadmap
 
-Internal planning note · 11 December 2026 · Veil 0.70.1 · source `64ff4287bf99`
+Internal planning note · 12 December 2026 · Veil 0.70.1 · original inventory at `64ff4287bf99`
 
 **First find out if people who stay silent in a poll will privately request a recap. Then see whether a second organisation will act on a result it can check for itself.** The first test is ready in a local KithMoot branch. The second needs two willing decision-makers and can start with two chapters of a co-operative. Neither requires new cryptography.
 
@@ -39,7 +39,7 @@ Of the five application tests, start with the two that need only local software 
 | 5 · After reconciliation works | A maintainer and an independent coordinator assess one hardware and build combination. | A complete run register plus a separate aggregate of matching passes. | Reconcile missing and negative outcomes. Keep the maintainer's release gate independent. Defer physical work until a real test owner is available. |
 | Ongoing | Veil maintainers improve existing integrations. | Exercise release, list and provider decisions against changed inputs. Maintain the admission and credential references. | Prefer gaps exposed by real consumers. Keep changes compatible and requalify the affected paths. |
 
-**If working alone**, prepare the first comparison and build the chapter example with fixtures. The next build depends on a recipient willing to use the result. The order favours reversible decisions with a clear test and an alternative. A DJ receipt tests a different audience and a longer lifecycle. A press room adds a key-distribution dependency. Field acceptance is last because one omitted failure can reverse the decision.
+**If working alone**, prepare the first comparison and run the [chapter demonstration](../../examples/workshop/README.md) with synthetic keys. The next build depends on a recipient willing to use the result. The order favours reversible decisions with a clear test and an alternative. A DJ receipt tests a different audience and a longer lifecycle. A press room adds a key-distribution dependency. Field acceptance is last because one omitted failure can reverse the decision.
 
 ### What each stage means
 
@@ -66,7 +66,9 @@ Of the five application tests, start with the two that need only local software 
 
 **Decision.** Two co-operatives will run a joint session only if at least three eligible keys in each back the same proposal. If six West members support the session and East supplies no result, show “West met its threshold. East still missing.” A combined total of six is misleading.
 
-**Build.** Freeze the session terms and deadline in one signed event. Require each appointed publisher to speak for its own approved roster. Start with separately checked group results and no combined total. Test six plus zero, three plus three, a missing publisher, swapped publishers, a changed agenda and an expired proposal. Show a missing group as unknown. Suppress partial counts, which can reveal support.
+**Local demonstration.** The [joint workshop](../../examples/workshop/README.md) signs the session terms and deadline, pins each publisher to its own roster and checks the two results independently. Try its five samples under both rules, then check the downloaded events in a separate process. The screen hides partial counts and treats a missing result as unknown. The [tests](../../test/examples/joint-workshop.test.ts) also cover a missing signature, swapped publishers, an altered agenda and an expired proposal.
+
+**Do next.** Use the [two-reader exercise and invitation](../../examples/workshop/trial.md) to ask two willing chairs to compare the verified decision with two signed chair reports. Establish how they would agree the plan independently, resolve omissions and handle a changed roster. Keep the trials synthetic until both accept the disclosures. The offline replay checks the software. Whether two organisations would act on the result remains open.
 
 **Acceptance examples.** Decide in advance whether the rule concerns representation or a total. For representation, verify two unscoped statement proofs independently. Pin the event ID, chapter roster, assigned publisher, three distinct signers and unit contributions for each. A reader of a proof can see how many signatures it contains even when the interface hides the number.
 
