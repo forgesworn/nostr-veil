@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build:use-cases": "node ../scripts/build-use-case-pages.mjs",
+    "build:workshop": "node build-workshop.mjs",
     "prebuild": "npm run build:use-cases",
     "predev": "npm run build:use-cases",
     "dev": "vite",

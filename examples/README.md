@@ -4,6 +4,10 @@ Runnable examples for nostr-veil. The top-level scripts are self-contained;
 `examples/use-cases.ts` runs the canonical use-case snippets published on the
 demo site.
 
+For a local browser demonstration with an independent command-line check,
+try [the joint workshop](./workshop/README.md). It compares separate
+chapter thresholds with a requirement for six distinct keys.
+
 ## Run
 
 ```bash

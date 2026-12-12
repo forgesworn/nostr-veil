@@ -1,0 +1,90 @@
+.workshop {
+  --lilac: #beb1ff;
+  --line: #303342;
+  --paper: #10121bf5;
+  width: min(980px, 92%);
+  margin: 0 auto;
+  padding: 1.5rem 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #eff0fa;
+}
+.workshop nav, .work-caption, .work-evidence div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.workshop nav { border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+.workshop a, .workshop summary { color: var(--lilac); text-underline-offset: .2em; cursor: pointer; }
+.workshop nav a { text-decoration: none; }
+.workshop nav span, .work-caption strong, .workshop legend {
+  text-transform: uppercase;
+  font: 600 .75rem/1.5 system-ui, sans-serif;
+  letter-spacing: .12em;
+}
+.workshop nav span { color: #72d8bc; }
+.workshop h1 { margin: 2.2rem 0 .6rem; font-weight: 400; font-size: clamp(2rem, 5.5vw, 3.4rem); line-height: 1.1; }
+.workshop p, .workshop footer { color: #b6bccf; }
+.workshop > p { max-width: 67ch; font-size: 1.08rem; }
+.work-layout { display: grid; grid-template-columns: 18rem minmax(0, 1fr); gap: 1.3rem; margin: 1.75rem 0 1rem; align-items: start; }
+.work-controls, .work-result { padding: 1.35rem; border: 1px solid var(--line); background: var(--paper); border-radius: 1rem; }
+.work-options { border: none; min-width: 0; }
+.work-options legend { margin-bottom: .6rem; color: #b6bccf; }
+.work-options label {
+  display: flex;
+  cursor: pointer;
+  gap: .65rem;
+  padding: .5rem .65rem;
+  border-radius: .45rem;
+  align-items: center;
+  font-size: .94rem;
+}
+.work-options label:has(:checked) { background: #292443; color: #e0dbff; }
+.work-options label:hover { background: #202333; }
+.workshop input { accent-color: var(--lilac); width: 1rem; height: 1rem; }
+.workshop :focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; }
+.work-controls p, .workshop footer, .work-caption span, .work-evidence { font-size: .88rem; }
+.work-controls p { margin: .75rem 0 1.25rem; }
+.work-controls button {
+  cursor: pointer;
+  width: 100%;
+  border-radius: .5rem;
+  padding: .7rem;
+  background: var(--lilac);
+  color: #100f18;
+  border: none;
+  font: 600 .94rem system-ui;
+  margin-top: 1rem;
+}
+.work-controls button:hover { background: #d3caff; }
+.work-result { background: radial-gradient(ellipse at 50% 25%, #1c1e33, var(--paper) 73%); }
+.work-caption { color: #bec3d8; min-height: 1.5rem; }
+.work-chart { display: flex; justify-content: center; text-align: center; margin: 1.5rem 0 2rem; }
+.work-chapter { width: 36%; color: #bac0d1; }
+.work-chapter[data-state="met"], .work-verdict[data-tone="positive"] { color: #69e2c3; }
+.work-chapter[data-state="missing"], .work-chapter[data-state="below-threshold"], .work-verdict[data-tone="hold"] { color: #f5c475; }
+.work-chapter[data-state="invalid"], .work-verdict[data-tone="negative"] { color: #ffa59d; }
+.work-chapter svg { width: min(95%, 155px); font-family: Georgia, serif; }
+.work-chapter h3 { color: #fff; font-size: 1.45rem; font-weight: normal; }
+.work-chapter span { font-size: .9rem; }
+.work-join { flex: 1; max-width: 110px; display: flex; align-items: center; justify-content: center; margin-bottom: 4.5rem; }
+.work-join::before, .work-join::after { content: ""; height: 1px; background: #525470; flex: 1; }
+.work-join span { color: var(--lilac); font: italic 1.65rem Georgia, serif; padding: .35rem; }
+.work-verdict { text-align: center; padding: 1.5rem .4rem; border-top: 1px solid var(--line); }
+.work-verdict h2 { font-size: clamp(1.55rem, 3.6vw, 2.15rem); line-height: 1.18; font-weight: normal; }
+.work-verdict p { max-width: 48ch; margin: .65rem auto 0; }
+.work-evidence { border-top: 1px solid var(--line); padding-top: 1rem; }
+.work-evidence p, .work-evidence div { margin: .8rem 0 .3rem; }
+.work-evidence code { overflow-wrap: anywhere; font-size: .8rem; }
+.work-evidence div { justify-content: start; gap: 1rem; }
+@media (max-width: 740px) {
+  .work-layout { grid-template-columns: minmax(0, 1fr); }
+  .work-result, .work-controls { padding: 1rem; }
+  .work-options { display: flex; flex-wrap: wrap; }
+  .work-options label { font-size: .86rem; padding: .6rem .4rem; gap: .4rem; }
+  .work-chapter { width: 40%; }
+  .work-chapter span { font-size: .82rem; }
+  .workshop h1 { margin-top: 1.5rem; }
+}
