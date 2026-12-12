@@ -1,11 +1,5 @@
 import { verifyProof, verifyFederation, type EventTemplate } from 'nostr-veil'
-import type { UseCaseResult } from '../../../examples/use-cases/_shared.js'
-
-// The same modules run in npm run test:use-cases. Load only the chosen recipe.
-// Each new worker gets a fresh module cache and discards all example keys on exit.
-const recipes = import.meta.glob<{ result: UseCaseResult }>([
-  '../../../examples/use-cases/*.ts', '!../../../examples/use-cases/_*.ts',
-])
+import { recipes } from './recipes.js'
 
 function metric(event: EventTemplate) {
   const tag = event.tags.find(t => t[0] === 'rank')

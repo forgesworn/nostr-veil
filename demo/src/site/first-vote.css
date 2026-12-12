@@ -1,0 +1,89 @@
+.nv-vote {
+  position: absolute;
+  top: 50%;
+  left: 75%;
+  width: min(54%, 650px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+}
+.nv-art, .nv-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nv-art::before {
+  content: ''; position: absolute; inset: -20%;
+  background: radial-gradient(circle, #101022 9%, #42308c45 30%, #24144824 45%, transparent 65%);
+}
+.nv-art::after {
+  position: absolute; inset: 27%; content: ''; border-radius: 50%;
+  background: radial-gradient(circle, #0b0b19 38%, #0e0e20ec 56%, transparent 73%);
+}
+.nv-orbit { position:absolute; width:6.4%; transform:translate(-50%,-50%); }
+.nv-emblem {
+  width: 100%; aspect-ratio:1; display:grid; place-items:center;
+  border-radius: 50%; background: radial-gradient(ellipse at 20% 10%,color-mix(in srgb,var(--ink) 24%,#111025),#100b21 85%);
+  border: 1px solid color-mix(in srgb,var(--ink) 85%,#27165f);
+  color:var(--ink); box-shadow:0 0 0 4px #1511299e,0 0 22px #976cff5c;
+}
+.nv-emblem svg { width: 68%; height: 68%; }
+.nv-dial {
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  position:relative; gap:clamp(7px,1.95cqw,14px); text-align: center; width: 41%;
+}
+.nv-dial small {
+  display:flex; gap: .3em; align-items:center; font-size:clamp(9px,1.7cqw,12px); color:#c0aeff;
+  letter-spacing: .13em; font-weight:550;
+}
+.nv-dial h2 { font-size:clamp(18px,4.3cqw,30px); letter-spacing:-.04em; font-weight:540; line-height:1.14; max-width: 8.5em; }
+.nv-dial p { font-size:clamp(10px,1.94cqw,13px); color:#bebad5; }
+.nv-dial > div { display: flex; gap: .5rem; margin-top:.2rem; }
+.nv-dial button {
+  display:inline-flex; align-items:center; justify-content:center; gap:.35rem;
+  padding-inline:clamp(13px,3.45cqw,24px);
+  min-height:clamp(36px,6.4cqw,44px); border:1px solid #ac92ff; border-radius:100px;
+  background:#cebcff; color:#180f2d; font-size:clamp(13px,2.25cqw,16px); font-weight:600;
+}
+.nv-dial button + button { border-color:#70688f; color:white; background:#211e37; }
+.nv-dial button:hover { background:#e8e0ff; color:#120d22; }
+.nv-dial button.nv-again { min-height: 1.65rem; font-size:clamp(12px,2.05cqw,14px); background:none; color:#cfc4eb; border:0; font-weight:450; }
+.nv-dial button.nv-again:hover { text-decoration:underline; }
+.nv-vote[data-phase=done] small { color: #86ecd4; }
+.nv-vote[data-phase=done] .nv-dial button:first-of-type { background:#94f1dc; border-color:transparent; }
+.nv-vote[data-phase=done] .nv-dial button:first-of-type:hover { background:#d0fcf3; }
+.nv-dial [role=alert] { font-size:1rem; color:#f9bdba; }
+.nv-inspection .nv-dialog-head span { color:#91ebd3; }
+.nv-register { display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem; padding:1rem 0; border-block:1px solid var(--line); margin:1.2rem 0; }
+.nv-register h3 { font-size:1rem; letter-spacing:-.02em; margin-bottom:.85rem; }
+.nv-keyring,.nv-slips { display:flex; gap:.55rem; }
+.nv-keyring > div { display:grid; justify-items:center; gap:.5rem; }
+.nv-keyring .nv-emblem { width:32px; box-shadow:none; }
+.nv-keyring code { font: 11px var(--mono); color:var(--muted); }
+.nv-slips span { color:#d9d0ff; border:1px solid #4d446e; border-radius:5px; background:#2b253d; padding:.5rem .55rem; font-size:.86rem; }
+.nv-inspection .nv-proof { display:flex; align-items:baseline; flex-wrap:wrap; gap:.45rem; justify-content:space-between; }
+.nv-inspection .nv-proof strong { font-weight:550; }
+.nv-inspection .nv-proof p { margin:0; }
+.nv-inspection .nv-try a { display:inline-flex; align-items:center; gap:.3rem; }
+.nv-inspection details { margin-top:1rem; }
+.nv-inspection pre { line-height:1.65; }
+@media (prefers-reduced-motion:no-preference) {
+  .nv-vote[data-phase=busy] canvas { animation:nv-turn 3s linear infinite; }
+  .nv-vote[data-phase=done] .nv-emblem { animation:nv-flare 1s ease-out; }
+  .nv-vote[data-phase=done] .nv-dial { animation:nv-arrive .35s ease-out; }
+  .nv-dial button:hover { transform:translateY(-2px); }
+  @keyframes nv-turn { to { transform:rotate(360deg) } }
+  @keyframes nv-flare { 20% { box-shadow:0 0 0 14px #8deedc30, 0 0 50px #91f5ea; } }
+  @keyframes nv-arrive { from { opacity:.4; transform:translateY(4px) } }
+}
+@media (max-width:990px) {
+  .nv-vote { width:55%; left:76%; }
+  .nv-art::after { inset:24%; }
+  .nv-dial { width:48%; }
+}
+@media (max-width:760px) {
+  .nv-vote { width:min(124%,500px); position:relative; top:auto; left:50%; transform:translateX(-50%); margin-block:-.6rem -1rem; }
+}
+@media (max-width:430px) {
+  .nv-vote { width:130%; }
+  .nv-keyring { gap:.45rem; }
+  .nv-keyring code { font-size:.6rem; }
+}

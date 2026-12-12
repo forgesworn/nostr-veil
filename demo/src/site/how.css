@@ -1,0 +1,39 @@
+.nv .nv-wrap.nv-how { display:grid; grid-template-columns: .95fr 1fr; align-items:center; gap:9%; padding-block:clamp(3rem,6vw,6rem); }
+.nv-how h2 { margin-bottom:2rem; }
+.nv-step { border-top:1px solid var(--line); }
+.nv-step:last-child { border-bottom:1px solid var(--line); }
+.nv-step button { width:100%; display:flex; align-items:center; padding:1.25rem 0; font-size:clamp(1rem,1.55vw,1.22rem); gap:1em; text-align:left; }
+.nv-step button svg { margin-left:auto; color:var(--muted); }
+.nv-step button[aria-expanded=true] { cursor:default; color:var(--accent); }
+.nv-step button[aria-expanded=true] svg { transform:rotate(180deg); }
+.nv-step > div { padding:0 0 1.1rem 2.35rem; }
+.nv-step a { font-size:.92rem; width:fit-content; }
+.nv-forum {
+  text-align:center; background:radial-gradient(ellipse,#1b1630 0%,transparent 70%), #101018;
+  border:1px solid var(--line); border-radius:22px; padding:clamp(1.15rem,2.8vw,2rem); min-width:0;
+}
+.nv-forum figcaption { font:400 clamp(1.35rem,2.15vw,1.9rem)/1.15 Georgia,serif; letter-spacing:-.03em; text-wrap:balance; }
+.nv-map { position:relative; margin-top:1.5rem; container-type:inline-size; }
+.nv-map > svg { width:100%; display:block; }
+.nv-map > span { position:absolute; transform:translateY(-50%); }
+.nv-public { left:2.6%; width:6.4%; }
+.nv-public-vote { right:0; width:14%; font-size:clamp(.7rem,3.2cqw,1rem); background:#1b1a2a; border:1px solid #4a465b; border-radius:6px; padding:1cqw; }
+.nv-forum[data-step="0"] .nv-public .nv-emblem { box-shadow:0 0 18px color-mix(in srgb,var(--ink) 36%,transparent); }
+.nv-forum:not([data-step="0"]) .nv-public { opacity:.67; }
+.nv-forum[data-step="1"] .nv-knot { filter:drop-shadow(0 0 9px #9f82ff); }
+.nv-forum[data-step="2"] .nv-public-vote { background:#183233; border-color:#53c0a3; color:#86ebd4; }
+.nv-map-labels { display:flex; justify-content:space-between; color:#aba9c0; font:clamp(.7rem,1vw,.84rem) var(--mono); }
+.nv-forum[data-step="0"] .nv-map-labels span:first-child,
+.nv-forum[data-step="1"] .nv-map-labels span:nth-child(2),
+.nv-forum[data-step="2"] .nv-map-labels span:last-child { color:white; }
+.nv-forum a { width:fit-content; margin:1.8rem auto 0; font-size:.93rem; }
+@media (prefers-reduced-motion:no-preference) {
+  .nv-forum .nv-knot, .nv-public, .nv-public-vote { transition:filter .4s,opacity .4s,background .4s; }
+  .nv-forum[data-step="2"] .nv-wire { stroke-dasharray:7 4; animation:nv-path 1.6s ease-out; }
+  @keyframes nv-path { from { stroke-dashoffset:55; } to { stroke-dashoffset:0; } }
+}
+@media (max-width:850px) {
+  .nv .nv-wrap.nv-how { grid-template-columns:1fr; gap:2rem; }
+  .nv-forum { width:min(100%, 530px); justify-self:center; }
+  .nv-step > div { padding-left:0; }
+}

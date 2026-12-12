@@ -34,6 +34,27 @@ test('the winning demo, the workshop and the searchable examples share one front
   await expect(page.getByText('THE TRUST TRILEMMA', { exact: true })).toBeVisible()
 })
 
+test('a visitor can explore a shortlist, share one example and keep their place', async ({ page }) => {
+  await page.goto('./?ref=private-group#examples')
+  const search = page.getByRole('searchbox')
+  await search.fill('journalism')
+  const first = page.getByRole('link', { name: /Source corroboration/i })
+  await first.click()
+  await page.getByRole('button', { name: 'Next example' }).click()
+  const dialog = page.getByRole('dialog')
+  const heading = await dialog.getByRole('heading').innerText()
+  expect(heading).not.toBe('Source corroboration')
+  await page.getByRole('button', { name: 'Share example' }).click()
+  const address = await dialog.getByRole('textbox', { name: 'Example link' }).inputValue()
+  expect(address).toEqual(page.url().replace('?ref=private-group', ''))
+  expect(address).not.toContain('journalism')
+  await page.keyboard.press('Escape')
+  await expect(first).toBeFocused()
+  await expect(search).toHaveValue('journalism')
+  await page.goto(address)
+  await expect(dialog.getByRole('heading')).toHaveText(heading)
+})
+
 test('members qualify before joining and readers choose whether to accept the new ring', async ({ page }) => {
   await page.setViewportSize({width: 360, height: 800})
   await page.goto('./')
@@ -126,26 +147,47 @@ test('the offline enrolment exercise checks a ticket and never requests external
   expect(contacts).toEqual([])
 })
 
-test('every published example runs locally and detects a changed result', async ({ page, baseURL }) => {
+for (const offline of [false, true]) test('every ' + (offline ? 'offline' : 'published') + ' example runs locally and detects a changed result', async ({ page, baseURL, context }, info) => {
   test.setTimeout(240_000)
   const contacts: string[] = []
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
-    if (url.origin === new URL(baseURL!).origin) return route.continue()
+    if (url.protocol === 'file:' || url.protocol === 'blob:' || url.origin === new URL(baseURL!).origin) return route.continue()
     contacts.push(url.href)
     return route.abort()
   })
   await page.routeWebSocket(/.*/, socket => { contacts.push(socket.url()) })
   await page.setViewportSize({width: 360, height: 740})
   await page.goto('./')
+  if (offline) {
+    const download = page.waitForEvent('download')
+    await page.getByRole('link', { name: 'Download offline edition' }).click({timeout:4000})
+    const copy = info.outputPath('veil.html')
+    await (await download).saveAs(copy)
+    await context.setOffline(true)
+    page.on('request', request => {
+      if (/^https?:/.test(request.url())) contacts.push(request.url())
+    })
+    await page.goto(pathToFileURL(copy).href)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible({ timeout: 2000 })
+    await page.setViewportSize({ width: 360, height: 740 })
+    await page.getByRole('button', { name:'Vote yes' }).click()
+    await expect(page.getByRole('region', { name: 'Practice vote' })).toContainText('2 yes', { timeout:15000 })
+    await page.getByRole('link', { name:'How do people join a ring?' }).click()
+    await page.getByRole('button', { name:'Sign practice request' }).click()
+    await expect(page.getByText('Key control verified')).toBeVisible()
+    await page.getByRole('link', { name:'Back to examples' }).click()
+  }
   await page.getByRole('button', { name: /show all 75/i }).click()
-  const links = page.locator('a[href^="#example/"]')
+  const links = page.locator('#examples a[href^="#example/"]')
   expect((await links.evaluateAll(nodes => nodes.map(n => n.getAttribute('href')!.slice(9)))).sort()).toEqual([...slugs].sort())
   const modal = page.getByRole('dialog')
   for (const slug of slugs) {
-    await page.locator('a[href="#example/' + slug + '"]').click()
+    await page.locator('#examples a[href="#example/' + slug + '"]').click()
     await expect(modal.getByRole('status'), slug).toContainText('Proof verified', { timeout: 15_000 })
-    await expect(modal.getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', './use-cases/' + slug + '/')
+    const base = offline ? 'https://veil.forgesworn.dev/' : './'
+    await expect(modal.getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', base + 'use-cases/' + slug + '/')
     expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth), slug).toBe(true)
     await modal.getByRole('button', { name: 'Change published result' }).click()
     await expect(modal.getByRole('status'), slug).toContainText('Proof rejected')

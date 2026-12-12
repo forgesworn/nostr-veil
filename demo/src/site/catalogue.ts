@@ -99,3 +99,51 @@ export const examples = [
   study('referee-reports-reviewer-pool', 'Peer review reports', 'How many eligible reviewers endorsed the same referee report?', 'The count establishes support within an enrolled pool. Editors still need to assess the report.'),
   study('evaluator-panels', 'AI model evaluation', 'How did evaluators grade the same model output?', 'The median applies to one output and rubric. Other prompts can produce different results.'),
 ]
+
+// Vocabulary visitors use before they know the name of a particular proof.
+// Resolve locally so a search for a sensitive subject never leaves the page.
+const vocabulary: Record<string, string> = {
+  'source-corroboration': 'journalism newsroom reporters fact checking news whistleblower',
+  'event-claim-verification': 'journalism newsroom fact checking posts misinformation',
+  'article-research-review': 'journalism newsroom publishing editors fact checking',
+  'leak-authentication': 'journalism newsroom whistleblower leaks',
+  'multi-source-confirmation': 'journalism reporters fact checking',
+  'anonymous-group-decisions': 'hold vote voting poll polls survey ballots committee club group decision',
+  'member-surveys': 'poll polls members feedback club questions',
+  'privacy-preserving-onboarding': 'join joining group ring invite new members membership access',
+  'relay-community-admission': 'join joining group access membership invite moderators',
+  'coalition-head-counts': 'membership vote voting committee chapters quorum overlap',
+  'rolling-rosters': 'membership changes renewal committee',
+  'team-pulses': 'employee staff feedback polls anonymous survey workplace',
+  'employer-staff-review': 'staff feedback jobs employee workplace',
+  'misconduct-reports-threshold': 'workplace whistleblower harassment abuse reporting safety',
+  'event-talk-review': 'attendees conference feedback festival meetup organisers',
+  'competition-hackathon-entries': 'contest competition judging judges conference feedback',
+  'course-run-review': 'education student feedback teaching university',
+  'venue-safety-access-review': 'conference festival meetup accessibility venue',
+  'grant-funding-proposal-review': 'funding vote non profit charity foundation',
+  'scam-payee-flags': 'fraud scams payments warnings',
+  'vendor-marketplace-signals': 'shopping online store shop seller ecommerce fraud',
+  'counterfeit-product-safety-reports': 'shopping fraud fake goods ecommerce',
+  'release-merge-signoff-quorums': 'open source software developers maintainers approval code review',
+  'release-package-maintainer-reputation': 'software supply chain open source developers dependencies npm',
+  'reproducible-build-confirmations': 'software supply chain open source developers',
+  'maintainer-key-concerns': 'open source software supply chain developers',
+  'mcp-agent-tool-skill-review': 'ai agents developers tools',
+  'relay-probe-committees': 'relay operators monitoring uptime network infrastructure',
+  'ecash-mint-reliability': 'cashu bitcoin money payments',
+  'lightning-service-providers-wallet-backends': 'bitcoin money payments',
+}
+
+const normalise = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const indexed = examples.map(example => {
+  const { title, topic, prompt, meaning, slug } = example
+  return { example, text: normalise([title, topic, prompt, meaning, slug, vocabulary[slug]].join(' ')) }
+})
+
+export function findExamples(query: string, topic: Topic | 'All') {
+  const words = normalise(query).split(' ')
+  const terms = words.filter(word => !['how', 'can', 'do', 'i', 'we', 'my', 'a', 'the', 'to', 'our', 'for'].includes(word))
+  return indexed.filter(({example, text}) => (topic === 'All' || example.topic === topic)
+    && (terms.length ? terms : words).every(term => text.includes(term))).map(item => item.example)
+}
