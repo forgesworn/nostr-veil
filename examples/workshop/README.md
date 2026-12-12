@@ -8,19 +8,26 @@ To compare this with two ordinary signed chair reports, use the
 [two-reader trial guide and invitation](./trial.md). The comparison
 replays the same signed cases for both readers, in opposite method orders.
 
-## Try it locally
+## Try the workshop
+
+Open the [live workshop](https://veil.forgesworn.dev/?workshop).
+The download links below the simulation save the workshop and the
+two-reader trial as separate HTML files. Each works offline.
+
+## Build it locally
 
 From the repository root, install the dependencies once and build the
-standalone file.
+demo and both standalone files.
 
 ```sh
 npm ci
 npm --prefix demo ci
-npm --prefix demo run build:workshop
+npm --prefix demo run build
 ```
 
-Open `demo/dist/workshop.html` directly. It also works offline. A normal
-demo build replaces `demo/dist`, so run the standalone build last.
+Open `demo/dist/workshop.html` directly. Keep a copy of
+`demo/dist/workshop-trial.html` outside the build directory if a trial
+is in progress. Each build generates fresh proposals.
 For development, run `npm run demo` and choose **Try cross-group agreement**.
 
 Start with **One shared signer**. Switch between **Chapter thresholds**

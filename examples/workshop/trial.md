@@ -34,8 +34,9 @@ prefer to avoid opening a file.
    A general answer is enough. Avoid collecting names or accounts of
    disputes. Explain that the exercise compares two ways of checking
    the same decision and that participation is voluntary.
-2. Give both readers copies of **one build** of
-   `demo/dist/workshop-trial.html`. Reader A sees the signed reports
+2. Choose **Download the two-reader trial** below the
+   [workshop](https://veil.forgesworn.dev/?workshop) or build it locally.
+   Give both readers copies of **the same file**. Reader A sees the signed reports
    first. Reader B sees the member proofs first. Let each reader work
    alone. Neither needs to know the other reader's choice.
 3. Explain that the three proposals are fictional. The file replays

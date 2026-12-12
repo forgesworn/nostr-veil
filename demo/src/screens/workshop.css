@@ -17,6 +17,8 @@
   gap: .5rem;
 }
 .workshop nav { border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
+.work-downloads { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.work-downloads p { margin: 1rem 0 .25rem; max-width: 75ch; }
 .workshop a, .workshop summary { color: var(--lilac); text-underline-offset: .2em; cursor: pointer; }
 .workshop nav a { text-decoration: none; }
 .workshop nav span, .work-caption strong, .workshop legend {

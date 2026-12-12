@@ -1,13 +1,31 @@
-import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
-import { test, expect } from '@playwright/test'
+import { pathToFileURL } from 'node:url'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 
-const demo = new URL('../../demo/', import.meta.url)
-const file = new URL('dist/workshop-trial.html', demo)
+async function downloadCopy(page: Page, info: TestInfo, name: string) {
+  await page.goto('./?workshop')
+  const link = page.locator(`a[download="${name}"]`)
+  await expect(link).toBeVisible()
+  const pending = page.waitForEvent('download')
+  await link.click()
+  const copy = await pending
+  expect(copy.suggestedFilename()).toBe(name)
+  const path = info.outputPath(name)
+  await copy.saveAs(path)
+  return pathToFileURL(path)
+}
 
-test('two offline readers check the same signed cases in opposite orders without sharing their answers', async ({ browser }) => {
+test('the downloaded workshop works offline without links back to the site', async ({ page, context }, info) => {
+  const file = await downloadCopy(page, info, 'workshop.html')
+  await context.setOffline(true)
+  await page.goto(file.href)
+  await expect(page.getByRole('status')).toContainText('Waiting for East', { timeout: 15_000 })
+  await expect(page.locator('a[download$=".html"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Veil demo' })).toHaveCount(0)
+})
+
+test('two offline readers check the same signed cases in opposite orders without sharing their answers', async ({ browser, page: site }, info) => {
   test.setTimeout(60_000)
-  execFileSync(process.execPath, ['--import', 'tsx', 'build-workshop.mjs', '--trial'], { cwd: fileURLToPath(demo) })
+  const file = await downloadCopy(site, info, 'workshop-trial.html')
   const references: string[][] = []
   for (const reader of ['A', 'B']) {
     const context = await browser.newContext({ offline: true, viewport: { width: reader === 'B' ? 360 : 1080, height: 760 } })

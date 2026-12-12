@@ -166,7 +166,15 @@ export function Workshop() {
       </section>
       <Check key={`${rule}-${sample}-${sequence}`} rule={rule} sample={sample} />
     </div>
-    <footer>Each change starts a fresh five-minute proposal. Both rosters contain eight keys and share three.
-      The rings show membership, never which keys signed. All keys are synthetic. Nothing is sent to a relay.</footer>
+    <footer>
+      Each change starts a fresh five-minute proposal. Both rosters contain eight keys and share three.
+      The rings show membership, never which keys signed. All keys are synthetic. Nothing is sent to a relay.
+      {import.meta.env.PROD && location.protocol !== 'file:' && <div className="work-downloads">
+        <a href="./workshop.html" download="workshop.html">Download the offline workshop</a>
+        <p>Would a signed report from each chair be enough? Compare reports and member proofs in a ten-minute trial.
+          Give both readers copies of the same download so they see identical proposals.</p>
+        <a href="./workshop-trial.html" download="workshop-trial.html">Download the two-reader trial</a>
+      </div>}
+    </footer>
   </main>
 }

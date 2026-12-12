@@ -9,7 +9,8 @@
     "prebuild": "npm run build:use-cases",
     "predev": "npm run build:use-cases",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "postbuild": "npm run build:workshop && npm run build:trial"
   },
   "dependencies": {
     "@forgesworn/ring-sig": "^3.0.0",
