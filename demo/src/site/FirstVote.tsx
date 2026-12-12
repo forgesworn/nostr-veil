@@ -115,7 +115,7 @@ export function FirstVote() {
     set('ready')
   }
   return <section className="nv-vote" aria-label="Practice vote" data-phase={typeof state === 'string' ? state : 'done'}>
-    <Ring/>
+    <Ring verified={typeof state === 'object'}/>
     <div ref={controls} className="nv-dial" aria-live="polite" aria-atomic="true">
       {state === 'ready' ? <>
         <small>Practice vote</small>

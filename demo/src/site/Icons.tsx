@@ -9,6 +9,7 @@ const paths = {
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM16 16l5 5',
   close: 'M5 5l14 14M5 19 19 5',
   play: 'M7 4.8v14.4L19 12Z',
+  pause: 'M8 5v14M16 5v14',
   check: 'm4 12 5 5L20 6',
   menu: 'M3 7h18M3 17h18',
   more: 'M5 12h14M12 5v14',

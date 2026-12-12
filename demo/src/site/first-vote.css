@@ -8,8 +8,21 @@
   display: grid;
   place-items: center;
   container-type: inline-size;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .nv-art, .nv-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nv-art { isolation: isolate; }
+.nv-art canvas + canvas { mix-blend-mode: plus-lighter; }
+.nv .nv-motion {
+  display:grid; place-items:center; position:absolute; right:10%; bottom:9%; width:40px; height:40px;
+  border-radius:50%; border:1px solid #afa5eb44; color:#c4bcdd; background:#1311258a;
+}
+.nv .nv-motion:hover { color:white; border-color:#b5a2ff; background:#221c39; }
+@media (prefers-reduced-motion: reduce) {
+  .nv .nv-motion { display:none; }
+}
 .nv-art::before {
   content: ''; position: absolute; inset: -20%;
   background: radial-gradient(circle, #101022 9%, #42308c45 30%, #24144824 45%, transparent 65%);
@@ -51,6 +64,7 @@
 .nv-vote[data-phase=done] .nv-dial button:first-of-type { background:#94f1dc; border-color:transparent; }
 .nv-vote[data-phase=done] .nv-dial button:first-of-type:hover { background:#d0fcf3; }
 .nv-dial [role=alert] { font-size:1rem; color:#f9bdba; }
+.nv-inspection { -webkit-user-select:text; user-select:text; }
 .nv-inspection .nv-dialog-head span { color:#91ebd3; }
 .nv-register { display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem; padding:1rem 0; border-block:1px solid var(--line); margin:1.2rem 0; }
 .nv-register h3 { font-size:1rem; letter-spacing:-.02em; margin-bottom:.85rem; }
@@ -66,11 +80,9 @@
 .nv-inspection details { margin-top:1rem; }
 .nv-inspection pre { line-height:1.65; }
 @media (prefers-reduced-motion:no-preference) {
-  .nv-vote[data-phase=busy] canvas { animation:nv-turn 3s linear infinite; }
-  .nv-vote[data-phase=done] .nv-emblem { animation:nv-flare 1s ease-out; }
-  .nv-vote[data-phase=done] .nv-dial { animation:nv-arrive .35s ease-out; }
+  .nv-vote[data-phase=done]:has(.nv-motion[data-paused=false]) .nv-emblem { animation:nv-flare 1s ease-out; }
+  .nv-vote[data-phase=done]:has(.nv-motion[data-paused=false]) .nv-dial { animation:nv-arrive .35s ease-out; }
   .nv-dial button:hover { transform:translateY(-2px); }
-  @keyframes nv-turn { to { transform:rotate(360deg) } }
   @keyframes nv-flare { 20% { box-shadow:0 0 0 14px #8deedc30, 0 0 50px #91f5ea; } }
   @keyframes nv-arrive { from { opacity:.4; transform:translateY(4px) } }
 }
