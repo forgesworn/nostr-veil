@@ -18,6 +18,10 @@
       "types": "./dist/proof/index.d.ts",
       "import": "./dist/proof/index.js"
     },
+    "./membership": {
+      "types": "./dist/membership/index.d.ts",
+      "import": "./dist/membership/index.js"
+    },
     "./profiles": {
       "types": "./dist/profiles/index.d.ts",
       "import": "./dist/profiles/index.js"

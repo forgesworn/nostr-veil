@@ -13,6 +13,8 @@ A privacy layer for Nostr reputation systems. A reviewer can verify that distinc
 
 **New here?** The [**use-case overview**](https://veil.forgesworn.dev/use-cases/) covers what nostr-veil is, the problem it solves, and practical things you can build on it today.
 
+**How does someone join a ring?** The founders agree on a first roster. An organiser privately invites a key, the applicant signs to prove control, and the group checks eligibility and sponsorship. Readers choose whether to trust the updated roster. See the [membership guide](./docs/ring-membership.md) and [runnable example](./examples/ring-membership.ts).
+
 ---
 
 ## Key concepts
@@ -286,9 +288,27 @@ can fetch or normalise the observation for you, and the resolver helpers when
 your application already has registry, service, or list observations from its
 own infrastructure. Avoid hand-written `pass` records in production.
 
+### `nostr-veil/membership` for private enrolment
+
+Use this layer to decide which keys can contribute to a circle. The host
+application checks real eligibility and keeps the registry private. The
+[membership guide](./docs/ring-membership.md) covers each role and the
+storage requirements. Times are Unix seconds and default to the local clock.
+
+| Export | Purpose |
+| --- | --- |
+| `createMembershipRegistry(options, now?)` | Start with checked founders, expiry rules and separate registrar and appeal keys. |
+| `createMembershipRequest(registry, action, seat, now?)` | Prepare a short-lived request to join, renew, revoke or appeal. |
+| `signMembershipRequest(request, intent, privateKey)` | Sign one role's decision locally. |
+| `membershipSigningDigest(request, intent)` | Get the bytes for an external BIP-340 signer. |
+| `verifyMembershipInvitation(request, invite, context, now?)` | Check who invited the applicant, for which roster, key, action and time window. |
+| `verifyMembershipSignature(request, signature, intent, pubkey)` | Check one role's signature against the expected key. |
+| `applyMembershipDecision(registry, seatId, request, signatures, now?)` | Check the decision and return a new registry. Commit it atomically against the previous ID and revision. |
+| `membershipManifest(registry, now?)` | Get the current public roster. Pause if the result is `undefined`. |
+
 ### Root export (`nostr-veil`) -- everything, plus signing
 
-The root entry point re-exports all of `nostr-veil/nip85`, `nostr-veil/proof` and `nostr-veil/profiles`, and adds the signing helpers below. One `import ... from 'nostr-veil'` reaches every export in this reference; the subpath exports exist only so you can import a single layer. The signing helpers are available from the root only.
+The root entry point re-exports `nostr-veil/nip85`, `nostr-veil/proof`, `nostr-veil/profiles` and `nostr-veil/membership`. The Nostr event signing helpers below are available from the root only.
 
 | Export | Description |
 |--------|-------------|

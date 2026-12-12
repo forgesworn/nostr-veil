@@ -31,9 +31,11 @@ members.
    retire the previous one for future rounds. Replacing a lost key halfway
    through a vote can let one person take two turns.
 
-The exercise runs all roles on one device with practice keys. It demonstrates
-the checks without providing a directory, issuing invitations, checking real
-documents or operating a membership service. Proving existing membership
+The exercise runs all roles on one device with practice keys. It uses
+[`nostr-veil/membership`](./ring-membership.md) to sign private invitations,
+check approvals, renew a term, revoke a key and decide an appeal. The host
+application supplies a directory, private delivery, real evidence checks and
+durable storage. Proving existing membership
 to join a session is a [later step](./use-case-pages/relay-community-admission.md).
 
 - Publish who can join the circle and who approves membership.

@@ -8,6 +8,8 @@
 .nv-exercise { display: grid; grid-template-columns: 1.35fr 1fr; gap: 1rem; }
 .nv-exercise > * { min-width: 0; padding: clamp(1.2rem,3vw,2rem); background: #171620; border: 1px solid #33323e; border-radius: 18px; font-size: .93rem; }
 .nv-exercise aside { background: radial-gradient(circle at 50% 16%, #302744, transparent 43%), #12121b; }
+.nv-joining .nv-lifecycle { grid-column: 1 / -1; display: grid; grid-template-columns: 1.35fr 1fr; gap: 1.5rem; align-items: center; }
+.nv-lifecycle p:last-child { margin-bottom: 0; }
 .nv-exercise h3 { margin-top: .6rem; }
 .nv-exercise hr { border: none; border-top: 1px solid #363447; margin: 1.4rem 0; }
 .nv-exercise button { background: var(--accent); color: #17101f; padding: .68rem 1rem; font-weight: 550; font-size: .85rem; border-radius: 8px; margin: .15rem .5rem .15rem 0; }
@@ -26,6 +28,6 @@
 .nv-joining .nv-how h2 { margin-bottom: 1.2rem; }
 @media (max-width:760px) {
   .nv .nv-joining { padding-top: 2rem; }
-  .nv-exercise { grid-template-columns: 1fr; }
+  .nv-exercise, .nv-joining .nv-lifecycle { grid-template-columns: 1fr; }
   .nv-joining .nv-filters button:last-child { margin-left: 0; }
 }

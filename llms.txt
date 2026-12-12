@@ -95,7 +95,9 @@ untrusted relays. Pass `expectedKind` because v1 proofs are not kind-bound.
 
 ## API Surface
 
-Three subpath exports (`nostr-veil/nip85`, `nostr-veil/proof`, `nostr-veil/profiles`), plus a root (`nostr-veil`) that re-exports all three and adds the signing helpers `signEvent`, `verifySignedEvent` and `computeEventId`, which exist only at the root:
+The root `nostr-veil` re-exports all four subpaths below and adds `signEvent`, `verifySignedEvent` and `computeEventId`.
+
+**`nostr-veil/membership`** handles private invitations, renewals, revocations and appeals. Use `createMembershipRegistry`, `createMembershipRequest`, `signMembershipRequest` or `membershipSigningDigest`, `verifyMembershipInvitation`, `verifyMembershipSignature` and `applyMembershipDecision`. Persist the private registry atomically against its ID and revision. Share only the output of `membershipManifest` with readers. Organisers check real eligibility.
 
 **`nostr-veil/nip85`** -- NIP-85 foundation (kinds 30382-30385 + 10040):
 `buildUserAssertion(pubkey, metrics)`, `buildEventAssertion(eventId, metrics)`, `buildAddressableAssertion(address, metrics)`, `buildIdentifierAssertion(identifier, kTag, metrics)`, `buildProviderDeclaration(providers, encryptedContent?)` where providers is `{ kind, metric, servicePubkey, relayHint }[]`, `parseAssertion(event)`, `parseProviderDeclaration(event, decryptFn?)`, `validateAssertion(event, options?)`, `validateAssertionStrict(event)`, `validateProviderDeclarationStrict(event)`, `assertionFilter({ kind, subject?, provider? })`, `providerFilter(pubkey)`, `NIP85_KINDS`
