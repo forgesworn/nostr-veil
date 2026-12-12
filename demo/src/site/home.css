@@ -188,3 +188,12 @@ body:has(.nv-dialog[open]) { overflow: hidden; }
   .nv a, .nv button { transition: none; }
   .nv .nv-card:hover { transform:none; }
 }
+
+.nv-research-link {
+  display:flex; align-items:center; justify-content:space-between; gap:1.25rem; flex-wrap:wrap;
+  padding-block:clamp(2rem,4vw,3.75rem); border-top:1px solid var(--line);
+}
+.nv-research-link h2 { margin:.65rem 0; }
+.nv-research-link p { font-size:.94rem; max-width:38rem; }
+.nv .nv-research-link a { display:flex; align-items:center; gap:.6rem; padding:.85rem 1.2rem; color:#cebaff; border:1px solid #544776; border-radius:9px; }
+.nv .nv-research-link a:hover { background:#242036; color:white; }
