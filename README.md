@@ -13,6 +13,8 @@ A privacy layer for Nostr reputation systems. A reviewer can verify that distinc
 
 **New here?** The [**use-case overview**](https://veil.forgesworn.dev/use-cases/) covers what nostr-veil is, the problem it solves, and practical things you can build on it today.
 
+**What else can a reader check?** The [research lab and capability roadmap](./docs/research/README.md) compares a signed NIP-85 rating with its Veil proof. Run three local experiments on ballot inclusion, blind enrolment and private membership. These experiments use synthetic data and stay outside the published library API.
+
 **How does someone join a ring?** The founders agree on a first roster. An organiser privately invites a key, the applicant signs to prove control, and the group checks eligibility and sponsorship. Readers choose whether to trust the updated roster. See the [membership guide](./docs/ring-membership.md) and [runnable example](./examples/ring-membership.ts).
 
 ---

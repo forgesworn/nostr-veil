@@ -1,4 +1,4 @@
-// The offline edition embeds the UI, fonts and two executable workers.
+// The offline edition embeds the UI, fonts and executable workers.
 // esbuild preserves lazy import boundaries inside a single module, even
 // for recipes with top-level await. Only the chosen recipe runs.
 import { build } from 'esbuild'
@@ -54,7 +54,7 @@ const workers = {
 
 const { outputFiles } = await build({
   ...options, entryPoints: ['src/portable.tsx'], outdir: 'dist', format: 'iife',
-  plugins: [workers], loader: { '.woff2': 'dataurl' },
+  plugins: [workers], loader: { '.woff2': 'dataurl', '.md': 'text' },
 })
 const js = outputFiles.find(f => f.path.endsWith('.js'))
 const css = outputFiles.find(f => f.path.endsWith('.css'))
@@ -62,6 +62,7 @@ if (!js || !css || outputFiles.length !== 2) throw new Error('Expected one scrip
 
 const licences = await Promise.all(['inter', 'jetbrains-mono'].map(
   name => readFile('public/use-cases/fonts/' + name + '-OFL.txt', 'utf8')))
+licences.push(await readFile('public/research-licences.txt', 'utf8'))
 const html = await readFile('index.html', 'utf8')
 const entry = '<script type="module" src="/src/main.tsx"></script>'
 if (!html.includes(entry)) throw new Error('Missing entry point')

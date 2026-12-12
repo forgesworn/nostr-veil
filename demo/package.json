@@ -16,8 +16,8 @@
   },
   "dependencies": {
     "@forgesworn/ring-sig": "^3.0.0",
-    "@noble/curves": "^2.0.1",
-    "@noble/hashes": "^2.0.1",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
     "@types/d3": "^7.4.3",
     "d3": "^7.9.0",
     "nostr-attestations": "^2.5.0",

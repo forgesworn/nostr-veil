@@ -126,6 +126,7 @@ export function Home({ onDemo, onHeartwood, connecting, connectionError }: Props
         <a href="#examples">Examples</a>
         <a href="#how">How it works</a>
         <a href="?join">Joining a ring</a>
+        <a href="?research">Research</a>
         {!portable && <a href="?demo">Original demo</a>}
         <a href={site + 'use-cases/'}>Docs <Icon name="external" size={14}/></a>
         <a href={github} rel="noreferrer" className="nv-github">
@@ -152,6 +153,13 @@ export function Home({ onDemo, onHeartwood, connecting, connectionError }: Props
     </section>
     <Library/>
     <How/>
+    <section className="nv-wrap nv-research-link">
+      <div><small>Research lab</small>
+        <h2>Can a valid result leave someone out?</h2>
+        <p>Read a NIP-85 rating, check a missing ballot and try two ways to keep membership details private.</p>
+      </div>
+      <a href="?research=inclusion">Try the experiments <Icon name="arrow" size={18}/></a>
+    </section>
     <section className="nv-story">
       <div className="nv-wrap">
         <div><small>NosFabrica WoTathon 2026</small><h2>The original newsroom demo</h2>
