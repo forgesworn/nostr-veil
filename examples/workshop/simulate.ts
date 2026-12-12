@@ -3,6 +3,7 @@ import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, randomBytes } from '@noble/hashes/utils.js'
 import { aggregateEventContributions, contributeEventAssertion, createTrustCircle, signEvent, type TrustCircle } from 'nostr-veil'
 import { workshopProposal, workshopScope, type WorkshopEvidence, type WorkshopPlan, type WorkshopRule } from './verify.js'
+import { chairReport, type TrialCase } from './compare.js'
 
 export type Sample = 'west-only' | 'short' | 'both' | 'overlap' | 'swapped'
 
@@ -14,6 +15,15 @@ function key() {
 export function simulateWorkshop(rule: WorkshopRule, sample: Sample, opensAt: number): {
   plan: WorkshopPlan, evidence: WorkshopEvidence
 } {
+  const { plan, proofs } = makeRound(rule, sample, opensAt, false)
+  return { plan, evidence: proofs }
+}
+
+export function makeComparison(sample: 'both' | 'short' | 'west-only', opensAt: number): TrialCase {
+  return makeRound('chapters', sample, opensAt, true)
+}
+
+function makeRound(rule: WorkshopRule, sample: Sample, opensAt: number, withReports: boolean): TrialCase {
   const organiser = key(), west = key(), east = key()
   const members = Array.from({ length: 13 }, key)
   // Three public keys appear on both rosters in every case. Whether any of
@@ -51,5 +61,10 @@ export function simulateWorkshop(rule: WorkshopRule, sample: Sample, opensAt: nu
   if (eastSigners.length) {
     evidence.east = publish(createTrustCircle(eastKeys, { scope }), eastSigners, sample === 'swapped' ? west : east)
   }
-  return { plan, evidence }
+  const reports: TrialCase['reports'] = {}
+  if (withReports) {
+    reports.west = signEvent(chairReport(proposal, 'west', westSigners.length >= 3), west.priv)
+    if (eastSigners.length) reports.east = signEvent(chairReport(proposal, 'east', eastSigners.length >= 3), east.priv)
+  }
+  return { plan, proofs: evidence, reports }
 }

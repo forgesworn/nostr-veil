@@ -1,11 +1,14 @@
-// An optional single-file copy of the same screen and inline worker for offline use.
+// Single-file offline copies. The comparison gets the same three signed
+// proposals on both readers' devices when they open copies of one build.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 
+const trial = process.argv.includes('--trial')
+const screen = trial ? 'workshop-trial' : 'workshop'
 const bundles = await build({
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
-    lib: { entry: 'src/workshop.tsx', name: 'VeilWorkshop', formats: ['iife'] },
+    lib: { entry: `src/${screen}.tsx`, name: 'VeilWorkshop', formats: ['iife'] },
     write: false,
   },
 })
@@ -18,9 +21,16 @@ if (!js || !css || files.length !== 2 || js.imports.length || js.dynamicImports.
 const template = await readFile('index.html', 'utf8')
 const entry = '<script type="module" src="/src/main.tsx"></script>'
 if (!template.includes(entry)) throw new Error('Missing demo entry point')
+let cases = ''
+if (trial) {
+  const { makeComparison } = await import('../examples/workshop/simulate.ts')
+  const packets = ['west-only', 'both', 'short'].map((sample, index) =>
+    makeComparison(sample, Date.UTC(2026, 0, 15 + index, 12) / 1000))
+  cases = `<script type="application/json" id="cases">${JSON.stringify(packets).replaceAll('<', '\\u003c')}</script>`
+}
 const html = template
   .replace('</head>', () => `<style>${css.source}</style></head>`)
-  .replace(entry, () => `<script>${js.code.replace(/<\/script/gi, '<\\/script')}</script>`)
+  .replace(entry, () => `${cases}<script>${js.code.replace(/<\/script/gi, '<\\/script')}</script>`)
 await mkdir('dist', { recursive: true })
-await writeFile('dist/workshop.html', html)
-console.log('Built dist/workshop.html')
+await writeFile(`dist/${screen}.html`, html)
+console.log(`Built dist/${screen}.html`)

@@ -68,7 +68,7 @@ Of the five application tests, start with the two that need only local software 
 
 **Local demonstration.** The [joint workshop](../../examples/workshop/README.md) signs the session terms and deadline, pins each publisher to its own roster and checks the two results independently. Try its five samples under both rules, then check the downloaded events in a separate process. The screen hides partial counts and treats a missing result as unknown. The [tests](../../test/examples/joint-workshop.test.ts) also cover a missing signature, swapped publishers, an altered agenda and an expired proposal.
 
-**Do next.** Ask two willing chairs to compare the verified decision with two signed chair reports. Establish how they would agree the plan independently, resolve omissions and handle a changed roster. Keep the trials synthetic until both accept the disclosures.
+**Do next.** Use the [two-reader exercise and invitation](../../examples/workshop/trial.md) to ask two willing chairs to compare the verified decision with two signed chair reports. Establish how they would agree the plan independently, resolve omissions and handle a changed roster. Keep the trials synthetic until both accept the disclosures. The offline replay checks the software. Whether two organisations would act on the result remains open.
 
 **Acceptance examples.** Decide in advance whether the rule concerns representation or a total. For representation, verify two unscoped statement proofs independently. Pin the event ID, chapter roster, assigned publisher, three distinct signers and unit contributions for each. A reader of a proof can see how many signatures it contains even when the interface hides the number.
 

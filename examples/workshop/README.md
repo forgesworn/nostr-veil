@@ -4,6 +4,10 @@ West and East each need three enrolled keys to support the same bicycle
 repair workshop. The chairs want to check both results for themselves.
 Six supporters in West alone would leave East's position unknown.
 
+To compare this with two ordinary signed chair reports, use the
+[two-reader trial guide and invitation](./trial.md). The comparison
+replays the same signed cases for both readers, in opposite method orders.
+
 ## Try it locally
 
 From the repository root, install the dependencies once and build the
