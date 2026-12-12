@@ -4,6 +4,9 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [react()],
+  worker: { format: 'es' },
+  // The voting, credential and admission examples await verification at module scope.
+  esbuild: { supported: { 'top-level-await': true } },
   resolve: {
     alias: [
       // nostr-veil subpath exports — must come before the root alias

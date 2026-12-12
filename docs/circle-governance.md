@@ -6,6 +6,36 @@ to act on. Production deployments need an explicit circle policy.
 
 ## Admission
 
+[Try the enrolment exercise](https://veil.forgesworn.dev/?join) with a
+fictional staff list, ticket or pair of sponsors. Anyone can make a ring.
+What gives it standing is the process the reader trusts for choosing its
+members.
+
+1. **Establish the first roster.** Founders agree on the purpose, who can
+   enrol members and how readers can recognise the organisers' keys. For
+   example, a newsroom can start from its existing staff directory. A new
+   co-operative can confirm the first roster at its founding meeting.
+2. **Invite or apply privately.** Tell the applicant which public keys will
+   be visible, who will see the application and how an appeal works. Use a
+   separate key for this circle. Check control with a fresh, expiring
+   challenge bound to the request, key and intended circle. Consume it once.
+3. **Check eligibility separately.** An editor checks a staff record, an
+   organiser redeems a ticket once, or distinct current members sign the
+   same request. Specify what counts as a place. Two tickets can belong to
+   one person. A signature by itself establishes control of a key.
+4. **Agree on the update.** Record one place per eligible unit and publish
+   the new roster through the agreed channel. A public diff can reveal who
+   joined or left. Consider batching changes and keep identifying records
+   out of the manifest. Give members a way to confirm their inclusion.
+5. **Change rounds.** Readers independently accept the new circle ID and
+   retire the previous one for future rounds. Replacing a lost key halfway
+   through a vote can let one person take two turns.
+
+The exercise runs all roles on one device with practice keys. It demonstrates
+the checks without providing a directory, issuing invitations, checking real
+documents or operating a membership service. Proving existing membership
+to join a session is a [later step](./use-case-pages/relay-community-admission.md).
+
 - Publish who can join the circle and who approves membership.
 - Require conflict-of-interest disclosure for high-impact decisions.
 - Keep sensitive evidence outside the public assertion event.

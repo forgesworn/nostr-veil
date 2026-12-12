@@ -59,7 +59,8 @@ export function Circle({ flow }: Props) {
         but no one can tell which member gave which score.
       </p>
       <p style={{ color: '#7b68ee', fontSize: '1.05rem', marginBottom: '2rem' }}>
-        Click a journalist to take their role, then press "Join the Circle".
+        These eight journalists are already enrolled. Choose one to play their role, then press “Join the Circle”.
+        {' '}<a href="?join" target="_blank" rel="noreferrer" style={{ color: '#c8b5ff' }}>How did they get in?</a>
       </p>
 
       <div style={{ display: 'flex', gap: '2.5rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>

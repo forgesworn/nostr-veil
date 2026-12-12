@@ -52,6 +52,8 @@ describe('public use-case pages', () => {
 
     for (const slug of slugs) {
       expect(atlas).toContain(`href="./${slug}/"`)
+      expect(atlas).toContain(`href="../#example/${slug}"`)
+      expect(readText(join(publicUseCasesDir, slug, 'index.html'))).toContain(`href="../../#example/${slug}"`)
     }
 
     for (const pagePath of publicPagePaths) {

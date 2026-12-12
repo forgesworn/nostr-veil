@@ -9,6 +9,7 @@ import { Source } from './screens/Source.js'
 import { Veil } from './screens/Veil.js'
 import { Verification } from './screens/Verification.js'
 import { Reveal } from './screens/Reveal.js'
+import { featureVideo } from './site/links.js'
 import type { ComponentType } from 'react'
 
 const SCREEN_TITLES: Record<Screen, string> = {
@@ -31,7 +32,7 @@ const SCREEN_NUMBERS: Record<Screen, number> = {
   network: 6,
 }
 
-const SCREENS: Record<Screen, ComponentType<{ flow: ReturnType<typeof useVeilFlow> }>> = {
+const SCREENS: Record<Screen, ComponentType<{ flow: ReturnType<typeof useVeilFlow>, home?: boolean }>> = {
   welcome: Welcome,
   circle: Circle,
   source: Source,
@@ -46,10 +47,12 @@ function AppInner() {
   const title = SCREEN_TITLES[flow.state.screen]
   const screenNum = SCREEN_NUMBERS[flow.state.screen]
   const ScreenComponent = SCREENS[flow.state.screen]
+  const home = flow.state.screen === 'welcome' && !flow.state.identityMode && !new URLSearchParams(location.search).has('demo')
 
   return (
-    <div style={{ minHeight: '100vh', padding: 'clamp(1rem, 3vw, 2rem)', paddingBottom: '5.5rem' }}>
-      <header style={{
+    <div style={home ? undefined : { minHeight: '100vh', padding: 'clamp(1rem, 3vw, 2rem)', paddingBottom: '5.5rem' }}>
+      {home && <link rel="stylesheet" href="./use-cases/fonts/atlas-fonts.css" />}
+      {!home && <header style={{
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'baseline',
@@ -58,13 +61,13 @@ function AppInner() {
         borderBottom: '1px solid #1a1a2e',
         paddingBottom: '1rem',
       }}>
-        <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2rem)', letterSpacing: '0.2em', fontWeight: 300, color: '#7b68ee' }}>VEIL</h1>
+        <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2rem)', letterSpacing: '0.2em', fontWeight: 300, color: '#7b68ee' }}><a style={{ color: 'inherit', textDecoration: 'none' }} href="./">VEIL</a></h1>
         <span style={{ fontSize: 'clamp(0.7rem, 2vw, 0.9rem)', color: '#b0b0b0', letterSpacing: '0.1em' }}>ANONYMOUS GROUP TRUST FOR NOSTR</span>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 'clamp(0.6rem, 2vw, 1.2rem)' }}>
           <nav style={{ display: 'flex', gap: 'clamp(0.5rem, 1.5vw, 1rem)', fontSize: 'clamp(0.65rem, 1.6vw, 0.75rem)', letterSpacing: '0.1em' }}>
             <a href="https://github.com/forgesworn/nostr-veil" target="_blank" rel="noreferrer"
               style={{ color: '#9ca3af', textDecoration: 'none' }}>GITHUB</a>
-            <a href="https://veil.forgesworn.dev/demo.mp4" target="_blank" rel="noreferrer"
+            <a href={featureVideo} target="_blank" rel="noreferrer"
               style={{ color: '#9ca3af', textDecoration: 'none' }}>VIDEO</a>
             <a href="https://github.com/nostr-protocol/nips/blob/master/85.md" target="_blank" rel="noreferrer"
               style={{ color: '#9ca3af', textDecoration: 'none' }}>NIP-85</a>
@@ -83,18 +86,19 @@ function AppInner() {
             ))}
           </div>
         </div>
-      </header>
+      </header>}
 
       <main>
-        <h2 style={{ fontSize: '1.6rem', fontWeight: 400, marginBottom: '1.5rem', color: '#e0e0e0' }}>
+        {!home && <h2 style={{ fontSize: '1.6rem', fontWeight: 400, marginBottom: '1.5rem', color: '#e0e0e0' }}>
           <span style={{ color: '#7b68ee', opacity: 0.7, marginRight: '0.6rem', fontSize: '1rem' }}>
             {String(screenNum).padStart(2, '0')}
           </span>
           {title}
-        </h2>
+        </h2>}
 
-        <ScreenComponent flow={flow} />
+        <ScreenComponent flow={flow} home={home} />
       </main>
+      {!home && <EventTicker />}
     </div>
   )
 }
@@ -103,7 +107,6 @@ export function App() {
   return (
     <RelayProvider useDemoData={true}>
       <AppInner />
-      <EventTicker />
     </RelayProvider>
   )
 }

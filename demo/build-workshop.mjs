@@ -4,8 +4,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 
 const trial = process.argv.includes('--trial')
-const screen = trial ? 'workshop-trial' : 'workshop'
+const screen = trial ? 'workshop-trial' : process.argv.includes('--joining') ? 'joining' : 'workshop'
 const bundles = await build({
+  // A downloaded file has an opaque origin. Use a classic inline worker
+  // here even though the website loads the examples as ES modules.
+  worker: { format: 'iife' },
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },
   build: {
     lib: { entry: `src/${screen}.tsx`, name: 'VeilWorkshop', formats: ['iife'] },
