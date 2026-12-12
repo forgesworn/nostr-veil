@@ -5,6 +5,8 @@ async function downloadCopy(page: Page, info: TestInfo, name: string) {
   await page.goto('./?workshop')
   const link = page.locator(`a[download="${name}"]`)
   await expect(link).toBeVisible()
+  // The primary site's router serves HTML outside the atlas as the demo entry point.
+  await expect(link).toHaveAttribute('href', `./use-cases/${name}`)
   const pending = page.waitForEvent('download')
   await link.click()
   const copy = await pending

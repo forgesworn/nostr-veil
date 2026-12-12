@@ -25,8 +25,8 @@ npm --prefix demo ci
 npm --prefix demo run build
 ```
 
-Open `demo/dist/workshop.html` directly. Keep a copy of
-`demo/dist/workshop-trial.html` outside the build directory if a trial
+Open `demo/dist/use-cases/workshop.html` directly. Keep a copy of
+`demo/dist/use-cases/workshop-trial.html` outside the build directory if a trial
 is in progress. Each build generates fresh proposals.
 For development, run `npm run demo` and choose **Try cross-group agreement**.
 
