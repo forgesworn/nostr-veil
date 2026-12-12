@@ -1,3 +1,23 @@
+## 0.71.0 (2026-12-12)
+
+### Features
+
+- manage private ring invitations, sponsorship, renewals and appeals
+- run all 75 Veil examples in the browser and show how people join a ring
+- ship both offline workshop downloads with the demo
+- compare signed chair reports and member proofs in an offline workshop trial
+- demonstrate independent chapter approval for a joint workshop
+
+### Bug Fixes
+
+- serve offline workshops under the static use-case route
+- keep recap focus while the relay responds
+- make the demo recap accessible and readable
+- recover from denied demo clipboard writes
+- report demo relay publication accurately
+
+
+
 ## 0.70.1 (2026-12-08)
 
 ### Bug Fixes
