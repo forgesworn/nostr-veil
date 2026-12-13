@@ -1,3 +1,22 @@
+## 0.72.0 (2026-12-13)
+
+### Features
+
+- explore six participation experiments on the website and offline
+- verify 2048 disposable round keys in bounded packets with two readers
+- rehearse encrypted voting with two independently verifiable trustee shares
+- verify private admission against a jointly approved roster in the lab
+- separate blind ticket issuance and redemption with durable retries
+- require two signed intake records and allow private ballot appeals in the lab
+- add the NIP-85 research lab, inclusion and private membership experiments
+- animate the Veil ring with mouse and touch interaction
+- let visitors verify a vote on the homepage and run every example offline
+
+### Bug Fixes
+
+- keep all seven research choices together on tablets
+- push the release tag and branch atomically
+
 ## 0.71.0 (2026-12-12)
 
 ### Features
