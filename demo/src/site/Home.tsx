@@ -156,7 +156,7 @@ export function Home({ onDemo, onHeartwood, connecting, connectionError }: Props
     <section className="nv-wrap nv-research-link">
       <div><small>Research lab</small>
         <h2>Can a valid result leave someone out?</h2>
-        <p>Read a NIP-85 rating, check a missing ballot and try two ways to keep membership details private.</p>
+        <p>Trace a missing ballot, challenge a guest list, open an encrypted vote or time 2,048 signature checks on this device.</p>
       </div>
       <a href="?research=inclusion">Try the experiments <Icon name="arrow" size={18}/></a>
     </section>

@@ -40,6 +40,19 @@ jobs:
       - run: npm test
       - run: npm run test:use-cases
 
+  roster-prover:
+    name: Generate and cross-check private roster proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.19.0
+      - run: npm ci --ignore-scripts
+      - run: npm --prefix examples/research/roster ci --ignore-scripts
+      - run: npm --prefix examples/research/roster run rehearse
+
   demo-browser:
     name: Demo privacy in Chromium
     runs-on: ubuntu-latest

@@ -12,11 +12,11 @@ Use Node 24 for the research dependencies. From the repository root, run the fol
 npm ci
 npm --prefix demo ci
 npm run build
-npm test -- test/experiments/reader.test.ts test/experiments/inclusion.test.ts test/experiments/blind.test.ts test/experiments/hidden.test.ts test/docs/research.test.ts
+npm test -- test/experiments test/docs/research.test.ts
 npm run demo
 ```
 
-Open **Research** on the home page or append one of the query strings below to the local site URL. To take it away, run `npm --prefix demo run build` and open `demo/dist/use-cases/veil.html` in a browser. Choose **Research** again. The exercises use synthetic keys and data. One browser simulates all parties. The calculations run locally without a relay, account or external proof service.
+Open **Research** on the home page or append one of the query strings below to the local site URL. To take it away, run `npm --prefix demo run build` and open `demo/dist/use-cases/veil.html` in a browser. Choose **Research** again. The exercises use synthetic keys and data. One browser simulates the parties or rechecks saved synthetic evidence. The calculations run locally without a relay, account or external proof service. The command-line guides also let you separate collectors, desks and trustees into different processes.
 
 | Exercise | Status | Try this | What the result establishes |
 | --- | --- | --- | --- |
@@ -24,6 +24,9 @@ Open **Research** on the home page or append one of the query strings below to t
 | [Inclusion](../../examples/research/inclusion.ts) `?research=inclusion` | Local experiment | Leave out a ballot, then substitute another yes | A separately retained receipt exposes a missing contribution even at the same total. |
 | [Blind enrolment](../../examples/research/blind.ts) `?research=blind` | Local experiment | Reuse a pass, then read the rating | The ticket desk and registrar can check different messages. The three new keys produce a verifiable event rating. |
 | [Private membership](../../examples/research/hidden.ts) `?research=hidden` | Local experiment | Change rooms, replay the proof and let the credential expire | A room can verify an issuer’s statement while the member number stays hidden. The issuer controls eligibility. |
+| [Fixed roster](../../examples/research/roster.ts) `?research=roster` | Local experiment | Present an older proof or add another guest | Only an approved current root can admit a guest, even when the alternative proofs are valid. |
+| [Confidential vote](../../examples/research/confidential.ts) `?research=confidential` | Local experiment | Remove a trustee or a ciphertext | Two trustees must supply verifiable shares for the same witnessed total. |
+| [Large groups](../../examples/research/scale.ts) `?research=scale` | Local experiment | Verify 2,048 signatures and drop a packet | A reader can check the count in bounded packets when round keys are visible. |
 
 The experiments live in the examples directory. Installing the public library does not provide these experimental entry points. The site exports signed synthetic events for the reader comparison. For the other experiments it exports measurements and outcomes only. Do not use those reports as evidence of a real vote, member or ticket.
 
@@ -60,7 +63,7 @@ A plain assertion can be a useful signed rating. A reader that requires a Veil p
 
 **Decision.** Can a KithMoot chair rely on the announced count? Can a Heartwood maintainer see that an inconvenient test result went missing?
 
-The [receipt experiment](./inclusion.md) records acceptance separately from publication. A voter can check their receipt against their signed contribution. A witness can compare it with an exact final proof. A retry after restoring a signed snapshot returns the same receipt while the window is open. Two simulated collectors agree after restoring their first two receipts. Each then accepts a different third ballot. Their signed intake records reveal two shared ballots and one unique to each side. An older signed snapshot can still lose later acceptances.
+The [receipt experiment](./inclusion.md) records acceptance separately from publication. A voter can check their receipt against their signed contribution. A witness can compare it with an exact final proof. A retry after restoring a signed snapshot returns the same receipt while the window is open. Two simulated collectors agree after restoring their first two receipts. Each then accepts a different third ballot. Their signed intake records reveal two shared ballots and one unique to each side. An older signed snapshot can still lose later acceptances. The [two-collector exercise](./inclusion.md) also tests a disk-backed store, independent signed closing records, lost replies, conflicting event IDs and private appeals with a deadline. Try it with different operators before drawing conclusions about independence.
 
 | Capability | Next delivery | Test that blocks promotion |
 | --- | --- | --- |
@@ -73,7 +76,7 @@ A receipt can link its holder to a public choice. Keep it private, set a deletio
 
 **Decision.** Can someone enter a group without the ticket desk learning their future signing key? Can the room check eligibility without importing a membership list?
 
-The [blind enrolment experiment](./blind.md) uses a separate [blind RSA](https://www.rfc-editor.org/rfc/rfc9474.html) signing key for the synthetic workshop. Three tickets yield three keys. Their signed event rating is 72. Everyone reading the proof can see all three keys. The [private eligibility experiment](./hidden.md) uses a shared issuer and a [BBS proof](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-bbs-signatures-15) to disclose the club and common expiry while hiding the member number. It emits no Nostr event. These are independent experiments. Combining their outputs does not establish a hidden ring.
+The [blind enrolment experiment](./blind.md) uses a separate [blind RSA](https://www.rfc-editor.org/rfc/rfc9474.html) signing key for the synthetic workshop. Three tickets yield three keys. Their signed event rating is 72. Everyone reading the proof can see all three keys. The [separate desks](./blind.md) exercise lost replies, conflicting requests, withdrawal and signed roster handoff. The [private eligibility experiment](./hidden.md) uses a shared issuer and a [BBS proof](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-bbs-signatures-15) to disclose the club and common expiry while hiding the member number. It emits no Nostr event. These are independent experiments. Combining their outputs does not establish a hidden ring. The [fixed roster comparison](./roster.md) checks a proof against a root signed by two stewards and pinned separately. It refuses late additions, withdrawal and stale paths without sending the list to the door.
 
 | Capability | Next delivery | Test that blocks promotion |
 | --- | --- | --- |
@@ -84,7 +87,7 @@ For a first trial use a fictional reading room and a disposable event. Treat one
 
 ## 3. Confidential contributions
 
-**Decision.** Can a group check an outcome even when the individual answers must stay secret? Veil currently publishes every signed value inside the proof. Encrypting the delivery channel still lets the recipient read it.
+**Decision.** Can a group check an outcome even when the individual answers must stay secret? The [two-trustee experiment](./confidential.md) encrypts each binary answer and checks an aggregate with two decryption shares. Ordinary Veil assertions publish every signed value inside the proof. Encrypting the delivery channel still lets the recipient read it.
 
 | Capability | Next delivery | Test that blocks promotion |
 | --- | --- | --- |
@@ -93,7 +96,7 @@ For a first trial use a fictional reading room and a disposable event. Treat one
 | Private benchmarking | Use fictional Heartwood measurements. Bind each hidden input to an agreed unit, interval and reporting device. Verify the aggregate and minimum cohort size. | A valid range proof for another input is accepted or comparing overlapping releases reveals one measurement. |
 | Ranked, weighted and quadratic decisions | Specify one ballot grammar, tie rule, weight source and common budget. Start with play credits and a public reference count. | Accept two first choices, a duplicated allowance across proposals or a weight which uniquely identifies a participant. |
 
-Evaluate `nostr-anon-vote` for encrypted ballot handling and `range-proof` for bounds on committed values. Each solves part of a different problem. Neither experiment here establishes receipt-free elections or protects participants from coercion.
+See the [comparison with nostr-anon-vote](./confidential.md) for the limits of a single tally key. Evaluate `range-proof` separately for bounds on committed values. Each solves part of a different problem. Neither experiment here establishes receipt-free elections or protects participants from coercion.
 
 ## 4. Repeat participation
 
@@ -111,7 +114,7 @@ A Signet credential may inform eligibility. A different persona from `nsec-tree`
 
 ## 5. Larger groups
 
-**Decision.** Could a federation or a large audience verify a result on ordinary phones? Start with the exact number of eligible keys, contributions and bytes that a target application expects. A compact eligibility presentation says nothing about the cost of a full LSAG tally.
+**Decision.** Could a federation or a large audience verify a result on ordinary phones? Start with the exact number of eligible keys, contributions and bytes that a target application expects. A compact eligibility presentation says nothing about the cost of a full LSAG tally. The [device comparison](./scale.md) measures both and checks 2,048 disposable round keys with two implementations. Round keys reveal participation and are suitable only where this is acceptable.
 
 | Capability | Next delivery | Test that blocks promotion |
 | --- | --- | --- |

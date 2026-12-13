@@ -8,19 +8,22 @@ import roadmap from '../../../docs/research/README.md?raw'
 import inclusion from '../../../docs/research/inclusion.md?raw'
 import blind from '../../../docs/research/blind.md?raw'
 import hidden from '../../../docs/research/hidden.md?raw'
+import roster from '../../../docs/research/roster.md?raw'
+import confidential from '../../../docs/research/confidential.md?raw'
+import scale from '../../../docs/research/scale.md?raw'
 import './home.css'
 import './research.css'
 
 // Keep the notes readable away from the repo. Source links still open online.
-const guide = [roadmap, inclusion, blind, hidden].join('\n---\n\n')
+const guide = [roadmap, inclusion, blind, hidden, roster, confidential, scale].join('\n---\n\n')
   .replace(/\]\((\.[^)]+)\)/g, (_, path) => '](' + new URL(path, github + '/blob/main/docs/research/').href + ')')
 
 const phases = [
-  ['Verifiable inclusion', 'Experiment', 'A meeting organiser can leave out an accepted vote. Try the receipt check above. Two simulated collectors can agree on the total while holding different ballots. Next, repeat on separate machines and test a real storage failure.'],
-  ['Private membership', 'Experiment', 'Separate ticket checks from enrolment. Try proving club membership without sharing a member number. Next, check withdrawals against an agreed hidden roster and test recovery after a lost key.'],
-  ['Confidential contributions', 'Open', 'A group wants to see only the total. Bind each encrypted answer to an eligible participant and a valid choice. Check the sum without giving one person access to every answer.'],
+  ['Verifiable inclusion', 'Experiment', 'A meeting organiser can leave out an accepted vote. Try the receipt check above. Two simulated collectors can agree on the total while holding different ballots. Compare both signed closing records or challenge an omission with a receipt. The guide also walks through a two-collector rehearsal on disk.'],
+  ['Private membership', 'Experiment', 'Separate ticket checks from enrolment. Try proving club membership without sharing a member number. Compare an issuer’s promise with a proof against a fixed roster, then try adding a late guest.'],
+  ['Confidential contributions', 'Experiment', 'Open an encrypted count with two trustees. Each checks that the witnessed ballots came from eligible keys and contain only an allowed choice. The next step is independent review.'],
   ['Repeat participation', 'Open', 'Give each member three questions per meeting without linking them. Then try private attendance records, reputation and delegation. A fourth question must fail even if two rooms receive it at once.'],
-  ['Larger groups', 'Open', 'Measure proof size, time and memory on a phone as the circle grows. Compare independent verifiers. A reader missing part of the evidence must show an incomplete result.'],
+  ['Larger groups', 'Experiment', 'Time 2,048 individual checks. A reader missing one packet withholds the count. Read the guide to compare this trade-off with smaller anonymous rings.'],
 ]
 
 function selected(): Exercise {
@@ -84,7 +87,7 @@ function Experiment({ id }: {id: Exercise}) {
   const [result, setResult] = useState<{ data: ResearchRun, views: Scenario[] } | null>()
   useEffect(() => {
     let worker: Worker | undefined
-    const timer = window.setTimeout(fail, 30000)
+    const timer = window.setTimeout(fail, id === 'scale' ? 90000 : 30000)
     function stop() {
       clearTimeout(timer)
       if (worker) {
@@ -120,14 +123,15 @@ function Experiment({ id }: {id: Exercise}) {
       {result ? <Findings result={result}/> : result === null
         ? <div role="alert">Couldn’t run the checks. Use a current browser with Web Crypto on HTTPS, localhost or the offline file.
           <button onClick={retry}>Try again</button></div>
-        : <div className="lab-busy" role="status">Creating test keys and checking signatures…</div>}
+        : <div className="lab-busy" role="status">{id === 'scale' ? 'Checking 2,048 signatures on this device…'
+          : id === 'roster' ? 'Checking four membership proofs…' : 'Creating test keys and checking signatures…'}</div>}
     </div>
     <div className="lab-limit">
-      <h3>{id === 'hidden' ? 'What stays private' : 'What NIP-85 carries'}</h3>
+      <h3>{['hidden', 'roster', 'confidential', 'scale'].includes(id) ? 'What stays private' : 'What NIP-85 carries'}</h3>
       <p>{lab.boundary}</p>
       <div>
         <a href={github + '/blob/main/examples/research/' + id + '.ts'}>Source <Icon name="external" size={15}/></a>
-        {result && <button onClick={retry}>Run with fresh keys</button>}
+        {result && <button onClick={retry}>{id === 'roster' || id === 'scale' ? 'Verify again' : 'Run with fresh keys'}</button>}
       </div>
     </div>
   </article>
@@ -160,11 +164,11 @@ export function Research() {
         <Weave/>
         <small>Research lab</small>
         <h1>How far can a <em>proof</em> go?</h1>
-        <p>Start with a signed NIP-85 rating. Then explore three experiments with fresh test keys. Everything runs in your browser.</p>
+        <p>Start with a signed NIP-85 rating. Try six experiments with synthetic data. Every check runs in your browser.</p>
       </section>
       <div className="lab-tabs" role="group" aria-label="Choose an exercise">
         {(Object.keys(labs) as Exercise[]).map(key => <button key={key} onClick={() => choose(key)} aria-pressed={id === key}>
-          <Icon name={({ reader: 'Publishing', inclusion: 'Governance', blind: 'Identity', hidden: 'Alerts' } as const)[key]} size={18}/>
+          <Icon name={({ reader: 'Publishing', inclusion: 'Governance', blind: 'Identity', hidden: 'Alerts', roster: 'Identity', confidential: 'Governance', scale: 'Research' } as const)[key]} size={18}/>
           {labs[key].title}
         </button>)}
       </div>

@@ -9,8 +9,8 @@ async function fits(page: Page) {
   expect(overflow).toEqual([])
 }
 
-for (const offline of [false, true]) test('NIP-85 and three local experiments' + (offline ? ' in the offline edition' : ''), async ({ page, context, baseURL }, info) => {
-  test.setTimeout(90_000)
+for (const offline of [false, true]) test('NIP-85 and six local experiments' + (offline ? ' in the offline edition' : ''), async ({ page, context, baseURL }, info) => {
+  test.setTimeout(150_000)
   const contacts: string[] = []
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -58,6 +58,9 @@ for (const offline of [false, true]) test('NIP-85 and three local experiments' +
   await expect(status).toContainText('2 yes · 1 no')
   await act('Compare collectors', 'Collectors disagree')
   await expect(status.getByText('Shared', { exact: true }).locator('..').locator('dd')).toHaveText('2')
+  await act('Challenge the close', 'Appeal upheld')
+  await act('Publish twice', 'Two closing events')
+  await act('Close early', 'Appeals still open')
   await act('Blind enrolment', '3 keys enrolled')
   await act('Reuse a pass', 'Repeat refused')
   await act('Read the rating', 'Rank 72')
@@ -66,18 +69,34 @@ for (const offline of [false, true]) test('NIP-85 and three local experiments' +
   await act('Change room', 'Wrong audience')
   await act('Let it expire', 'Credential expired')
   await act('New challenge', 'Fresh proof accepted')
+  await act('Fixed roster', 'On the agreed roster')
+  await act('Add a late member', 'Extra entry refused')
+  await act('Remove a member', 'Withdrawn place')
+  await act('Use an old list', 'Obsolete roster')
+  await act('Confidential vote', '2 yes · 1 no')
+  await act('Use one share', 'Both trustees required')
+  await act('Vote twice', 'Duplicate refused')
+  await act('Submit a value of 2', 'Invalid choice')
+  await act('Hide a ballot', 'Missing ciphertext')
+  await act('Open early', 'Too early')
+  await act('Large groups', '2,048 signatures verified')
+  await act('Drop a packet', 'Count withheld')
+  await act('Repeat a packet', 'Duplicate refused')
+  await act('Swap signatures', 'Signature mismatch')
+  await act('Change round', 'Another round')
+  await act('Limit the work', 'Budget exceeded')
   await page.getByRole('link', { name: 'Roadmap', exact: true }).click()
   await page.getByText('Confidential contributions', { exact: true }).click()
   await expect(page.locator('#roadmap')).toContainText('encrypted')
   const guide = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Save research guide' }).click({ timeout: 3000 })
   const content = await readFile(await (await guide).path(), 'utf8')
-  for (const section of ['# Nostr Veil research', '# Blind enrolment', '# Private eligibility', '# Did the organiser']) {
+  for (const section of ['# Nostr Veil research', '# Blind enrolment', '# Private eligibility', '# Did the organiser', '# Can two trustees', '# Fixed roster', '# Participation at scale']) {
     expect(content).toContain(section)
   }
   await page.goBack()
   await page.goBack()
-  await expect(status).toContainText('3 keys enrolled', { timeout: 15000 })
+  await expect(status).toContainText('2 yes · 1 no', { timeout: 15000 })
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
   expect(contacts).toEqual([])
   expect(errors).toEqual([])
@@ -95,4 +114,16 @@ test('a failed research worker clears the result and offers a fresh run', async 
   await expect(page.getByText('Inspect the evidence')).toHaveCount(0)
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('status')).toContainText('3 of 3 receipts match', { timeout: 15000 })
+})
+
+test('the full exercise chooser stays together at tablet and laptop widths', async ({ page }) => {
+  await page.goto('./?research=reader')
+  const tabs = page.getByRole('group', { name: 'Choose an exercise' }).getByRole('button')
+  await expect(tabs).toHaveCount(7)
+  for (const width of [1024, 960, 1200, 1280]) {
+    await page.setViewportSize({ width, height: 820 })
+    await page.evaluate(() => document.fonts.ready)
+    expect(await tabs.evaluateAll(items => new Set(items.map(tab => tab.getBoundingClientRect().top)).size)).toBe(1)
+    await fits(page)
+  }
 })

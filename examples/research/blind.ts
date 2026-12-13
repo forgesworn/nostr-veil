@@ -1,9 +1,10 @@
 // Synthetic, in-memory experiment. Only field names, counts and checks leave this worker.
 // The ticket issuer, applicant and registrar share a process for this trial.
-import { RSABSSA } from '@cloudflare/blindrsa-ts'
-import { schnorr } from '@noble/curves/secp256k1.js'
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex, concatBytes, hexToBytes, randomBytes } from '@noble/hashes/utils.js'
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
+import {
+  freshSecret, issuerKeyPair, prepare, present, randomId, suite, unblind, verifyPresentation,
+  type Cohort, type Credential, type IssueRequest, type Redemption,
+} from './blind/protocol.js'
 import {
   NIP85_KINDS, aggregateEventContributions, contributeEventAssertion, createTrustCircle,
   parseAssertion, signEvent, validateAssertionStrict, verifyProof, verifySignedEvent,
@@ -40,24 +41,7 @@ export interface BlindReport {
   }
 }
 
-type Cohort = { scope: string, expiresAt: number }
-type IssueRequest = { ticket: string, blinded: string }
-type Credential = Cohort & { pubkey: string, nonce: string, signature: string }
-type Redemption = Credential & { possession: string }
 type Rate = (circle: TrustCircle, eventId: string, rank: number) => Contribution
-
-const suite = RSABSSA.SHA384.PSS.Randomized()
-const encode = (...fields: (string | number)[]) => new TextEncoder().encode(JSON.stringify(fields))
-const randomId = () => bytesToHex(randomBytes(32))
-const freshSecret = () => bytesToHex(schnorr.utils.randomSecretKey())
-
-function message({ scope, expiresAt }: Cohort, pubkey: string) {
-  return encode('veil-research/enrol/v1', scope, expiresAt, pubkey)
-}
-
-function possessionDigest(challenge: string, { scope, expiresAt, pubkey, nonce, signature }: Credential) {
-  return sha256(encode('veil-research/redeem/v1', challenge, scope, expiresAt, pubkey, nonce, signature))
-}
 
 // One signing key per cohort. The issuer cannot inspect the scope a client blinds.
 function issuer(privateKey: CryptoKey, tickets: Set<string>, cohort: Cohort) {
@@ -78,24 +62,14 @@ function issuer(privateKey: CryptoKey, tickets: Set<string>, cohort: Cohort) {
 }
 
 async function applicant(publicKey: CryptoKey, ticket: string, cohort: Cohort) {
-  const secret = schnorr.utils.randomSecretKey()
-  const pubkey = bytesToHex(schnorr.getPublicKey(secret))
-  const prepared = suite.prepare(message(cohort, pubkey))
-  const { blindedMsg, inv } = await suite.blind(publicKey, prepared)
-  // The randomised suite prepends 32 bytes. The registrar needs them to verify the signature.
-  const nonce = bytesToHex(prepared.slice(0, 32))
+  const pending = await prepare(publicKey, cohort)
   return {
-    request: { ticket, blinded: bytesToHex(blindedMsg) },
-    async unblind(signed: string): Promise<Credential> {
-      const signature = await suite.finalize(publicKey, prepared, hexToBytes(signed), inv)
-      return { ...cohort, pubkey, nonce, signature: bytesToHex(signature) }
-    },
-    present(credential: Credential, challenge: string): Redemption {
-      const possession = schnorr.sign(possessionDigest(challenge, credential), secret)
-      return { ...credential, possession: bytesToHex(possession) }
-    },
+    request: { ticket, blinded: pending.blinded },
+    unblind: (signed: string) => unblind(publicKey, cohort, pending, signed),
+    present: (credential: Credential, challenge: string) =>
+      present(pending.secret, credential, challenge),
     rate(circle: TrustCircle, eventId: string, rank: number) {
-      return contributeEventAssertion(circle, eventId, { rank }, bytesToHex(secret), circle.members.indexOf(pubkey))
+      return contributeEventAssertion(circle, eventId, { rank }, pending.secret, circle.members.indexOf(pending.pubkey))
     },
   }
 }
@@ -107,15 +81,9 @@ function registrar(publicKey: CryptoKey, cohort: Cohort) {
     challenge,
     roster: () => [...members],
     async redeem(request: Redemption, now: number) {
-      const { scope, expiresAt, pubkey, nonce, signature, possession } = request
-      if (scope !== cohort.scope) return 'wrong scope'
-      if (expiresAt !== cohort.expiresAt || !Number.isSafeInteger(now) || now >= expiresAt) return 'expired'
-      if (!/^[a-f0-9]{64}$/.test(pubkey) || !/^[a-f0-9]{64}$/.test(nonce)
-        || !/^[a-f0-9]{512}$/.test(signature) || !/^[a-f0-9]{128}$/.test(possession)) return 'malformed'
-      const prepared = concatBytes(hexToBytes(nonce), message(cohort, pubkey))
-      if (!await suite.verify(publicKey, hexToBytes(signature), prepared)) return 'bad credential'
-      const digest = possessionDigest(challenge, { scope, expiresAt, pubkey, nonce, signature })
-      if (!schnorr.verify(hexToBytes(possession), digest, hexToBytes(pubkey))) return 'wrong key'
+      const result = await verifyPresentation(publicKey, cohort, challenge, request, now)
+      if (result !== 'valid') return result
+      const { pubkey } = request
       // A credential can enrol only this key. Its roster entry also marks it spent.
       // Check and insert without awaiting, atomic only in this single worker.
       if (members.has(pubkey)) return 'used'
@@ -157,9 +125,7 @@ function rateEvent(roster: string[], raters: Rate[], now: number) {
 export async function runBlind(): Promise<BlindReport> {
   const now = 1_800_000_000
   const cohort = { scope: 'workshop-1', expiresAt: now + 600 }
-  const { publicKey, privateKey } = await suite.generateKey({
-    modulusLength: 2048, publicExponent: Uint8Array.of(1, 0, 1),
-  })
+  const { publicKey, privateKey } = await issuerKeyPair()
   const tickets = Array.from({ length: 3 }, randomId)
   const desk = issuer(privateKey, new Set(tickets), cohort)
   const gate = registrar(publicKey, cohort)

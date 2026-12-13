@@ -50,12 +50,13 @@ export interface InclusionReport {
   retryMatched: boolean
   conflictRejected: boolean
   collectors: CollectorDifference & { agreedAfterRestore: boolean }
+  decisions: Record<'complete' | 'omitted' | 'substituted' | 'split' | 'fork' | 'pending' | 'appealed', Decision>
   complete: InclusionCheck
   omitted: InclusionCheck
   substituted: InclusionCheck
 }
 
-function digest(purpose: 'ballot' | 'receipt' | 'snapshot' | 'intake', ...fields: unknown[]) {
+function digest(purpose: 'ballot' | 'receipt' | 'snapshot' | 'intake' | 'close', ...fields: unknown[]) {
   const tuple = ['nostr-veil:research:inclusion:v1', purpose, ...fields]
   return sha256(new TextEncoder().encode(JSON.stringify(tuple)))
 }
@@ -219,6 +220,111 @@ export function reconcile(
   }
 }
 
+export interface ClosePolicy {
+  collectors: [string, string]
+  appealUntil: number
+}
+
+export interface Seal {
+  collector: string
+  intake: CollectorIntake
+  signature: string
+}
+
+export type Observation = { seenAt: number } & (
+  | { type: 'seal', value: Seal }
+  | { type: 'tally', value: SignedEvent }
+  | { type: 'appeal', value: Receipt }
+)
+
+type Decision = 'accepted' | 'appeals-open' | 'incomplete' | 'collector-disagreement'
+  | 'forked-close' | 'receipt-conflict' | 'ballot-mismatch'
+
+export function validateClosePolicy(vote: AdvisoryVote, policy: ClosePolicy) {
+  const { collectors, appealUntil } = policy
+  if (!Array.isArray(collectors) || collectors.length !== 2 || collectors[0] === collectors[1]
+    || !collectors.every(key => typeof key === 'string' && /^[0-9a-f]{64}$/.test(key))
+    || !Number.isSafeInteger(appealUntil) || appealUntil <= vote.closesAt) throw new Error('Invalid close policy')
+}
+
+// Bind a final set to the motion, both appointments and the appeal deadline.
+// Include each original acceptance time so even a different valid receipt for
+// the same contribution cannot be substituted under the seal.
+function sealDigest(vote: AdvisoryVote, policy: ClosePolicy, collector: string, receipts: Iterable<Receipt>) {
+  const entries = Array.from(receipts, r => [r.keyImage, r.commitment, r.receivedAt]).sort()
+  return digest('close', vote.motionId, policy.collectors, policy.appealUntil, collector, entries)
+}
+
+export function sealIntake(vote: AdvisoryVote, policy: ClosePolicy, secret: string, intake: CollectorIntake, now: number): Seal {
+  validateClosePolicy(vote, policy)
+  const key = hexToBytes(secret)
+  const collector = bytesToHex(schnorr.getPublicKey(key))
+  if (!policy.collectors.includes(collector) || !Number.isSafeInteger(now) || now < vote.closesAt
+    || now >= policy.appealUntil) throw new Error('Cannot seal intake')
+  const set = verifiedIntake(vote, collector, intake)
+  const signature = bytesToHex(schnorr.sign(sealDigest(vote, policy, collector, set.values()), key))
+  return { collector, intake, signature }
+}
+
+/** Replay the witness's private log. Keep the first delivery of each verified
+ * statement, including any conflicting ones. seenAt comes from the witness. */
+export function reviewClose(vote: AdvisoryVote, policy: ClosePolicy, log: Observation[], now: number) {
+  validateClosePolicy(vote, policy)
+  if (!Number.isSafeInteger(now)) throw new Error('Invalid witness time')
+  const retained = new Map<string, Observation>()
+  const sets = new Map<string, Map<string, Receipt>>()
+  const appeals: [string, Receipt][] = []
+  const tallies: { event: SignedEvent, seenAt: number }[] = []
+  let fork = false
+  for (const item of log) {
+    if (!Number.isSafeInteger(item.seenAt) || item.seenAt < vote.closesAt || item.seenAt >= policy.appealUntil
+      || item.seenAt > now) throw new Error('Outside appeal window')
+    let id: string
+    if (item.type === 'tally') {
+      tallies.push({ event: item.value, seenAt: item.seenAt })
+      id = 'tally:' + item.value.id
+    } else if (item.type === 'seal') {
+      const { collector, intake, signature } = item.value
+      if (!policy.collectors.includes(collector)) throw new Error('Unappointed collector')
+      const set = verifiedIntake(vote, collector, intake)
+      const hash = sealDigest(vote, policy, collector, set.values())
+      if (!schnorr.verify(hexToBytes(signature), hash, hexToBytes(collector))) throw new Error('Invalid seal')
+      id = 'seal:' + bytesToHex(hash)
+      if (sets.has(collector) && !retained.has(id)) fork = true
+      sets.set(collector, set)
+    } else if (item.type === 'appeal') {
+      const collector = policy.collectors.find(key => authentic(vote, key, item.value))
+      if (!collector) throw new Error('Invalid receipt')
+      id = 'appeal:' + bytesToHex(receiptDigest(collector, item.value))
+      appeals.push([collector, item.value])
+    } else throw new Error('Unknown observation')
+    if (!retained.has(id)) retained.set(id, item)
+  }
+
+  const [first, second] = policy.collectors
+  const a = sets.get(first)
+  const b = sets.get(second)
+  // Verify every delivery before diagnosing a fork, even a repeated event ID.
+  let check: InclusionCheck | undefined
+  for (const { event, seenAt } of tallies) {
+    check = reconcile(vote, first, a ? [...a.values()] : [], event, seenAt)
+    if (event.id !== tallies[0].event.id) fork = true
+  }
+  function decide(): Decision {
+    if (fork) return 'forked-close'
+    if (!a || !b || !check) return 'incomplete'
+    if (a.size !== b.size || [...a].some(([image, receipt]) =>
+      b.get(image)?.commitment !== receipt.commitment)) return 'collector-disagreement'
+    for (const [key, receipt] of appeals) {
+      const found = sets.get(key)?.get(receipt.keyImage)
+      if (found?.commitment !== receipt.commitment || found.receivedAt !== receipt.receivedAt) return 'receipt-conflict'
+    }
+    if (check.missing || check.unwitnessed) return 'ballot-mismatch'
+    return now < policy.appealUntil ? 'appeals-open' : 'accepted'
+  }
+  return { decision: decide(), log: [...retained.values()] }
+}
+
 function keyPair() {
   const key = schnorr.utils.randomSecretKey()
   return { secret: bytesToHex(key), pubkey: bytesToHex(schnorr.getPublicKey(key)) }
@@ -269,13 +375,39 @@ export async function runInclusion(): Promise<InclusionReport> {
   receipts.push(await restored.submit(cast(2, 1), 16))
   await peer.submit(cast(3, 1), 17)
   const records = restored.records()
-  function check(ballots: RecordedAdvisoryBallot[]) {
-    const tally = signEvent(vote.buildTally(ballots, 20), organiser.secret)
-    return reconcile(vote, collector.pubkey, receipts, tally, 20)
-  }
+  const publish = (ballots: RecordedAdvisoryBallot[], time = 20) =>
+    signEvent(vote.buildTally(ballots, time), organiser.secret)
+  const complete = publish(records)
+  const omitted = publish(records.slice(0, -1))
+  const substituted = publish(peer.records())
+  const check = (tally: SignedEvent) => reconcile(vote, collector.pubkey, receipts, tally, 20)
+
+  // Independent alternatives. In the agreement branch the second collector
+  // accepted the same third ballot. In the appeal branch both rolled back.
+  const agreed = await openCollector(vote, secondCollector.secret, other.snapshot())
+  await agreed.submit(records[2].contribution, 17)
+  const policy: ClosePolicy = { collectors: [collector.pubkey, secondCollector.pubkey], appealUntil: 30 }
+  const seal = (secret: string, box: typeof restored): Observation =>
+    ({ type: 'seal', value: sealIntake(vote, policy, secret, box.intake(), 20), seenAt: 21 })
+  const firstSeal = seal(collector.secret, restored)
+  const secondSeal = seal(secondCollector.secret, agreed)
+  const decide = (events: SignedEvent[], now = 30) => reviewClose(vote, policy, [
+    firstSeal, secondSeal, ...events.map(value => ({ type: 'tally' as const, value, seenAt: 22 })),
+  ], now).decision
   return {
     receipts: receipts.length, retryMatched, conflictRejected,
     collectors: { agreedAfterRestore, ...compare() },
-    complete: check(records), omitted: check(records.slice(0, -1)), substituted: check(peer.records()),
+    complete: check(complete), omitted: check(omitted), substituted: check(substituted),
+    decisions: {
+      complete: decide([complete]), omitted: decide([omitted]), substituted: decide([substituted]),
+      pending: decide([complete], 29), fork: decide([complete, publish(records, 21)]),
+      split: reviewClose(vote, policy, [
+        firstSeal, seal(secondCollector.secret, peer), { type: 'tally', value: complete, seenAt: 22 },
+      ], 30).decision,
+      appealed: reviewClose(vote, policy, [
+        seal(collector.secret, box), seal(secondCollector.secret, other), { type: 'tally', value: omitted, seenAt: 22 },
+        { type: 'appeal', value: receipts[2], seenAt: 29 },
+      ], 30).decision,
+    },
   }
 }
