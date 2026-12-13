@@ -20,7 +20,22 @@ export const labs = {
   hidden: {
     title: 'Private membership', stage: 'Experiment 03', question: 'Can I get in without showing my ID?',
     intro: 'A reading room asks for proof of club membership. Two members can show the same group and expiry while keeping their individual numbers hidden.',
-    boundary: 'This private BBS credential check emits no NIP-85 event. You trust the issuer. A copied credential could work too. Proving inclusion in a fixed secret roster is still open.',
+    boundary: 'This private BBS credential check emits no NIP-85 event. You trust the issuer. A copied credential could work too. Compare this with the fixed roster, where two stewards agree who was eligible at close.',
+  },
+  roster: {
+    title: 'Fixed roster', stage: 'Experiment 04', question: 'Can the issuer slip in a late guest?',
+    intro: 'Two stewards approve one version of a 2,048-member list. Check four genuine proofs against that decision. The room receives no list or member number.',
+    boundary: 'These saved test proofs use the Semaphore circuit. A one-use code links repeat attempts within the same round. The door needs an independent copy of the latest approved roster digest.',
+  },
+  confidential: {
+    title: 'Confidential vote', stage: 'Experiment 05', question: 'Open the reading room on Sunday?',
+    intro: 'Three members cast encrypted ballots. Two trustees each supply a share to open the combined count. Try taking one share away.',
+    boundary: 'One browser plays every role here. Both trustees acting together could read individual choices. A small group can also infer votes from a total. Use fictional ballots only.',
+  },
+  scale: {
+    title: 'Large groups', stage: 'Experiment 06', question: 'Can this device check 2,048 signatures?',
+    intro: 'Each guest signs once with a disposable key. Your device checks the whole count against the agreed list and the exact closing record.',
+    boundary: 'This count exposes which round keys took part. It gives up ring anonymity to keep each packet below 8 KiB. The clock measures local checks on saved data, excluding delivery.',
   },
 } satisfies Record<Exercise, { title: string, stage: string, question: string, intro: string, boundary: string }>
 
@@ -65,7 +80,10 @@ export function scenarios(run: ResearchRun): Scenario[] {
           ['Without receipt', String(entry.unwitnessed)],
         ],
       })
-      if (collectors.agreedAfterRestore && collectors.shared === 2 && collectors.onlyFirst === 1 && collectors.onlySecond === 1
+      const d = run.report.decisions
+      if (d.complete === 'accepted' && d.omitted === 'ballot-mismatch' && d.substituted === 'ballot-mismatch'
+        && d.split === 'collector-disagreement' && d.fork === 'forked-close' && d.pending === 'appeals-open'
+        && d.appealed === 'receipt-conflict' && collectors.agreedAfterRestore && collectors.shared === 2 && collectors.onlyFirst === 1 && collectors.onlySecond === 1
         && retryMatched && conflictRejected && complete.matched === receipts && !complete.unwitnessed
         && omitted.missing === 1 && substituted.unwitnessed === 1 && substituted.missing === 1
         && substituted.ayes === complete.ayes && substituted.noes === complete.noes) return [
@@ -75,6 +93,15 @@ export function scenarios(run: ResearchRun): Scenario[] {
         { action: 'Compare collectors', title: 'Collectors disagree', warning: true,
           summary: 'After restoring their records, both collectors agreed on the first two ballots. Each then accepted a different third ballot. Their signed totals match, but the group needs to resolve the difference.',
           facts: [['Shared', String(collectors.shared)], ['Only at first', String(collectors.onlyFirst)], ['Only at second', String(collectors.onlySecond)]] },
+        { action: 'Challenge the close', title: 'Appeal upheld', warning: true,
+          summary: 'Both collectors restored an old record. A voter kept the missing receipt and submitted it in time. The chair must withhold the result.',
+          facts: [['Collectors', 'Agree'], ['Receipt', 'Missing'], ['Decision', 'Withheld']] },
+        { action: 'Publish twice', title: 'Two closing events', warning: true,
+          summary: 'The ballots match, but the organiser signed two different final events. Readers cannot agree which event is final.',
+          facts: [['Ballots', 'Match'], ['Event IDs', 'Differ'], ['Decision', 'Withheld']] },
+        { action: 'Close early', title: 'Appeals still open', warning: true,
+          summary: 'Every check has passed so far. The chair must leave time for voters to challenge a missing ballot.',
+          facts: [['Collectors', 'Agree'], ['Appeals', 'Open'], ['Decision', 'Wait']] },
       ]
       break
     }
@@ -108,6 +135,62 @@ export function scenarios(run: ResearchRun): Scenario[] {
         { action: 'Let it expire', title: 'Credential expired', warning: true, facts, summary: 'The challenge is still fresh, but the membership term has ended. Both have to be current.' },
         { action: 'New challenge', title: 'Fresh proof accepted', facts, summary: 'During the valid term, a new challenge needs its own proof. The same member can answer again. Membership alone cannot enforce one vote per person.' },
       ]
+      break
+    }
+    case 'roster': {
+      const r = run.report
+      const facts: Scenario['facts'] = [
+        ['Places', r.members.toLocaleString('en-GB')], ['Revision', String(r.revision)], ['Proof JSON', r.proofBytes + ' bytes'],
+      ]
+      if (r.accepted && r.validAlternatives && r.extraRejected && r.revokedRejected && r.obsoleteRejected && r.replayRejected) return [
+        { action: 'Check the guest', title: 'On the agreed roster', facts,
+          summary: 'The door checked both stewards’ signatures and the guest’s proof. It learnt that a place exists without seeing which place it was.' },
+        { action: 'Add a late member', title: 'Extra entry refused', warning: true, facts,
+          summary: 'The new guest has a valid proof for a larger list. Its fingerprint differs from the one the stewards agreed.' },
+        { action: 'Remove a member', title: 'Withdrawn place', warning: true, facts,
+          summary: 'The former member can still prove they had a place on yesterday’s list. That list no longer opens the door.' },
+        { action: 'Use an old list', title: 'Obsolete roster', warning: true, facts,
+          summary: 'This guest still belongs. Their old membership path needs to be refreshed before they can prove it again.' },
+      ]
+      break
+    }
+    case 'confidential': {
+      const r = run.report
+      const facts: Scenario['facts'] = [['Eligible', String(r.eligible)], ['Ballots', String(r.turnout)], ['Shares needed', r.threshold + ' of ' + r.trustees]]
+      if (r.verified && r.singleShareRejected && r.earlyReleaseRejected && r.replayRejected && r.omissionRejected && r.invalidChoiceRejected) return [
+        { action: 'Read the total', title: r.ayes + ' yes · ' + r.noes + ' no', facts,
+          summary: 'The reader checked eligibility, receipts and the proof of each allowed choice. The trustees opened the sum together.' },
+        { action: 'Use one share', title: 'Both trustees required', warning: true, facts,
+          summary: 'One share cannot open the count. Each trustee has to prove that their share belongs to the same encrypted total.' },
+        { action: 'Vote twice', title: 'Duplicate refused', warning: true, facts,
+          summary: 'The second ballot has a new ciphertext but repeats a signing key’s mark for this question. The first vote stands.' },
+        { action: 'Sign a two', title: 'Invalid choice', warning: true, facts,
+          summary: 'An eligible signer tried to add two votes. Their proof fails because only zero and one are allowed.' },
+        { action: 'Hide a ballot', title: 'Missing ciphertext', warning: true, facts,
+          summary: 'An independently retained receipt has no matching encrypted ballot. The reader refuses to report a total.' },
+        { action: 'Open early', title: 'Too early', warning: true, facts,
+          summary: 'The trustee checks the closing time before supplying a share. This depends on the trustee following the rules.' },
+      ]
+      break
+    }
+    case 'scale': {
+      const r = run.report
+      const facts: Scenario['facts'] = [['Full check', r.checkMs.toLocaleString('en-GB') + ' ms'], ['Packets', String(r.chunks)], ['Largest', r.largestBytes.toLocaleString('en-GB') + ' B']]
+      if (r.accepted === 2048 && r.largestBytes <= 8192 && r.missingRejected && r.duplicateRejected && r.alteredRejected && r.priorRoundRejected && r.budgetRejected) return [
+        { action: 'Check everyone', title: '2,048 signatures verified', facts,
+          summary: 'Every key on the agreed list signed this round. The packets used ' + r.totalBytes.toLocaleString('en-GB') + ' bytes in all. Try changing the evidence.' },
+        { action: 'Drop a packet', title: 'Count withheld', warning: true, facts,
+          summary: 'One packet never arrived. Even if all the others are genuine, this reader refuses to announce a partial result.' },
+        { action: 'Repeat a packet', title: 'Duplicate refused', warning: true, facts,
+          summary: 'Replacing the second packet with a copy of the first keeps the size the same. The repeated keys give it away.' },
+        { action: 'Swap signatures', title: 'Signature mismatch', warning: true, facts,
+          summary: 'One key has been given a neighbour’s signature. Even with an updated closing record, the signature check fails.' },
+        { action: 'Change round', title: 'Another round', warning: true, facts,
+          summary: 'The list is unchanged. The signatures apply only to the round each guest agreed to join.' },
+        { action: 'Limit the work', title: 'Budget exceeded', warning: true, facts,
+          summary: 'This reader allows only 2,047 checks. It stops before verifying any signature and reports no count.' },
+      ]
+      break
     }
   }
   throw new Error('Unexpected experiment outcome')
