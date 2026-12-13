@@ -8,27 +8,55 @@ permissions:
   contents: write
   actions: write
 
+# A queued run may start after several merges. Always consider the current
+# branch tip and all changes since its most recent reachable release tag.
+concurrency:
+  group: veil-release-main
+  cancel-in-progress: false
+
 jobs:
-  package-changes:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    outputs:
-      changed: ${{ steps.diff.outputs.changed }}
+  auto-release:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           fetch-depth: 0
-          persist-credentials: false
       - id: diff
         run: |
           changed=$(bash scripts/package-changes.sh)
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
-          if [[ "$changed" == false ]]; then
-            echo "Package inputs match the latest release tag."
-          fi
-
-  auto-release:
-    needs: package-changes
-    if: needs.package-changes.outputs.changed == 'true'
-    uses: forgesworn/anvil/.github/workflows/auto-release.yml@v0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          repository: forgesworn/anvil
+          ref: ac7727cccb5d4ac7ad0aa71b1b775e6120a369b3 # v0
+          path: .anvil
+          persist-credentials: false
+      - id: parse
+        if: steps.diff.outputs.changed == 'true'
+        run: bash .anvil/steps/parse-commits.sh
+      - name: Push the release commit and tag together
+        if: steps.parse.outputs.next_version != '' && steps.parse.outputs.bump != 'none'
+        env:
+          NEXT_VERSION: ${{ steps.parse.outputs.next_version }}
+          CHANGELOG: ${{ steps.parse.outputs.changelog }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/release-push.mjs
+      - name: Publish from the exact tag
+        if: steps.parse.outputs.next_version != '' && steps.parse.outputs.bump != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.parse.outputs.next_version }}
+        run: |
+          for _ in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent; then
+              gh workflow run release.yml --ref "$TAG" -f tag="$TAG"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Could not resolve $TAG for release.yml"
+          exit 1
