@@ -83,15 +83,18 @@ async function npmInventory(options: PrepareEvidenceOptions, manifest: Manifest)
     // npm derives the root CycloneDX component name from its working directory.
     const project = join(scratch, manifest.name.split('/').at(-1)!)
     await mkdir(project)
-    await writeFile(join(project, 'package.json'), JSON.stringify(manifest))
-    // The release tag can bump the manifest separately. Keep the dependency
-    // resolutions from the tag and use the published version for the root.
+    // npm sbom --omit=dev can omit a runtime package if a development tool
+    // also depends on it. Give npm a runtime-only copy of the locked graph.
+    // The inventory is still checked against the original lockfile below.
+    const packages = Object.fromEntries(Object.entries(options.lockfile.packages)
+      .filter(([, entry]) => entry.dev !== true))
+    await writeFile(join(project, 'package.json'), JSON.stringify({ ...manifest, devDependencies: undefined }))
     await writeFile(join(project, 'package-lock.json'), JSON.stringify({
       ...options.lockfile,
       version: manifest.version,
-      packages: { ...options.lockfile.packages, '': { ...root, version: manifest.version } },
+      packages: { ...packages, '': { ...root, version: manifest.version, devDependencies: undefined } },
     }))
-    const args = ['sbom', '--package-lock-only', '--omit=dev', '--sbom-format=cyclonedx', '--sbom-type=library']
+    const args = ['sbom', '--package-lock-only', '--sbom-format=cyclonedx', '--sbom-type=library']
     const cli = process.env.npm_execpath
     const json = execFileSync(cli ? process.execPath : 'npm', cli ? [cli, ...args] : args, {
       cwd: project, encoding: 'utf8', timeout: 30000,
