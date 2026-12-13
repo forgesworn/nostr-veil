@@ -1,0 +1,19 @@
+{
+  "name": "veil-roster-rehearsal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "rehearse": "node --import tsx rehearse.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "@semaphore-protocol/group": "4.14.5",
+    "@semaphore-protocol/identity": "4.14.5",
+    "@zk-kit/semaphore-artifacts": "4.13.0",
+    "snarkjs": "0.8.0"
+  },
+  "overrides": {
+    "ws": "8.23.2"
+  }
+}
