@@ -44,7 +44,7 @@ export interface BlindReport {
 type Rate = (circle: TrustCircle, eventId: string, rank: number) => Contribution
 
 // One signing key per cohort. The issuer cannot inspect the scope a client blinds.
-function issuer(privateKey: CryptoKey, tickets: Set<string>, cohort: Cohort) {
+export function issuer(privateKey: CryptoKey, tickets: Set<string>, cohort: Cohort) {
   const receipts = new Map<string, { blinded: string, result: Promise<string> }>()
   return {
     get count() { return receipts.size },
@@ -74,7 +74,7 @@ async function applicant(publicKey: CryptoKey, ticket: string, cohort: Cohort) {
   }
 }
 
-function registrar(publicKey: CryptoKey, cohort: Cohort) {
+export function registrar(publicKey: CryptoKey, cohort: Cohort) {
   const challenge = randomId()
   const members = new Set<string>()
   return {

@@ -30,6 +30,14 @@ Open **Research** on the home page or append one of the query strings below to t
 
 The experiments live in the examples directory. Installing the public library does not provide these experimental entry points. The site exports signed synthetic events for the reader comparison. For the other experiments it exports measurements and outcomes only. Do not use those reports as evidence of a real vote, member or ticket.
 
+## Follow one member through a meeting
+
+Start with **Fixed roster** and choose **Walk through a membership**. In the [four-place reading room](./roster.md#one-guest-two-doors), the member claims a ticket, accepts an invitation, enters once, renews, restores a backup, appeals a withdrawal and tries to enter again. Both doors must honour the first admission until the next meeting. The browser uses fresh keys for the application and replays saved door proofs separately. The command-line rehearsal connects the roles through separate processes and private stores.
+
+Then try **Swap a rating** in the reader and **Split the witnesses** in the confidential vote. The [witness guide](./inclusion.md#independent-witnesses-for-ratings-and-encrypted-votes) explains how to withhold a result even when the underlying calculation passes. A [Ruby reader](./confidential.md#recount-with-ruby-and-openssl) rechecks the encrypted result without JavaScript. Under **Large groups**, **Hide the roster** checks nine private contributions from 2,048 eligible places. A [full turnout run](./scale.md#a-count-without-a-visible-roster) measured the cost on two phones.
+
+These are research exercises. See the [review checklist](./review.md) for the evidence still needed before real use.
+
 ## Start with NIP-85
 
 The [Trusted Assertions draft](https://github.com/nostr-protocol/nips/blob/master/85.md) gives a reader an addressable, signed result about a subject. A provider can replace it. For a decision that needs to be reproduced, retain the exact signed event ID and agree which version counts at close.

@@ -6,15 +6,17 @@ import { DatabaseSync } from 'node:sqlite'
 import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import {
-  electionId, trusteeKey, verifiedClose, witnessCommitment,
+  electionId, votingPlan, trusteeKey, verifiedClose, witnessCommitment,
   type ConfidentialElection, type EncryptedBallot, type Receipt, type Share,
 } from '../confidential.js'
 import { checkShare, proveShare } from './proofs.js'
 
+import { agreement, planId, type Plan, type Seal } from '../inclusion/witness.js'
+
 interface State {
   time: number
-  pin?: { election: ConfidentialElection, id: string }
-  witness?: { receipts: Receipt[], commitment: string }
+  pin?: { election: ConfidentialElection, id: string, plan?: Plan }
+  witness?: { receipts: Receipt[], commitment: string, seals?: Seal[] }
 }
 
 export const clock = () => Math.floor(Date.now() / 1000)
@@ -50,32 +52,46 @@ function checkPrivate(dir: string) {
 
 type Request =
   | { action: 'pin', election: ConfidentialElection }
+  | { action: 'pin-observed', election: ConfidentialElection, plan: Plan }
+  | { action: 'agree', receipts: Receipt[], seals: Seal[] }
   | { action: 'witness', receipts: Receipt[] }
   | { action: 'release', ballots: EncryptedBallot[] }
 
 function apply(request: Request, state: State, secret: Uint8Array, saved: string | null, now: number) {
   const key = bytesToHex(secp256k1.getPublicKey(secret))
-  if (request.action === 'pin') {
+  if (request.action === 'pin' || request.action === 'pin-observed') {
     const { election } = request
     const id = electionId(election)
     if (now >= election.closesAt) throw new Error('Poll already closed')
     if (!election.trustees.some(t => t.point === key)) throw new Error('Trustee is not appointed')
     if (state.pin && state.pin.id !== id) throw new Error('Another election is pinned')
-    state.pin ??= { election, id }
+    const plan = request.action === 'pin-observed' ? request.plan : undefined
+    if (request.action === 'pin-observed' && (!plan ||
+      planId(plan) !== planId(votingPlan(election, plan.witnesses, plan.appealsUntil)))) {
+      throw new Error('Wrong witness plan')
+    }
+    if (state.pin && (state.pin.plan && planId(state.pin.plan)) !== (plan && planId(plan))) {
+      throw new Error('Witness requirement changed')
+    }
+    state.pin ??= { election, id, plan }
     return { electionId: id, closesAt: election.closesAt }
   }
   if (!state.pin || electionId(state.pin.election) !== state.pin.id) throw new Error('Missing pinned election')
-  const { election } = state.pin
-  if (request.action === 'witness') {
+  const { election, plan } = state.pin
+  if (request.action === 'witness' || request.action === 'agree') {
     const { receipts } = request
+    const seals = request.action === 'agree' ? request.seals : undefined
+    if (plan) agreement(plan, receipts, seals ?? [], now)
+    else if (request.action === 'agree') throw new Error('Missing witness plan')
     const commitment = witnessCommitment(election, receipts, now)
     if (state.witness && state.witness.commitment !== commitment) throw new Error('Different witness set pinned')
-    state.witness ??= { receipts, commitment }
+    state.witness ??= { receipts, commitment, seals }
     return { count: receipts.length, commitment }
   }
   if (!state.witness || witnessCommitment(election, state.witness.receipts, now) !== state.witness.commitment) {
     throw new Error('Missing verified witness set')
   }
+  if (plan) agreement(plan, state.witness.receipts, state.witness.seals ?? [], now)
   const { close, R, keys } = verifiedClose(election, request.ballots, state.witness.receipts, now)
   if (!keys.includes(key)) throw new Error('Unappointed trustee')
   if (saved !== null) {
@@ -104,7 +120,7 @@ export function transact(dir: string, request: Request) {
     const result = apply(request, state, hexToBytes(row.secret), row.share, now)
     state.time = clock()
     if (state.time < now) throw new Error('Clock moved backwards')
-    if (request.action === 'pin' && state.time >= request.election.closesAt) throw new Error('Poll already closed')
+    if ((request.action === 'pin' || request.action === 'pin-observed') && state.time >= request.election.closesAt) throw new Error('Poll already closed')
     const share = request.action === 'release' ? JSON.stringify(result) : null
     db.prepare('UPDATE trustee SET state = ?, share = COALESCE(share, ?) WHERE id = 1')
       .run(JSON.stringify(state), share)

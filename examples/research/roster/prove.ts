@@ -11,12 +11,18 @@ const circuit = fileURLToPath(new URL('./node_modules/@zk-kit/semaphore-artifact
 export async function present(
   holder: Identity, path: ReturnType<Group['generateMerkleProof']>, roster: Roster, request: Challenge,
 ) {
+  return proveStatement(holder, path, inputs(roster, request))
+}
+
+export async function proveStatement(
+  holder: Identity, path: ReturnType<Group['generateMerkleProof']>, fields: { message: bigint, scope: bigint },
+) {
   if (path.leaf !== holder.commitment || path.siblings.length > 12) throw new Error('Unexpected membership path')
   const siblings = path.siblings.slice()
   while (siblings.length < 12) siblings.push(0n)
   const { proof, publicSignals: signals } = await groth16.fullProve({
     secret: holder.secretScalar, merkleProofLength: path.siblings.length, merkleProofIndex: path.index,
-    merkleProofSiblings: siblings, ...inputs(roster, request),
+    merkleProofSiblings: siblings, ...fields,
   }, circuit + '.wasm', circuit + '.zkey')
   const points: string[] = [
     ...proof.pi_a.slice(0, 2), ...proof.pi_b[0], ...proof.pi_b[1], ...proof.pi_c.slice(0, 2),

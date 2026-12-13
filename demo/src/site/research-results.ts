@@ -61,9 +61,13 @@ export function scenarios(run: ResearchRun): Scenario[] {
           ['Veil · median', entry.proofValid ? 'Verified' : entry === plain ? 'Absent' : 'Rejected'],
         ],
       })
-      if (original.verified && plain.selected && !plain.proofValid && changed.selected && !changed.proofValid
+      const check = run.report.inclusion
+      if (check.proofValid && check.substitutionRefused && check.alternateRank === check.rank && original.verified && plain.selected && !plain.proofValid && changed.selected && !changed.proofValid
         && !other.selected && other.proofValid && changed.rank !== original.rank) return [
         view(original, 'Original rating', 'Rank ' + original.rank, 'The selected provider signed the rating. Veil checks three distinct signatures and recalculates the middle score.'),
+        { action: 'Swap a rating', title: 'Same rank, different reviewers', warning: true,
+          summary: 'A fourth member replaces a rating of 91 with another 91. The new proof and publisher signature verify. Two witnesses kept the original receipts, so the reader withholds the score.',
+          facts: [['Median', String(check.rank)], ['New median', String(check.alternateRank)], ['Receipts', 'Mismatch']] },
         view(changed, 'Change the rank', 'Median mismatch', 'The provider signed a new rank of ' + changed.rank + '. Its signature checks out. The original contributions still give ' + original.rank + '.'),
         view(other, 'Switch provider', 'Different provider', 'The same ring proof verifies. This publisher is missing from the reader’s provider list, so the reader declines the rating.'),
         view(plain, 'Remove the proof', 'No ring proof', 'A standard reader can still display the publisher’s signed rank. There are no individual signatures to check.'),
@@ -142,7 +146,8 @@ export function scenarios(run: ResearchRun): Scenario[] {
       const facts: Scenario['facts'] = [
         ['Places', r.members.toLocaleString('en-GB')], ['Revision', String(r.revision)], ['Proof JSON', r.proofBytes + ' bytes'],
       ]
-      if (r.accepted && r.validAlternatives && r.extraRejected && r.revokedRejected && r.obsoleteRejected && r.replayRejected) return [
+      if (Object.values(r.club).every(Boolean) && Object.values(r.journey).every(Boolean) &&
+        r.accepted && r.validAlternatives && r.extraRejected && r.revokedRejected && r.obsoleteRejected && r.replayRejected) return [
         { action: 'Check the guest', title: 'On the agreed roster', facts,
           summary: 'The door checked both stewards’ signatures and the guest’s proof. It learnt that a place exists without seeing which place it was.' },
         { action: 'Add a late member', title: 'Extra entry refused', warning: true, facts,
@@ -157,9 +162,12 @@ export function scenarios(run: ResearchRun): Scenario[] {
     case 'confidential': {
       const r = run.report
       const facts: Scenario['facts'] = [['Eligible', String(r.eligible)], ['Ballots', String(r.turnout)], ['Shares needed', r.threshold + ' of ' + r.trustees]]
-      if (r.verified && r.singleShareRejected && r.earlyReleaseRejected && r.replayRejected && r.omissionRejected && r.invalidChoiceRejected) return [
+      if (r.splitRejected && r.witnesses === 2 && r.verified && r.singleShareRejected && r.earlyReleaseRejected && r.replayRejected && r.omissionRejected && r.invalidChoiceRejected) return [
         { action: 'Read the total', title: r.ayes + ' yes · ' + r.noes + ' no', facts,
           summary: 'The reader checked eligibility, receipts and the proof of each allowed choice. The trustees opened the sum together.' },
+        { action: 'Split the witnesses', title: 'Shares withheld', warning: true,
+          summary: 'Both witnesses signed a set of three receipts. A different encrypted ballot appeared in one set. The trustees need matching records after the appeal deadline before they can open a total.',
+          facts: [['Witnesses', String(r.witnesses)], ['Sets', 'Disagree'], ['Decision', 'Withhold']] },
         { action: 'Use one share', title: 'Both trustees required', warning: true, facts,
           summary: 'One share cannot open the count. Each trustee has to prove that their share belongs to the same encrypted total.' },
         { action: 'Vote twice', title: 'Duplicate refused', warning: true, facts,
@@ -176,9 +184,13 @@ export function scenarios(run: ResearchRun): Scenario[] {
     case 'scale': {
       const r = run.report
       const facts: Scenario['facts'] = [['Full check', r.checkMs.toLocaleString('en-GB') + ' ms'], ['Packets', String(r.chunks)], ['Largest', r.largestBytes.toLocaleString('en-GB') + ' B']]
-      if (r.accepted === 2048 && r.largestBytes <= 8192 && r.missingRejected && r.duplicateRejected && r.alteredRejected && r.priorRoundRejected && r.budgetRejected) return [
+      const sample = r.privateSample
+      if (sample.accepted === 9 && sample.eligible === 2048 && sample.missingRejected && r.accepted === 2048 && r.largestBytes <= 8192 && r.missingRejected && r.duplicateRejected && r.alteredRejected && r.priorRoundRejected && r.budgetRejected) return [
         { action: 'Check everyone', title: '2,048 signatures verified', facts,
           summary: 'Every key on the agreed list signed this round. The packets used ' + r.totalBytes.toLocaleString('en-GB') + ' bytes in all. Try changing the evidence.' },
+        { action: 'Hide the roster', title: sample.accepted + ' private confirmations',
+          summary: 'Nine members of a separate 2,048-place group asked for a recap. Each proof carries a different one-use code. The reader sees no member keys and refuses the count if a packet is missing.',
+          facts: [['Proofs checked', String(sample.accepted)], ['Check time', sample.checkMs + ' ms'], ['Payload', sample.bytes.toLocaleString('en-GB') + ' B']] },
         { action: 'Drop a packet', title: 'Count withheld', warning: true, facts,
           summary: 'One packet never arrived. Even if all the others are genuine, this reader refuses to announce a partial result.' },
         { action: 'Repeat a packet', title: 'Duplicate refused', warning: true, facts,

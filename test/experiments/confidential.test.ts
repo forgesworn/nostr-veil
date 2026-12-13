@@ -53,7 +53,7 @@ describe('experimental confidential binary tally', () => {
     expect(runConfidential()).toEqual({
       eligible: 4, turnout: 3, ayes: 2, noes: 1, threshold: 2, trustees: 2, verified: true,
       singleShareRejected: true, earlyReleaseRejected: true, replayRejected: true,
-      omissionRejected: true, invalidChoiceRejected: true,
+      omissionRejected: true, invalidChoiceRejected: true, splitRejected: true, witnesses: 2,
     })
   })
 

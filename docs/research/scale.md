@@ -57,3 +57,35 @@ On 13 December 2026 we ran one local comparison per handset in a low-priority AR
 | 2,048 round signatures | 9,906 / 9,785 | 16,603 / 17,469 |
 
 Peak resident memory for the entire process was 71 MiB on the Samsung and about 85 MiB on the Pixel. Both were charging and had other work open. Battery readings held at 84% and 95% respectively, so this run cannot quantify energy per check. A field trial still needs an unplugged battery measurement, real transport and repeated observations on the intended client. The desktop Python reader independently counted the same 2,048 signatures.
+
+## A count without a visible roster
+
+Nine members of a separate 2,048-place group ask for a written recap. Select **Hide the roster** under **Large groups** to check their proofs locally. The [sample](../../examples/research/scale/anonymous.json) contains the two stewards’ public keys, a signed group commitment, the agreed question, an independently pinned closing digest for the exercise and two packets. There is no list of member keys. Anyone can replay the evidence. Each proof exposes a code that links repeat attempts in the same group and round.
+
+The [reader](../../examples/research/scale/anonymous.ts) checks one affirmative statement. It accepts a fixed roster of up to 4,096 places. The group and a fresh round identifier define the scope. The message binds the roster digest, approving keys, round and exact words. Agree these in advance and never reuse a round identifier. At close, agree the hash of the ordered packet hashes independently. The fixtures put both pins and packets together for testing only. Proofs are sorted by the decimal text of the one-use code, eight per packet except the last. Each must have the correct root, message, scope and a strictly increasing code. The reader rejects missing packets, malformed or repeated proofs, oversized packets, a changed question and insufficient budget. A second proof created by the same holder has different proof points but the same code.
+
+These are confirmations of an agreed statement. They give no negative count, evidence of non-participation or protection against an organiser leaving out a contribution before agreeing the close. In particular, the opening and closing times are terms approved by the stewards. The proof supplies no independent clock. Full turnout itself reveals that every eligible place participated.
+
+### Reproduce the measurements
+
+Use Node 24 with the root dependencies and the optional [prover](./roster.md) installed. Choose a new file for each full run. It contains only synthetic evidence. The full run generates new secrets and proofs, cross-checks every proof with snarkjs and Noble, verifies the entire count and tries a repeated holder. Expect the bytes and timings to vary.
+
+```sh
+npm --prefix examples/research/roster run sample
+npm test -- test/experiments/anonymous-count.test.ts
+mkdir -p release/dist/private-participation
+file=release/dist/private-participation/new-count.json
+node --import tsx examples/research/roster/crowd.ts full "$file"
+hash=$(shasum -a 256 "$file" | cut -d ' ' -f 1)
+node --import tsx examples/research/scale/replay.ts "$file" "$hash"
+```
+
+On 13 December 2026 all 2,048 synthetic holders confirmed one statement. Generation and cross-checking took 488 seconds on the development host. The [full replay](../../examples/research/scale/replay.ts) used **256 packets, 1,993,689 payload bytes and 7,804 bytes at most per packet**. The two phones used the same file, SHA-256 `73b168cbcdc133569c9b1e5a0250187699fba267996ea7a5bee6e112b2b6a775`. Each ran the replay bundled with esbuild in a low-priority ARM64 Node.js Mobile 18.20.4 process. Each refused a missing packet, a repeated packet under a replacement digest and a budget of 2,047 checks.
+
+| Device | First full read | Second full read | Process peak |
+| --- | ---: | ---: | ---: |
+| Development host | 40.7 s | — | 924 MiB including generation |
+| Samsung SM-A326B | 236.2 s | 255.1 s | 86 MiB |
+| Pixel 10 Pro XL | 360.1 s | 378.4 s | 117 MiB |
+
+A reader on either handset needed several minutes. Use the small sample for an interactive comparison. The tests excluded proof delivery and ran on charging phones with other work open. Energy use, browser performance for a full private count, production admission capacity and behaviour under network interruption remain unmeasured.

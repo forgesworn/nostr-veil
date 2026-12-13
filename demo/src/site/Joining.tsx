@@ -167,6 +167,7 @@ export function Joining() {
         <p>A newsroom might recognise its editor, a conference its ticket issuer, and a co-operative its founding members. Agree on those people and their public keys through a channel you already trust. A signed roster alone cannot settle whether they are trustworthy.</p>
         <p>Anyone comparing public rosters can see which keys joined or left. Use a private application channel, keep identifying records separate and agree how to replace lost keys. Retire an old roster with each reader when a key leaves. That cannot erase earlier proofs.</p>
         <p>A voucher, ticket or sponsor can be wrong. Veil checks membership of a key. The people who run the ring must deal with duplicate identities, eligibility disputes and appeals.</p>
+        {(!offline || portable) && <a href="?research=roster">Try private admission at two doors <Icon name="arrow" size={16}/></a>}
         {!offline && <>
           <a href={github + '/blob/main/docs/circle-governance.md'} rel="noreferrer">Read the governance guide <Icon name="external" size={16}/></a>
           <a href="./?demo">Try the original newsroom demo <Icon name="arrow" size={16}/></a>

@@ -11,6 +11,8 @@ import {
 } from 'nostr-veil/proof'
 import { signEvent, verifySignedEvent, type SignedEvent } from 'nostr-veil'
 
+import { ratingPlan, ratingReceipt, ratingReceiptMatches, readRating, seal } from './inclusion/witness.js'
+
 function key() {
   const bytes = schnorr.utils.randomSecretKey()
   return { secret: bytesToHex(bytes), pubkey: bytesToHex(schnorr.getPublicKey(bytes)) }
@@ -63,5 +65,23 @@ export function runReader() {
     ...template, tags: template.tags.map(tag => tag[0] === 'rank' ? ['rank', '92'] : tag),
   }, service.secret))
   const other = inspect(signEvent(template, key().secret))
-  return { subject, declaration, original, plain, changed, other }
+  const observers = [key(), key()]
+  const now = original.event.created_at
+  const plan = ratingPlan(circle, subject.id, service.pubkey, observers.map(k => k.pubkey), now - 60, now, now + 60)
+  const receipts = ratings.map((r, i) => ratingReceipt(plan, service.secret, r, now - 30 + i))
+  if (!receipts.every((receipt, i) => ratingReceiptMatches(plan, ratings[i], receipt))) throw new Error('Unmatched rating')
+  const seals = observers.map(k => seal(plan, receipts, k.secret, now + 60))
+  const rank = readRating(plan, circle, receipts, seals, original.event, now + 60)
+  const replacement = contributeEventAssertion(circle, subject.id, { rank: 91 }, members[3].secret,
+    circle.members.indexOf(members[3].pubkey), { proofVersion: 'v2' })
+  const alternate = inspect(signEvent(aggregateEventContributions(circle, subject.id, [...ratings.slice(0, 2), replacement],
+    { proofVersion: 'v2', aggregate: 'median', contributionBounds: bounds }), service.secret))
+  let substitutionRefused = false
+  try { readRating(plan, circle, receipts, seals, alternate.event, now + 60) }
+  catch (error) {
+    if (!(error instanceof Error) || error.message !== 'Unconfirmed inclusion') throw error
+    substitutionRefused = true
+  }
+  const inclusion = { rank, alternateRank: alternate.rank, proofValid: alternate.verified, substitutionRefused }
+  return { subject, declaration, original, plain, changed, other, inclusion }
 }

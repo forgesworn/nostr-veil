@@ -108,8 +108,16 @@ the keeper's signed proposal and must supply their original roster to
 contribute. A ticket holder sees that signed roster even before three
 requests arrive.
 
-The Chromium test in `test/kithmoot-node-ui.spec.ts` used three clients
-with synthetic media and three distinct enrolment keys. All decoded
+On 13 December 2026 the four recap test files passed all 42 checks in
+an isolated export of KithMoot `93ad219e0e25e43617bf308cd0ab3a56563d3403`
+with the pinned Veil 0.69.1. The same 42 checks passed after substituting
+the public Veil 0.72.0 archive with the same runtime dependency ranges.
+Its SHA-256 was `ef6c3807a1dbf7ccd918fcc27be97d6f8465816e4d8e8642a1b0270a67a8637a`.
+The pilot branch still pins its original version.
+
+The Chromium test in `test/kithmoot-node-ui.spec.ts` ran on that 0.72.0
+copy with Wok `2ccdae5b7284` and Spry `b026973bfdef`. It used eight
+browser sessions with synthetic media and three distinct requesting keys. All decoded
 video. With two contributions, the keeper received no proof. At three,
 the keeper could open an unsent draft. Another round left an existing
 message untouched. The test also checked keyboard cancellation and the
@@ -118,6 +126,38 @@ member panel at 320 pixels wide. The node tests in
 retries, restarts, cancellation and SQLite cleanup. The operating
 instructions are in KithMoot's `docs/kithmoot-node-operations.md`.
 Real participant feedback and independent privacy review remain open.
+
+## Facilitator handoff
+
+Use the candidate’s `docs/veil-recap-review.md` and
+`docs/veil-recap-trial.md`. Keep the trial local and synthetic until a
+reviewer independent of the implementation and the operator has checked
+lone submissions, proxy logs, interruptions, deletion and recovery on
+the intended installation. Confirm who can observe network timing,
+who controls backups and who can correlate a request with attendance.
+
+If the review permits a comparison, invite eight willing participants
+including the keeper. Offer a direct route to a recap throughout. Use
+two fresh practice rooms and fresh dedicated keys. Run the poll first
+and the collective request second. Reverse the order for a second group.
+Explain who sees the roster and individual poll answers, the operator's
+access to a lone request, the keeper's own eligibility, the three-key
+threshold and the absence of withdrawal. Check understanding privately.
+Three ballots allow a tally. Check separately for three yes votes.
+Stop on confusion, pressure or anyone leaving. Make no recording. Never interpret a
+missing request as opposition or a request as permission to transcribe.
+
+Keep one anonymous note for each method and discard it after the group
+decides whether to continue. Leave unavailable results unconfirmed.
+
+| Method | Order | Three supporters confirmed? | Keeper action | Any interruption or confusion? | Easier to ask? |
+| --- | --- | --- | --- | --- | --- |
+| Ordinary poll | | | | | |
+| Collective request | | | | | |
+
+Exclude names, times, key files, receipts, quotes and individual responses.
+Continue only if participants understand the disclosures and at least one
+finds it easier. There are no participant results or confirmed partners yet.
 
 ## Local source evidence
 

@@ -93,18 +93,12 @@ export function verifyMembershipProof(value: unknown): value is Presentation {
 
 const hex = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 
-/** The door supplies the policy, time and request from its own state.
- * A real deployment must commit the nonce and nullifier together durably. */
-export function checkPresentation(context: Context, candidate: unknown, spent: Set<string>) {
+export function approvedRoster(policy: Context['policy'], roster: Roster) {
   try {
-    const { roster, policy, request, now } = context
-    if (!hex(request.nonce) || typeof request.room !== 'string' || !request.room ||
-      typeof roster.group !== 'string' || !roster.group ||
-      ![now, request.issuedAt, request.expiresAt, roster.opensAt, roster.expiresAt, roster.revision, roster.size]
-        .every(n => Number.isSafeInteger(n) && n >= 0) ||
-      roster.size < 3 || roster.size > 4096 || roster.revision < 1 ||
-      roster.opensAt > request.issuedAt || request.issuedAt > now || now >= request.expiresAt ||
-      request.expiresAt - request.issuedAt > 60 || now >= roster.expiresAt) return false
+    if (typeof roster.group !== 'string' || !roster.group || roster.group.length > 128 ||
+      ![roster.opensAt, roster.expiresAt, roster.revision, roster.size].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      roster.expiresAt <= roster.opensAt || roster.revision < 1 || roster.size < 3 || roster.size > 4096 ||
+      integer(roster.root, Fr.ORDER) === 0n) return false
     const digest = rosterHash(roster)
     if (bytesToHex(digest) !== policy.digest || !Array.isArray(policy.approvers) ||
       policy.approvers.length !== 2 || new Set(policy.approvers).size !== 2 ||
@@ -114,6 +108,20 @@ export function checkPresentation(context: Context, candidate: unknown, spent: S
       if (!hex(pub) || typeof sig !== 'string' || !/^[0-9a-f]{128}$/.test(sig) ||
         !schnorr.verify(hexToBytes(sig), digest, hexToBytes(pub))) return false
     }
+    return true
+  } catch { return false }
+}
+
+/** The door supplies the policy, time and request from its own state.
+ * A real deployment must commit the nonce and nullifier together durably. */
+export function checkPresentation(context: Context, candidate: unknown, spent: Set<string>) {
+  try {
+    const { roster, policy, request, now } = context
+    if (!hex(request.nonce) || typeof request.room !== 'string' || !request.room ||
+      ![now, request.issuedAt, request.expiresAt].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      roster.opensAt > request.issuedAt || request.issuedAt > now || now >= request.expiresAt ||
+      request.expiresAt - request.issuedAt > 60 || now >= roster.expiresAt) return false
+    if (!approvedRoster(policy, roster)) return false
     const { message, scope } = inputs(roster, request)
     const { signals } = candidate as Presentation
     if (!Array.isArray(signals) || signals[0] !== roster.root ||

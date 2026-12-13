@@ -125,3 +125,36 @@
   .lab-result dt { font-size:.75rem; }
   .lab-result dd { font-size:.84rem; }
 }
+
+.lab-walk {
+  display:grid; grid-template-columns:.9fr 1.25fr; gap:clamp(2rem,5vw,5rem);
+  margin-top:1.3rem; padding:clamp(1.4rem,3vw,2.6rem); border-radius:18px;
+  border:1px solid #39374c; background:radial-gradient(ellipse at 8% 0%,#32285160,transparent 68%),#14141f;
+}
+.lab-walk > * { min-width:0; }
+.walk-story h2 { margin:.65rem 0; font-size:clamp(1.7rem,2.5vw,2.25rem); }
+.walk-story p { font-size:.94rem; color:#c5c4d6; }
+.walk-story ol { display:flex; padding:0; list-style:none; gap:6px; margin-top:1.5rem; }
+.walk-story li { flex:1; background:#37334a; height:4px; border-radius:3px; }
+.walk-story li[data-complete=true] { background:#9885cf; }
+.walk-story li[aria-current] { background:var(--sea); box-shadow:0 0 9px #85ead655; }
+.walk-story li span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.walk-card {
+  display:flex; flex-direction:column; justify-content:space-between; gap:1rem;
+  border-radius:13px; background:linear-gradient(115deg,#171b2b,#12141f); padding:clamp(1.15rem,2vw,1.7rem);
+  border:1px solid #373749;
+}
+.walk-card h3 { margin:.45rem 0; color:var(--sea); font-size:clamp(1.4rem,2.1vw,1.9rem); }
+.walk-card[data-denied=true] h3 { color:var(--peach); }
+.walk-card p { min-height:5.6em; font-size:.96rem; color:#c9ced9; }
+.walk-controls { display:flex; gap:.4rem 1.1rem; flex-wrap:wrap; align-items:center; }
+.walk-controls button { display:flex; align-items:center; gap:.5rem; min-height:44px; font-size:.9rem; color:#d4c6ff; }
+.walk-controls button:first-child { background:#c7b5ff; color:#211632; font-weight:600; border-radius:2rem; padding:.6rem 1rem; }
+.walk-controls button:first-child:hover { background:#dfd3ff; }
+.walk-controls button:disabled { opacity:.65; }
+@media (max-width:800px) {
+  .lab-walk { grid-template-columns:1fr; gap:1.25rem; padding:1.15rem; }
+  .walk-card p { min-height:0; }
+  .walk-controls button { font-size:.85rem; }
+}
+.lab-question .walk-link { color:#c9b5ff; margin-top:1rem; font-size:.94rem; }

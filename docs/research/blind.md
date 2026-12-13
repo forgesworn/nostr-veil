@@ -137,3 +137,7 @@ Interrupted transactions and restoring an obsolete database are different failur
 The synthetic members rate a note at 44, 72 and 90. The publisher signs kind **30383** with `d` and `e` naming that note. Strict NIP-85 parsing recovers `rank` 72. Veil additionally checks the accepted circle, kind, v2 proof, median and required bounded integer ranks. The proof exposes the roster and each value. Three signatures in a three-key ring reveal everyone's participation. A reader cannot infer ticket eligibility from the proof.
 
 Independent operators, transport measurements, review of key custody and side channels, a second implementation and independent protocol and privacy review remain outstanding. Keep real eligibility data out of this experiment.
+
+## From a pass to a private room
+
+The [two-door walkthrough](./roster.md#one-guest-two-doors) follows one disposable key from a blind application through a signed invitation, admission, renewal, recovery, withdrawal, appeal and reapplication. The steward register accepts keys from the pinned registrar's closed list and keeps the same commitment on renewal. The ticket desk, registrar, stewards and door have separate stores. The driver controls all processes, so this checks the messages and persistence boundaries under one operator. It cannot demonstrate that independent operators or their logs cannot link visits.
