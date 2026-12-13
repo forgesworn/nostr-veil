@@ -98,7 +98,7 @@ function initialise(db: DatabaseSync, input: Record<string, unknown>, now: numbe
   }
   db.exec('CREATE TABLE club (id INTEGER PRIMARY KEY, data TEXT NOT NULL, last INTEGER NOT NULL)')
   db.exec('CREATE TABLE pending (nonce TEXT PRIMARY KEY, seat TEXT NOT NULL, pubkey TEXT UNIQUE, expires INTEGER NOT NULL) WITHOUT ROWID')
-  db.exec('CREATE TABLE paths (pubkey TEXT PRIMARY KEY, nonce TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL) WITHOUT ROWID')
+  db.exec('CREATE TABLE paths (nonce TEXT PRIMARY KEY, expires INTEGER NOT NULL) WITHOUT ROWID')
   return save(db, state, now)
 }
 
@@ -127,19 +127,24 @@ export function desk(db: DatabaseSync, command: string, input: Record<string, un
   if (command === 'current') return save(db, state, now)
   if (command === 'path' || command === 'path-challenge') {
     const { tree, manifest, terms } = projection(state, now)
-    const { pubkey, nonce, signature } = input
-    check(isHex(pubkey, 64))
-    const index = manifest.members.indexOf(pubkey)
-    check(index >= 0)
     const digest = bytesToHex(rosterHash(terms))
     if (command === 'path-challenge') {
+      // Never ask for a member key here. A caller cannot probe the roster
+      // or replace another holder's outstanding challenge by naming them.
+      check(Object.keys(input).length === 0)
+      db.prepare('DELETE FROM paths WHERE expires <= ?').run(now)
+      const count = db.prepare('SELECT count(*) AS total FROM paths').get()
+      check(typeof count?.total === 'number' && count.total < 256)
       const fresh = randomId()
-      db.prepare('INSERT OR REPLACE INTO paths VALUES (?, ?, ?)').run(pubkey, fresh, Math.min(now + 60, terms.expiresAt))
+      db.prepare('INSERT INTO paths VALUES (?, ?)').run(fresh, Math.min(now + 60, terms.expiresAt))
       return { nonce: fresh, digest }
     }
-    check(isHex(nonce, 64) && isHex(signature, 128) &&
+    const { pubkey, nonce, signature } = input
+    check(isHex(pubkey, 64) && isHex(nonce, 64) && isHex(signature, 128) &&
       schnorr.verify(hexToBytes(signature), pathHash(digest, pubkey, nonce), hexToBytes(pubkey)))
-    check(db.prepare('DELETE FROM paths WHERE pubkey = ? AND nonce = ? AND expires > ?').run(pubkey, nonce, now).changes === 1)
+    const index = manifest.members.indexOf(pubkey)
+    check(index >= 0)
+    check(db.prepare('DELETE FROM paths WHERE nonce = ? AND expires > ?').run(nonce, now).changes === 1)
     const path = tree.generateMerkleProof(index)
     return { terms, index: path.index, leaf: String(path.leaf), siblings: path.siblings.map(String) }
   }

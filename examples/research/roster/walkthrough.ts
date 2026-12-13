@@ -117,19 +117,33 @@ async function walk(folder: string) {
   }
 
   await decide('join')
-  async function pathForGuest() {
+  async function pathRequest() {
     await assert.rejects(run('desk', 'path', { pubkey }), /refused/)
-    const { nonce } = await run('desk', 'path-challenge', { pubkey })
-    const hash = pathHash(pin().policy.digest, pubkey, nonce)
+    // A challenge must reveal nothing about any key. A second caller
+    // cannot replace the first caller's outstanding challenge.
+    await assert.rejects(run('desk', 'path-challenge', { pubkey }), /refused/)
+    const { digest, nonce } = await run('desk', 'path-challenge')
+    assert.equal(digest, pin().policy.digest)
+    const other = await run('desk', 'path-challenge')
+    assert.equal(other.digest, digest)
+    assert.notEqual(other.nonce, nonce)
+    const hash = pathHash(digest, pubkey, nonce)
     const signed = (secret: string) => ({ pubkey, nonce, signature: bytesToHex(schnorr.sign(hash, hexToBytes(secret))) })
     await assert.rejects(run('desk', 'path', signed(freshSecret())), /refused/)
-    const p = await run('desk', 'path', signed(pending.secret))
-    await assert.rejects(run('desk', 'path', signed(pending.secret)), /refused/)
+    return signed(pending.secret)
+  }
+  async function pathForGuest() {
+    const signed = await pathRequest()
+    const p = await run('desk', 'path', signed)
+    await assert.rejects(run('desk', 'path', signed), /refused/)
     assert.deepEqual(p.terms, current.terms)
     const path = { leaf: BigInt(p.leaf), root: BigInt(p.terms.root), index: p.index, siblings: p.siblings.map(BigInt) }
     assert(new Group().leanIMT.verifyProof(path))
     return path
   }
+  const expired = await pathRequest()
+  now += 60
+  await assert.rejects(run('desk', 'path', expired), /refused/)
   let path = await pathForGuest()
   const rounds: (Context & { proof: Presentation })[] = []
   async function attempt(holder: Identity) {
@@ -180,7 +194,7 @@ async function walk(folder: string) {
     const fresh = await door('request', { session: outstanding })
     assert.notEqual(fresh.request.nonce, stale.request.nonce)
     assert.equal(fresh.digest, pin().policy.digest)
-    await assert.rejects(pathForGuest(), /refused/)
+    await assert.rejects(run('desk', 'path', await pathRequest()), /refused/)
     assert.deepEqual(await door('admit', await attempt(restored)), { admitted: false })
   }
   await decide('join')
