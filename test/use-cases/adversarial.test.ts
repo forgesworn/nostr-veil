@@ -336,7 +336,7 @@ describe('adversarial use-case deployment checks', () => {
     }
   })
 
-  it('rejects stale assertions and otherwise-valid proofs from unknown circles', { timeout: 30_000 }, () => {
+  it('rejects stale assertions and otherwise-valid proofs from unknown circles', { timeout: EVERY_USE_CASE_TIMEOUT }, () => {
     for (const result of useCaseResults) {
       const stale = verifyDeployment(result, staleEvents(result))
       const unknownCircle = verifyDeployment(result, cloneEvents(result), {
@@ -383,7 +383,7 @@ describe('adversarial use-case deployment checks', () => {
     }
   })
 
-  it('keeps the lower-level bundle verifier available for custom deployments', { timeout: 30_000 }, () => {
+  it('keeps the lower-level bundle verifier available for custom deployments', { timeout: EVERY_USE_CASE_TIMEOUT }, () => {
     for (const result of useCaseResults) {
       const bundle = signedDeploymentBundleFor(result)
       const signedEvents = eventsFor(result).map(event => signEvent(event, RELAY_PUBLISHER_KEY))
