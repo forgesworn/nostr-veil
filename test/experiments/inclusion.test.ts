@@ -5,7 +5,10 @@ import {
   buildAdvisoryMotion, contributeEventAssertion, createAdvisoryVote, createTrustCircle,
   signEvent, validateAssertionStrict, type SignedEvent,
 } from 'nostr-veil'
-import { compareCollectors, openCollector, receiptMatches, reconcile, runInclusion } from '../../examples/research/inclusion.js'
+import {
+  compareCollectors, openCollector, receiptMatches, reconcile, reviewClose, runInclusion, sealIntake,
+  type ClosePolicy, type Seal,
+} from '../../examples/research/inclusion.js'
 
 function key(n: number) {
   const secret = n.toString(16).padStart(64, '0')
@@ -42,10 +45,31 @@ describe('experimental advisory inclusion', () => {
     expect(await runInclusion()).toEqual({
       receipts: 3, retryMatched: true, conflictRejected: true,
       collectors: { agreedAfterRestore: true, shared: 2, onlyFirst: 1, onlySecond: 1 },
+      decisions: {
+        complete: 'accepted', omitted: 'ballot-mismatch', substituted: 'ballot-mismatch',
+        split: 'collector-disagreement', fork: 'forked-close', pending: 'appeals-open', appealed: 'receipt-conflict',
+      },
       complete: { ...expected, matched: 3, missing: 0, unwitnessed: 0 },
       omitted: { ...expected, value: 1, turnout: 2, ayes: 1, matched: 2, missing: 1, unwitnessed: 0 },
       substituted: { ...expected, matched: 2, missing: 1, unwitnessed: 1 },
     })
+  })
+
+  it('binds the exact acceptance times, motion, collector appointments and deadline into a seal', async () => {
+    const { box } = await fixture()
+    const policy: ClosePolicy = { collectors: [collector.pubkey, secondCollector.pubkey], appealUntil: 30 }
+    const seal = sealIntake(vote, policy, collector.secret, box.intake(), 20)
+    const review = (value: Seal, agreement = policy, motion = vote) =>
+      reviewClose(motion, agreement, [{ type: 'seal', value, seenAt: 21 }], 30)
+    expect(review(seal).decision).toBe('incomplete')
+    expect(() => review(seal, { ...policy, appealUntil: 31 })).toThrow('Invalid seal')
+    expect(() => review(seal, { ...policy, collectors: [collector.pubkey, key(7).pubkey] })).toThrow('Invalid seal')
+    expect(() => review(seal, policy, round('another'))).toThrow()
+    const later = await openCollector(vote, collector.secret)
+    for (const record of box.records()) await later.submit(record.contribution, 19)
+    // Same image and commitment pairs, each receipt still correctly signed.
+    expect(() => review({ ...seal, intake: later.intake() })).toThrow('Invalid seal')
+    expect(() => sealIntake(vote, policy, collector.secret, box.intake(), 30)).toThrow('Cannot seal intake')
   })
 
   it('compares restored intake despite different keys, times, order and repeated receipt delivery', async () => {

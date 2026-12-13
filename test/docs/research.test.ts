@@ -21,7 +21,7 @@ describe('public research roadmap', () => {
   })
 
   it('resolves local guide, test and source references, without exposing internal planning', () => {
-    for (const file of ['README.md', 'inclusion.md', 'blind.md', 'hidden.md']) {
+    for (const file of ['README.md', 'inclusion.md', 'blind.md', 'hidden.md', 'roster.md', 'confidential.md', 'scale.md']) {
       const guide = read(file)
       expect(guide).not.toContain('/internal/')
       for (const [, target] of guide.matchAll(/\]\((\.[^)]+)\)/g)) {
