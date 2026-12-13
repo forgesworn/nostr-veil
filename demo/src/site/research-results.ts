@@ -164,7 +164,7 @@ export function scenarios(run: ResearchRun): Scenario[] {
           summary: 'One share cannot open the count. Each trustee has to prove that their share belongs to the same encrypted total.' },
         { action: 'Vote twice', title: 'Duplicate refused', warning: true, facts,
           summary: 'The second ballot has a new ciphertext but repeats a signing key’s mark for this question. The first vote stands.' },
-        { action: 'Sign a two', title: 'Invalid choice', warning: true, facts,
+        { action: 'Submit a value of 2', title: 'Invalid choice', warning: true, facts,
           summary: 'An eligible signer tried to add two votes. Their proof fails because only zero and one are allowed.' },
         { action: 'Hide a ballot', title: 'Missing ciphertext', warning: true, facts,
           summary: 'An independently retained receipt has no matching encrypted ballot. The reader refuses to report a total.' },

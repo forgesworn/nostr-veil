@@ -77,10 +77,14 @@
 .lab-road summary:hover strong { color:var(--accent); }
 .lab-road details[open] svg { transform:rotate(180deg); }
 .lab-road details p { padding:0 1rem 1rem 2rem; }
+@media (min-width:801px) and (max-width:1220px) {
+  .lab-tabs { gap:.25rem; }
+  .lab-tabs svg { display:none; }
+  .lab-tabs button { font-size:clamp(.8rem,1.5vw,.95rem); padding-inline:0; }
+}
 @media (max-width:1000px) {
   .lab-weave { width:40%; }
   .lab-intro p { max-width:60%; }
-  .lab-tabs { justify-content:flex-start; gap:.5rem 1.25rem; }
   .lab-result dd { font-size:.96rem; }
 }
 @media (max-width:800px) {

@@ -76,7 +76,7 @@ for (const offline of [false, true]) test('NIP-85 and six local experiments' + (
   await act('Confidential vote', '2 yes · 1 no')
   await act('Use one share', 'Both trustees required')
   await act('Vote twice', 'Duplicate refused')
-  await act('Sign a two', 'Invalid choice')
+  await act('Submit a value of 2', 'Invalid choice')
   await act('Hide a ballot', 'Missing ciphertext')
   await act('Open early', 'Too early')
   await act('Large groups', '2,048 signatures verified')
@@ -114,4 +114,16 @@ test('a failed research worker clears the result and offers a fresh run', async 
   await expect(page.getByText('Inspect the evidence')).toHaveCount(0)
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('status')).toContainText('3 of 3 receipts match', { timeout: 15000 })
+})
+
+test('the full exercise chooser stays together at tablet and laptop widths', async ({ page }) => {
+  await page.goto('./?research=reader')
+  const tabs = page.getByRole('group', { name: 'Choose an exercise' }).getByRole('button')
+  await expect(tabs).toHaveCount(7)
+  for (const width of [1024, 960, 1200, 1280]) {
+    await page.setViewportSize({ width, height: 820 })
+    await page.evaluate(() => document.fonts.ready)
+    expect(await tabs.evaluateAll(items => new Set(items.map(tab => tab.getBoundingClientRect().top)).size)).toBe(1)
+    await fits(page)
+  }
 })
