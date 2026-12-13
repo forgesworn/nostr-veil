@@ -4,8 +4,8 @@ require "openssl"
 
 class LSAGReference
   FIELD32 = /\A[0-9a-f]{64}\z/
-  X_ONLY = /\A[0-9a-f]{64}\z/i
-  COMPRESSED = /\A0[23][0-9a-f]{64}\z/i
+  X_ONLY = FIELD32
+  COMPRESSED = /\A0[23][0-9a-f]{64}\z/
   POINT_DOMAIN = "secp256k1-hash-to-point-v1".b
 
   def initialize
@@ -97,6 +97,15 @@ class TallyReader < LSAGReference
     raise Rejected, message unless condition
   end
 
+  def fields(row, *names)
+    demand(row.is_a?(Hash) && row.keys.sort == names.sort, "Unexpected fields")
+    row.fetch_values(*names)
+  end
+
+  def timestamp?(v)
+    v.is_a?(Integer) && v.between?(0, 9_007_199_254_740_991)
+  end
+
   def valid_publisher_signature?(signature, pubkey, digest)
     return false unless HEX64.match?(signature) && FIELD32.match?(pubkey)
     r, s = signature[0, 64], signature[64, 64]
@@ -135,9 +144,9 @@ class TallyReader < LSAGReference
   end
 
   def ballot(id, ring, joint, record)
-    image, pad, data, proof, c0, responses = record.fetch_values("image", "pad", "data", "proof", "c0", "responses")
+    image, pad, data, proof, c0, responses = fields(record, "image", "pad", "data", "proof", "c0", "responses")
     r, ciphertext = decode(pad), decode(data)
-    demand(proof.size == 4, "Choice vector")
+    demand(proof.is_a?(Array) && proof.size == 4 && responses.is_a?(Array), "Choice vector")
     a, b, c, d = proof.map { |value| canonical_scalar(value) }
     zero = rebuild(joint, r, ciphertext, a, b)
     one = rebuild(joint, r, ciphertext.add(@generator.dup.invert!), c, d)
@@ -149,17 +158,18 @@ class TallyReader < LSAGReference
     [hash_fields("ballot", message, c0, responses), r, ciphertext]
   end
 
-  def observed(plan, election, id, receipts, seals, ids)
+  def observed(plan, election, id, receipts, seals, ids, now)
     witnesses = plan.fetch("witnesses")
     keys = election.fetch("voters").sort
     opens, closes, collector = election.fetch_values("opensAt", "closesAt", "collector")
     deadline = plan.fetch("appealsUntil")
     demand(plan == { "kind" => "encrypted", "subject" => id, "collector" => collector, "members" => keys,
       "witnesses" => witnesses, "opensAt" => opens, "closesAt" => closes, "appealsUntil" => deadline }, "Plan")
-    demand(deadline > closes && witnesses.uniq.size == 2 && witnesses.size == 2, "Witnesses")
+    demand(timestamp?(now) && timestamp?(deadline) && closes < deadline && deadline <= now, "Appeal window")
+    demand(witnesses.uniq.size == 2 && witnesses.size == 2, "Witnesses")
     demand(receipts.map { |r| r["id"] }.sort == ids.sort, "Inclusion")
     hashes = receipts.map do |r|
-      time = r.fetch("receivedAt")
+      time, = fields(r, "receivedAt", "id", "signature")
       demand(time.is_a?(Integer) && time >= opens && time < closes, "Receipt time")
       hash = hash_fields("receipt", id, r.fetch("id"), time)
       signed(collector, hash, r.fetch("signature"))
@@ -169,6 +179,7 @@ class TallyReader < LSAGReference
     commitment = hash_fields("witnessed-close", pin, hashes)
     demand(seals.map { |s| s["witness"] }.sort == witnesses.sort, "Witness quorum")
     seals.each do |s|
+      fields(s, "witness", "commitment", "signature")
       demand(s.fetch("commitment") == commitment, "Conflicting receipts")
       signed(s.fetch("witness"), commitment, s.fetch("signature"))
     end
@@ -177,31 +188,40 @@ class TallyReader < LSAGReference
 
   public
 
-  def verify(record)
-    election, ballots, receipts, plan, seals, shares = record.fetch_values("election", "ballots", "receipts", "plan", "seals", "shares")
-    ring = election.fetch("voters").sort
-    trustees = election.fetch("trustees").map do |t|
-      key = t.fetch("point")
+  def verify(record, now: Time.now.to_i)
+    election, ballots, receipts, plan, seals, shares, result = fields(record, "election", "ballots", "receipts", "plan", "seals", "shares", "result")
+    round, question, opens, closes, voters, collector, appointed = fields(election,
+      "round", "question", "opensAt", "closesAt", "voters", "collector", "trustees")
+    demand([ballots, receipts, seals, shares, voters, appointed, plan.fetch("witnesses")].all? { |v| v.is_a?(Array) }, "Lists")
+    demand(timestamp?(opens) && timestamp?(closes) && opens < closes, "Voting window")
+    [round, question].each do |text|
+      demand(text.is_a?(String) && text.encode("UTF-16LE").bytesize <= 1024 &&
+        text.match?(/[^\p{Z}\u0009-\u000d\ufeff]/), "Text")
+    end
+    ring = voters.sort
+    trustees = appointed.map do |t|
+      key, = fields(t, "point", "possession")
       signed(key[2..], hash_fields("trustee", key), t.fetch("possession"))
       key
     end
-    roles = [*ring, election.fetch("collector"), *trustees.map { |t| t[2..] }, *plan.fetch("witnesses")]
+    roles = [*ring, collector, *trustees.map { |t| t[2..] }, *plan.fetch("witnesses")]
     demand(roles.uniq == roles && trustees.size == 2 && ring.size.between?(3, 16), "Roles")
+    roles.each { |key| demand(FIELD32.match?(key), "Public key") }
     joint = trustees.map { |value| decode(value) }.reduce(&:add)
     demand(!joint.infinity? && ballots.size.between?(3, ring.size), "Turnout")
-    demand(ballots.map { |b| b["image"] }.uniq.size == ballots.size, "Duplicate image")
+    demand(ballots.map { |b| hex(decode(b.fetch("image"))) }.uniq.size == ballots.size, "Duplicate image")
     circle = OpenSSL::Digest::SHA256.hexdigest(ring.join(":"))
     id = hash_fields("election", *election.fetch_values("round", "question", "opensAt", "closesAt"),
       circle, election.fetch("collector"), trustees)
     ids, pads, data = ballots.map { |b| ballot(id, ring, joint, b) }.transpose
     a, total = pads.reduce(&:add), data.reduce(&:add)
     demand(!a.infinity? && !total.infinity?, "Aggregate")
-    hashes = observed(plan, election, id, receipts, seals, ids)
+    hashes = observed(plan, election, id, receipts, seals, ids, now)
     close = hash_fields("close", id, hashes, hex(a), hex(total))
     demand(shares.map { |s| s["trustee"] }.sort == trustees.sort, "Trustee quorum")
     shares.each do |s|
-      trustee, factor, proof = s.fetch_values("trustee", "factor", "proof")
-      demand(proof.size == 2, "Share vector")
+      trustee, factor, proof = fields(s, "trustee", "factor", "proof")
+      demand(proof.is_a?(Array) && proof.size == 2, "Share vector")
       c, z = proof.map { |v| canonical_scalar(v) }
       points = rebuild(a, decode(trustee), decode(factor), c, z)
       demand(c == hash_fields("share", close, trustee, hex(a), factor, *points).to_i(16) % @order, "Share")
@@ -209,8 +229,10 @@ class TallyReader < LSAGReference
     end
     count = (0..ballots.size).find { |value| @generator.mul(bn(value)) == total }
     demand(count, "Tally")
-    result = { "ayes" => count, "noes" => ballots.size - count, "turnout" => ballots.size }
-    demand(result == record.fetch("result"), "Published total")
+    expected = { "ayes" => count, "noes" => ballots.size - count, "turnout" => ballots.size }
+    demand(result.eql?(expected), "Published total")
     result
+  rescue ArgumentError, TypeError, KeyError, NoMethodError, EncodingError, OpenSSL::OpenSSLError
+    raise Rejected, "Malformed transcript"
   end
 end

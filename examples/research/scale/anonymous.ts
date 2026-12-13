@@ -10,7 +10,20 @@ function statement({ question, round, policy }: Opening) {
   return digest('anonymous-statement', policy.digest, policy.approvers, round, question)
 }
 
-export function countInputs(opening: Opening) {
+/** Holders retain the agreed statement per round across requests. */
+export function reserveCountOpening(opening: Opening, rounds: Map<string, string>) {
+  const { roster, policy, round, question } = opening
+  if (typeof round !== 'string' || !/^[0-9a-f]{64}$/.test(round) ||
+    typeof question !== 'string' || !question.trim() || question.length > 512 ||
+    !approvedRoster(policy, roster)) throw new Error('Invalid opening')
+  const key = digest('anonymous-round', roster.group, round)
+  const agreed = statement(opening)
+  if (rounds.has(key) && rounds.get(key) !== agreed) throw new Error('A different statement is already reserved')
+  rounds.set(key, agreed)
+  return countInputs(opening)
+}
+
+function countInputs(opening: Opening) {
   const reduce = (hash: string) => BigInt('0x' + hash) >> 8n
   return {
     scope: reduce(digest('anonymous-round', opening.roster.group, opening.round)),

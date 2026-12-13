@@ -14,10 +14,11 @@ npm test -- test/experiments/confidential.test.ts test/experiments/confidential-
 node --import tsx --input-type=module -e "import { runConfidential } from './examples/research/confidential.ts'; console.log(runConfidential())"
 ```
 
-The lab returns counts and check outcomes only. Each run generates fresh keys and proofs. Expect `verified` and all five rejection flags to be true.
+The lab returns counts and check outcomes only. Each run generates fresh keys and proofs. Expect `verified` and all six rejection flags to be true.
 
 | Attempt | Why it fails |
 | --- | --- |
+| Split the witnesses | Two signatures over different receipt sets cannot authorise the close. |
 | Open with one share | The two independent key contributions are both needed. Losing either stops the tally. |
 | Release before close | Each trustee checks its own supplied clock. Time in this exercise is simulated. |
 | Sign a second choice | The same eligible key produces the same image in this round. The collector rejects the conflict. The reader also rejects a repeated image. |
@@ -94,7 +95,7 @@ See [ElectionGuard on proving binary selections](https://electionguard.vote/conc
 
 ### Transcript for a second reader
 
-Let H(purpose, …fields) be lowercase hex SHA-256 of UTF-8 JSON for the array `["nostr-veil:research:confidential:v1", purpose, ...fields]`, without whitespace. Points are compressed SEC1 hex. Scalars are 32-byte big-endian hex below the group order q. Hex is lowercase throughout. Interpret challenge hashes as integers modulo q. Hash the fields below in order.
+Let H(purpose, …fields) be lowercase hex SHA-256 of UTF-8 JSON for the array `["nostr-veil:research:confidential:v1", purpose, ...fields]`, without whitespace. Use the string encoding of `JSON.stringify` without Unicode normalisation. Keep non-ASCII characters as UTF-8, escape quotes, backslashes and control characters and refuse isolated surrogates. Text fields are nonblank and at most 512 UTF-16 code units. Points are compressed SEC1 hex. Scalars are 32-byte big-endian hex below the group order q. Hex is lowercase throughout. Interpret challenge hashes as integers modulo q. Hash the fields below in order.
 
 | Purpose | Fields after the purpose |
 | --- | --- |
@@ -128,7 +129,7 @@ npm run build
 node --import tsx examples/research/confidential/vector.ts | ruby examples/research/confidential/replay.rb /dev/stdin
 ```
 
-Expect two ayes, one no and eleven rejected changes on both the saved and fresh transcripts. The Ruby reader treats the fixture as its source of agreed terms. It is a second implementation by the same project for controlled test vectors. The private witness set uses the same hash convention as the transcript above. Hash `private-receipts` with the string `encrypted`, E, collector, ordered witness array, opening, closing, appeal deadline and sorted member array. Hash `witnessed-close` with that digest and the sorted array of receipt digests. Each witness signs the resulting 32 bytes.
+Expect two ayes, one no and 21 refusals on both the saved and fresh transcripts. These include extra record fields, mixed-case keys and images, and a read before appeals end. The fresh question contains accents, quotation marks, a line break and a supplementary character. The reader checks the deadline against the local clock. The Ruby reader treats the fixture as its source of agreed terms. It is a second implementation by the same project for controlled test vectors. The private witness set uses the same hash convention as the transcript above. Hash `private-receipts` with the string `encrypted`, E, collector, ordered witness array, opening, closing, appeal deadline and sorted member array. Hash `witnessed-close` with that digest and the sorted array of receipt digests. Each witness signs the resulting 32 bytes.
 
 ## Limits and stop conditions
 

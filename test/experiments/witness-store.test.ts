@@ -7,7 +7,7 @@ import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { cast, readTally, receiptMatches, votingPlan } from '../../examples/research/confidential.js'
 import { contributeEventAssertion, createTrustCircle } from 'nostr-veil'
-import { agreement, ratingPlan, readRating } from '../../examples/research/inclusion/witness.js'
+import { agreement, ratingPlan, ratingReceipt, readRating } from '../../examples/research/inclusion/witness.js'
 
 let root: string
 let now: number
@@ -49,6 +49,7 @@ describe.skipIf(!isBuiltin('node:sqlite'))('confidential receipt reconciliation'
     const ratings = [65, 78, 91].map((rank, i) => contributeEventAssertion(circle, plan.subject, { rank },
       secrets[i], circle.members.indexOf(keys[i]), { proofVersion: 'v2' }))
     await expect(caller('collector', 'submit', { ...ratings[0], ticket: 'unwanted' })).rejects.toThrow()
+    await expect(caller('collector', 'submit', { ...ratings[0], keyImage: ratings[1].keyImage })).rejects.toThrow()
     const receipts = await Promise.all(ratings.map(r => caller('collector', 'submit', r)))
     for (const receipt of receipts) {
       expect(Object.keys(receipt).sort()).toEqual(['id', 'receivedAt', 'signature'])
@@ -65,6 +66,30 @@ describe.skipIf(!isBuiltin('node:sqlite'))('confidential receipt reconciliation'
       expect(await caller(role, 'purge')).toEqual({ purged: true })
       await expect(caller(role, role === 'collector' ? 'close' : 'seal')).rejects.toThrow()
     }
+  }, 90000)
+
+  it.each(['contradictory time', 'overflow'])('persists a hold on %s and requires explicit retirement', async fault => {
+    const key = () => bytesToHex(schnorr.utils.randomSecretKey())
+    const pub = (secret: string) => bytesToHex(schnorr.getPublicKey(hexToBytes(secret)))
+    const signers = [key(), key(), key()], collector = key()
+    const circle = createTrustCircle(signers.map(pub))
+    const witness = await caller('witness-a', 'init')
+    const plan = ratingPlan(circle, 'e'.repeat(64), pub(collector), [witness, pub(key())], 10, 20, 30)
+    await caller('witness-a', 'pin', plan)
+    const sign = (signer: string, rank: number) => contributeEventAssertion(circle, plan.subject, { rank }, signer,
+      circle.members.indexOf(pub(signer)), { proofVersion: 'v2' })
+    const contributions = signers.map(s => sign(s, 74))
+    const receipts = contributions.map(c => ratingReceipt(plan, collector, c, 10))
+    const conflict = fault === 'overflow' ? sign(signers[0], 75) : contributions[0]
+    now = 12
+    for (const receipt of receipts) await caller('witness-a', 'record', receipt)
+    expect(await caller('witness-a', 'record', ratingReceipt(plan, collector, conflict, 11))).toEqual({ held: true })
+    await expect(caller('witness-a', 'record', receipts[0])).rejects.toThrow()
+    await expect(caller('witness-a', 'purge', { retireHeld: true })).rejects.toThrow()
+    now = 30
+    await expect(caller('witness-a', 'seal')).rejects.toThrow()
+    await expect(caller('witness-a', 'purge')).rejects.toThrow()
+    expect(await caller('witness-a', 'purge', { retireHeld: true })).toEqual({ purged: true })
   }, 90000)
 
   it('withholds decryption until two separately pinned witnesses close the exact accepted set', async () => {

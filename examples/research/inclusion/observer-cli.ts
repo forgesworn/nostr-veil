@@ -107,7 +107,7 @@ function run(db: DatabaseSync, role: string, action: string, input: Record<strin
   const state: State = JSON.parse(row.data)
   check(state.role === role && now >= state.last)
   if (action === 'purge') {
-    check(state.plan && now >= state.plan.appealsUntil)
+    check(state.plan && now >= state.plan.appealsUntil && (row.held === 0 || input.retireHeld === true))
     db.exec('DELETE FROM accepted; DELETE FROM records')
     return { purged: true }
   }

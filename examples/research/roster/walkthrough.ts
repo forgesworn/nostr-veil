@@ -11,9 +11,9 @@ import { Identity } from '@semaphore-protocol/identity'
 import { Group } from '@semaphore-protocol/group'
 import { signMembershipRequest as sign, verifyMembershipInvitation } from '../../../src/membership/index.js'
 import { freshSecret, prepare, present as redeem, randomId, unblind } from '../blind/protocol.js'
-import { bindingHash } from './desk.js'
+import { bindingHash, ownershipInputs, pathHash } from './desk.js'
 import { approvedRoster, rosterHash, type Context, type Presentation } from './verify.js'
-import { present } from './prove.js'
+import { present, proveStatement } from './prove.js'
 import { replayJourney } from '../journey.js'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
@@ -51,20 +51,28 @@ async function walk(folder: string) {
   assert.deepEqual(race.map(r => r.status).sort(), ['already enrolled', 'enrolled'])
   now += 10
   const closed = await run('registrar', 'roster')
-  const binding = (secret: string, holder: Identity) => {
+  const binding = async (secret: string, holder: Identity) => {
     const key = pub(secret), commitment = String(holder.commitment)
     const hash = bindingHash(policy.challenge, key, commitment)
-    return { pubkey: key, commitment, signature: bytesToHex(schnorr.sign(hash, hexToBytes(secret))) }
+    const path = new Group([holder.commitment]).generateMerkleProof(0)
+    const ownership = await proveStatement(holder, path, ownershipInputs(policy.challenge, key, commitment))
+    return { pubkey: key, commitment, ownership, signature: bytesToHex(schnorr.sign(hash, hexToBytes(secret))) }
   }
-  const founders = Array.from({ length: 3 }, () => binding(freshSecret(), new Identity()))
+  const founders = []
+  for (let i = 0; i < 3; i++) founders.push(await binding(freshSecret(), new Identity()))
   const applicant = new Identity()
   const backup = applicant.export()
-  const place = binding(pending.secret, applicant)
+  const place = await binding(pending.secret, applicant)
+  const alternative = await binding(pending.secret, new Identity())
   const registrar = freshSecret(), reviewer = freshSecret()
   const expiresAt = now + 600
-  let current = await run('desk', 'init', {
+  const setup = {
     policy, closed, founders, registrar: pub(registrar), reviewer: pub(reviewer), expiresAt,
-  })
+  }
+  const maximum = { ...setup, closed: { ...closed, members: Array(128).fill(pubkey) },
+    founders: [...founders, place] }
+  assert(Buffer.byteLength(JSON.stringify(maximum)) < 16_384)
+  let current = await run('desk', 'init', setup)
   const stewards = [schnorr.keygen(), schnorr.keygen()]
   const pin = () => {
     const hash = rosterHash(current.terms)
@@ -90,10 +98,15 @@ async function walk(folder: string) {
     } else if (action === 'revoke') signatures.push(sign(request, 'revoke', registrar))
     else signatures.push(sign(request, 'appeal', pending.secret), sign(request, 'overturn', reviewer))
     const decision = { request, signatures, binding: action === 'join' || action === 'renew' ? place : undefined }
-    if (action === 'renew') {
-      await assert.rejects(run('desk', 'apply', { ...decision, binding: binding(pending.secret, new Identity()) }), /refused/)
+    if (action === 'join') {
+      // Even a valid disposable-key signature cannot claim someone else's commitment.
+      const copied = { ...place, ownership: alternative.ownership }
+      await assert.rejects(run('desk', 'apply', { ...decision, binding: copied }), /refused/)
     }
-    await door('suspend')
+    if (action === 'renew' || (action === 'join' && current.terms.revision > 1)) {
+      await assert.rejects(run('desk', 'apply', { ...decision, binding: alternative }), /refused/)
+    }
+    await door('suspend', { until: current.terms.revision + 1 })
     const previous = pin()
     current = await run('desk', 'apply', decision)
     assert.deepEqual(await run('desk', 'current'), current)
@@ -105,7 +118,13 @@ async function walk(folder: string) {
 
   await decide('join')
   async function pathForGuest() {
-    const p = await run('desk', 'path', { pubkey })
+    await assert.rejects(run('desk', 'path', { pubkey }), /refused/)
+    const { nonce } = await run('desk', 'path-challenge', { pubkey })
+    const hash = pathHash(pin().policy.digest, pubkey, nonce)
+    const signed = (secret: string) => ({ pubkey, nonce, signature: bytesToHex(schnorr.sign(hash, hexToBytes(secret))) })
+    await assert.rejects(run('desk', 'path', signed(freshSecret())), /refused/)
+    const p = await run('desk', 'path', signed(pending.secret))
+    await assert.rejects(run('desk', 'path', signed(pending.secret)), /refused/)
     assert.deepEqual(p.terms, current.terms)
     const path = { leaf: BigInt(p.leaf), root: BigInt(p.terms.root), index: p.index, siblings: p.siblings.map(BigInt) }
     assert(new Group().leanIMT.verifyProof(path))
@@ -179,6 +198,10 @@ async function walk(folder: string) {
   current = await run('desk', 'advance', { expiresAt: now + 600 })
   name = 'next'
   await door('init', pin())
+  const nextRequest = await run('desk', 'request', { pubkey, action: 'renew' })
+  await assert.rejects(run('desk', 'apply', { request: nextRequest, binding: alternative, signatures: [
+    sign(nextRequest, 'invite', registrar), sign(nextRequest, 'accept', pending.secret), sign(nextRequest, 'eligible', registrar),
+  ] }), /refused/)
   path = await pathForGuest()
   assert.deepEqual(await door('admit', await attempt(restored)), { admitted: true })
   now += 600

@@ -1,8 +1,19 @@
 import { it, expect, describe } from 'vitest'
-import { checkAnonymousCount, packProofs, closingHash } from '../../examples/research/scale/anonymous.js'
+import { checkAnonymousCount, packProofs, closingHash, reserveCountOpening } from '../../examples/research/scale/anonymous.js'
 import example from '../../examples/research/scale/anonymous.json'
 
 describe('anonymous participation from a fixed roster', () => {
+  it('refuses a second question in a previously reserved round before making a proof', () => {
+    const rounds = new Map<string, string>()
+    const terms = example.opening
+    const first = reserveCountOpening(terms, rounds)
+    expect(reserveCountOpening(terms, rounds)).toEqual(first)
+    expect(() => reserveCountOpening({ ...terms, question: 'Something else?' }, rounds)).toThrow()
+    expect(rounds.size).toBe(1)
+    const next = reserveCountOpening({ ...terms, round: '7'.repeat(64) }, rounds)
+    expect(next.scope).not.toBe(first.scope)
+  })
+
   it('counts nine different members of a 2,048-place group without receiving their keys', () => {
     expect(example.opening.roster.size).toBe(2048)
     expect(example.packets).toHaveLength(2)
