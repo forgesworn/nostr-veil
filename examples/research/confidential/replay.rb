@@ -17,7 +17,16 @@ controls = [
   ->(v) { v["seals"][1] = v["seals"][0] },
   ->(v) { v["shares"].pop },
   ->(v) { v["shares"][1]["factor"] = v["shares"][0]["factor"] },
-  ->(v) { v["result"]["ayes"] = 3 }
+  ->(v) { v["result"]["ayes"] = 3 },
+  ->(v) { v["election"]["extra"] = 1 },
+  ->(v) { v["election"]["trustees"][0]["extra"] = 1 },
+  ->(v) { v["ballots"][0]["extra"] = 1 },
+  ->(v) { v["receipts"][0]["extra"] = 1 },
+  ->(v) { v["seals"][0]["extra"] = 1 },
+  ->(v) { v["shares"][0]["extra"] = 1 },
+  ->(v) { v["ballots"][0]["image"].upcase! },
+  ->(v) { v["ballots"][1]["image"] = v["ballots"][0]["image"].upcase },
+  ->(v) { v["election"]["voters"][0].upcase! }
 ]
 controls.each_with_index do |change, index|
   record = JSON.parse(original)
@@ -29,4 +38,9 @@ controls.each_with_index do |change, index|
   end
   raise "Accepted change #{index + 1}"
 end
-puts JSON.generate(expected.merge("rejected" => controls.size, "runtime" => RUBY_VERSION, "library" => OpenSSL::OPENSSL_VERSION))
+begin
+  reader.verify(JSON.parse(original), now: 29)
+  raise "Accepted close before the appeal deadline"
+rescue TallyReader::Rejected
+end
+puts JSON.generate(expected.merge("rejected" => controls.size + 1, "runtime" => RUBY_VERSION, "library" => OpenSSL::OPENSSL_VERSION))

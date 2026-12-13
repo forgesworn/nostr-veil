@@ -46,7 +46,7 @@ export function door(db: DatabaseSync, command: string, input: Input) {
   if (command === 'init') {
     const initial = pin(input)
     db.exec(`
-      CREATE TABLE round (pin TEXT NOT NULL, last INTEGER NOT NULL, suspended INTEGER NOT NULL);
+      CREATE TABLE round (pin TEXT NOT NULL, last INTEGER NOT NULL, resume_revision INTEGER NOT NULL);
       CREATE TABLE attempts (
         session TEXT PRIMARY KEY, nonce TEXT UNIQUE NOT NULL, issued INTEGER NOT NULL,
         expires INTEGER NOT NULL, spent TEXT UNIQUE
@@ -58,8 +58,8 @@ export function door(db: DatabaseSync, command: string, input: Input) {
   }
 
   const now = tick(db)
-  const row = db.prepare('SELECT pin, suspended FROM round').get()
-  requireThat(typeof row?.pin === 'string')
+  const row = db.prepare('SELECT pin, resume_revision FROM round').get()
+  requireThat(typeof row?.pin === 'string' && typeof row.resume_revision === 'number')
   const current = pin(JSON.parse(row.pin))
   const { room, roster, policy } = current
   if (command === 'purge') {
@@ -70,8 +70,12 @@ export function door(db: DatabaseSync, command: string, input: Input) {
   }
   requireThat(now < roster.expiresAt)
   if (command === 'suspend') {
-    fields(input)
-    db.exec('UPDATE round SET suspended = 1; DELETE FROM attempts WHERE spent IS NULL')
+    fields(input, 'until')
+    const { until } = input
+    requireThat(typeof until === 'number' && Number.isSafeInteger(until) &&
+      until > roster.revision && until >= row.resume_revision)
+    db.prepare('UPDATE round SET resume_revision = ?').run(until)
+    db.exec('DELETE FROM attempts WHERE spent IS NULL')
     return { suspended: true }
   }
   if (command === 'update') {
@@ -80,8 +84,8 @@ export function door(db: DatabaseSync, command: string, input: Input) {
       next.roster.opensAt === roster.opensAt && next.roster.expiresAt === roster.expiresAt &&
       next.policy.approvers.every((key, i) => key === policy.approvers[i]))
     if (next.policy.digest !== policy.digest) {
-      requireThat(next.roster.revision > roster.revision)
-      db.prepare('UPDATE round SET pin = ?, suspended = 0').run(JSON.stringify(next))
+      requireThat(next.roster.revision > roster.revision && next.roster.revision >= row.resume_revision)
+      db.prepare('UPDATE round SET pin = ?, resume_revision = 0').run(JSON.stringify(next))
       db.exec('DELETE FROM attempts WHERE spent IS NULL')
     }
     return { digest: next.policy.digest }
@@ -94,7 +98,7 @@ export function door(db: DatabaseSync, command: string, input: Input) {
     fields(input, 'session')
     return { recorded: typeof saved?.spent === 'string' }
   }
-  requireThat(row.suspended === 0)
+  requireThat(row.resume_revision === 0)
   if (command === 'request') {
     fields(input, 'session')
     db.prepare('DELETE FROM attempts WHERE spent IS NULL AND expires <= ?').run(now)

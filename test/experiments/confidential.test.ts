@@ -3,9 +3,11 @@ import { lsagSign, lsagVerify } from '@forgesworn/ring-sig'
 import { schnorr, secp256k1 } from '@noble/curves/secp256k1.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js'
+import vector from '../../examples/research/confidential/example.json'
+import { agreement } from '../../examples/research/inclusion/witness.js'
 import {
-  cast, createTrustee, electionId, openBox, readTally, receiptMatches, runConfidential,
-  type ConfidentialElection, type EncryptedBallot,
+  cast, createTrustee, electionId, openBox, readTally, receiptMatches, runConfidential, votingPlan,
+  type ConfidentialElection, type EncryptedBallot, type Share,
 } from '../../examples/research/confidential.js'
 
 const { BASE, ZERO, fromHex } = secp256k1.Point
@@ -49,6 +51,31 @@ function signAs(election: ConfidentialElection, ballot: EncryptedBallot, secret:
 }
 
 describe('experimental confidential binary tally', () => {
+  it('reads the shared Ruby vector and refuses extra fields, mixed case, early release and invalid Unicode', () => {
+    function verify(v: typeof vector, now = 30) {
+      const plan = votingPlan(v.election, v.plan.witnesses, v.plan.appealsUntil)
+      agreement(plan, v.receipts, v.seals, now)
+      return readTally(v.election, v.ballots as EncryptedBallot[], v.receipts, v.shares as Share[], now)
+    }
+    expect(verify(vector)).toEqual(vector.result)
+    expect(() => verify(vector, 29)).toThrow()
+    for (const change of [
+      (v: typeof vector) => v.election, v => v.election.trustees[0], v => v.ballots[0],
+      v => v.receipts[0], v => v.seals[0], v => v.shares[0],
+    ] as ((record: typeof vector) => object)[]) {
+      const v = copy(vector)
+      Object.assign(change(v), { extra: 1 })
+      expect(() => verify(v)).toThrow()
+    }
+    const changed = copy(vector)
+    changed.ballots[0].image = changed.ballots[0].image.toUpperCase()
+    expect(() => verify(changed)).toThrow()
+    const duplicate = copy(vector)
+    duplicate.ballots[1].image = changed.ballots[0].image
+    expect(() => verify(duplicate)).toThrow()
+    expect(() => electionId({ ...vector.election, question: String.fromCharCode(0xd800) })).toThrow()
+  })
+
   it('returns only the expected counts and outcomes from the browser exercise', () => {
     expect(runConfidential()).toEqual({
       eligible: 4, turnout: 3, ayes: 2, noes: 1, threshold: 2, trustees: 2, verified: true,

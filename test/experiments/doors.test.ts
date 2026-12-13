@@ -94,7 +94,8 @@ describe.skipIf(!isBuiltin('node:sqlite'))('one place across the doors of a priv
     }
     const initial = signed()
     await door('init', initial)
-    expect(await door('suspend', {})).toEqual({ suspended: true })
+    await expect(door('suspend', {})).rejects.toMatchObject({ stdout: '' })
+    expect(await door('suspend', { until: 3 })).toEqual({ suspended: true })
     await expect(door('request', { session })).rejects.toMatchObject({ stdout: '' })
     await door('update', initial) // retrying an old acknowledgement cannot reopen admission
     await expect(door('request', { session })).rejects.toMatchObject({ stdout: '' })
@@ -106,6 +107,17 @@ describe.skipIf(!isBuiltin('node:sqlite'))('one place across the doors of a priv
       await expect(door('update', other)).rejects.toMatchObject({ stdout: '' })
     }
     expect(await door('request', { session })).toMatchObject({ digest: next.policy.digest })
+
+    // The door hears that revision 5 withdraws a place before it gets revision 4.
+    const delayed = signed({ revision: 4 })
+    await door('suspend', { until: 5 })
+    await expect(door('suspend', { until: 4 })).rejects.toMatchObject({ stdout: '' })
+    await expect(door('update', delayed)).rejects.toMatchObject({ stdout: '' })
+    await expect(door('request', { session })).rejects.toMatchObject({ stdout: '' })
+    const withdrawn = signed({ revision: 5 })
+    await door('update', withdrawn)
+    await expect(door('update', delayed)).rejects.toMatchObject({ stdout: '' })
+    expect(await door('request', { session })).toMatchObject({ digest: withdrawn.policy.digest })
   })
 
   it('requires the correct signature, private storage and a fresh random session', async () => {

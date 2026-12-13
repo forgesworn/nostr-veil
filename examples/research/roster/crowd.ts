@@ -7,7 +7,7 @@ import { strict as assert } from 'node:assert'
 import { writeFileSync } from 'node:fs'
 import { rosterHash, type Presentation } from './verify.js'
 import { proveStatement } from './prove.js'
-import { checkAnonymousCount, closingHash, countInputs, packProofs } from '../scale/anonymous.js'
+import { checkAnonymousCount, closingHash, reserveCountOpening, packProofs } from '../scale/anonymous.js'
 
 async function count() {
   const [mode, target] = process.argv.slice(2)
@@ -22,7 +22,9 @@ async function count() {
   const policy = { digest: bytesToHex(hash), approvers: stewards.map(k => bytesToHex(k.publicKey)) }
   const roster = { ...terms, signatures: stewards.map(k => bytesToHex(schnorr.sign(hash, k.secretKey))) }
   const brief = { policy, roster, round: bytesToHex(randomBytes(32)), question: 'Please send us a written recap.' }
-  const fields = countInputs(brief)
+  const rounds = new Map<string, string>()
+  const fields = reserveCountOpening(brief, rounds)
+  assert.throws(() => reserveCountOpening({ ...brief, question: 'A second question?' }, rounds))
   const turnout = mode === 'sample' ? 9 : size
   const proofs: Presentation[] = []
   for (let i = 0; i < turnout; i++) {

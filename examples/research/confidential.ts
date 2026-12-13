@@ -41,7 +41,8 @@ function authentic(key: string, hash: string, signature: string) {
 function context(election: ConfidentialElection) {
   fields(election, 'round', 'question', 'opensAt', 'closesAt', 'voters', 'collector', 'trustees')
   const { round, question, opensAt, closesAt, voters, collector, trustees } = election
-  if (![round, question].every(s => typeof s === 'string' && s.length <= 512 && s.trim().length > 0)
+  if (![round, question].every(s => typeof s === 'string' && s.length <= 512 && s.trim().length > 0 &&
+    !/[\ud800-\udfff]/u.test(s))
     || !Number.isSafeInteger(opensAt) || !Number.isSafeInteger(closesAt) || opensAt < 0 || opensAt >= closesAt) {
     throw new Error('Invalid round, question or voting window')
   }

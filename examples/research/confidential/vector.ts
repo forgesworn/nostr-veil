@@ -13,7 +13,7 @@ const observers = [key(), key()]
 const people = [key(), key(), key(), key()]
 const collector = key()
 const election = {
-  question: 'Open on Sunday?', round: 'reading-room', opensAt: 10, closesAt: 20,
+  question: 'Café “Étoile”\nOpen on Sunday? 📚', round: 'reading-room', opensAt: 10, closesAt: 20,
   voters: people.map(p => p.pub), collector: collector.pub, trustees: trustees.map(t => t.key),
 }
 const plan = votingPlan(election, observers.map(p => p.pub), 30)

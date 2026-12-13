@@ -56,6 +56,10 @@ jobs:
       - run: npm --prefix examples/research/roster run walk
       - run: npm --prefix examples/research/roster run sample
       - run: ruby examples/research/confidential/replay.rb
+      - run: npm run build
+      - name: Recount a fresh multilingual ballot
+        shell: bash
+        run: node --import tsx examples/research/confidential/vector.ts | ruby examples/research/confidential/replay.rb /dev/stdin
 
   demo-browser:
     name: Demo privacy in Chromium
