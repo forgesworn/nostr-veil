@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ClubWalk } from './ClubWalk.js'
 import { Brand, Icon } from './Icons.js'
 import { github, portable } from './links.js'
 import { labs, scenarios, type Exercise, type Scenario } from './research-results.js'
@@ -11,19 +12,20 @@ import hidden from '../../../docs/research/hidden.md?raw'
 import roster from '../../../docs/research/roster.md?raw'
 import confidential from '../../../docs/research/confidential.md?raw'
 import scale from '../../../docs/research/scale.md?raw'
+import review from '../../../docs/research/review.md?raw'
 import './home.css'
 import './research.css'
 
 // Keep the notes readable away from the repo. Source links still open online.
-const guide = [roadmap, inclusion, blind, hidden, roster, confidential, scale].join('\n---\n\n')
+const guide = [roadmap, inclusion, blind, hidden, roster, confidential, scale, review].join('\n---\n\n')
   .replace(/\]\((\.[^)]+)\)/g, (_, path) => '](' + new URL(path, github + '/blob/main/docs/research/').href + ')')
 
 const phases = [
   ['Verifiable inclusion', 'Experiment', 'A meeting organiser can leave out an accepted vote. Try the receipt check above. Two simulated collectors can agree on the total while holding different ballots. Compare both signed closing records or challenge an omission with a receipt. The guide also walks through a two-collector rehearsal on disk.'],
-  ['Private membership', 'Experiment', 'Separate ticket checks from enrolment. Try proving club membership without sharing a member number. Compare an issuer’s promise with a proof against a fixed roster, then try adding a late guest.'],
-  ['Confidential contributions', 'Experiment', 'Open an encrypted count with two trustees. Each checks that the witnessed ballots came from eligible keys and contain only an allowed choice. The next step is independent review.'],
+  ['Private membership', 'Experiment', 'Separate ticket checks from enrolment. Walk through invitation, recovery and appeal at two doors without showing either a member number. Compare an issuer’s promise with a proof against a fixed roster, then try adding a late guest.'],
+  ['Confidential contributions', 'Experiment', 'Open an encrypted count with two trustees. Each checks that the witnessed ballots came from eligible keys and contain only an allowed choice. Check both signed witness records before agreeing a closing set. Independent review remains open.'],
   ['Repeat participation', 'Open', 'Give each member three questions per meeting without linking them. Then try private attendance records, reputation and delegation. A fourth question must fail even if two rooms receive it at once.'],
-  ['Larger groups', 'Experiment', 'Time 2,048 individual checks. A reader missing one packet withholds the count. Read the guide to compare this trade-off with smaller anonymous rings.'],
+  ['Larger groups', 'Experiment', 'Time 2,048 individual checks. A reader missing one packet withholds the count. Compare a second group where nine members prove participation without showing a roster.'],
 ]
 
 function selected(): Exercise {
@@ -113,18 +115,19 @@ function Experiment({ id }: {id: Exercise}) {
     setResult(undefined)
     setAttempt(n => n + 1)
   }
-  return <article className="lab-desk">
+  return <><article className="lab-desk">
     <div className="lab-question">
       <small>{lab.stage}</small>
       <h2>{lab.question}</h2>
       <p>{lab.intro}</p>
+      {result?.data.id === 'roster' && <a className="walk-link" href="#journey">Walk through a membership <Icon name="down" size={16}/></a>}
     </div>
     <div className="lab-board">
       {result ? <Findings result={result}/> : result === null
         ? <div role="alert">Couldn’t run the checks. Use a current browser with Web Crypto on HTTPS, localhost or the offline file.
           <button onClick={retry}>Try again</button></div>
         : <div className="lab-busy" role="status">{id === 'scale' ? 'Checking 2,048 signatures on this device…'
-          : id === 'roster' ? 'Checking four membership proofs…' : 'Creating test keys and checking signatures…'}</div>}
+          : id === 'roster' ? 'Checking the roster and both doors…' : 'Creating test keys and checking signatures…'}</div>}
     </div>
     <div className="lab-limit">
       <h3>{['hidden', 'roster', 'confidential', 'scale'].includes(id) ? 'What stays private' : 'What NIP-85 carries'}</h3>
@@ -135,6 +138,7 @@ function Experiment({ id }: {id: Exercise}) {
       </div>
     </div>
   </article>
+  {result?.data.id === 'roster' && <ClubWalk report={result.data.report}/>}</>
 }
 
 export function Research() {

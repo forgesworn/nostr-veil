@@ -107,9 +107,32 @@ Let H(purpose, …fields) be lowercase hex SHA-256 of UTF-8 JSON for the array `
 | `close` | E, lexicographically sorted array of receipt digests, A, B. |
 | `share` | Close digest, trustee point X, A, factor D, zG + cX, zA + cD. Require c from the proof [c, z] to equal this challenge. |
 
+## Require both witnesses
+
+The original `pin`, `witness`, `release` path trusts the receipt set supplied to each trustee. To require two signed witness records, use the [observed intake](./inclusion.md#independent-witnesses-for-ratings-and-encrypted-votes) and the following alternative from the outset. Neither trustee may switch between modes after pinning.
+
+1. Create the two trustee keys as above. Choose a separate collector and two witnesses. Agree the election and the result of `votingPlan(election, witnessKeys, appealsUntil)` independently of any incoming tally. Save only these two fields as `{ "election": …, "plan": … }` in the private pin file.
+2. Run `pin-observed TRUSTEE_DIR PIN_FILE` with the confidential CLI on each trustee. Each checks its appointment and both witness keys. The holder sends the original ciphertext to the collector and checks the signed receipt with `receiptMatches`. Have the witnesses collect receipts independently, including challenges.
+3. After the appeal deadline, assemble `{ "receipts": […], "seals": […] }` in the private agreement file. Run `agree TRUSTEE_DIR AGREEMENT_FILE` on each trustee. Both distinct witness signatures must cover the exact same set. Run `release TRUSTEE_DIR BALLOTS_FILE` only against that agreement. The trustee rechecks the seals, voter eligibility, binary choice proofs and exact ciphertext IDs before releasing a share.
+4. A reader uses `verify-observed PIN_FILE AGREEMENT_FILE BALLOTS_FILE SHARE_A SHARE_B` with its own pin. It refuses missing or inconsistent witness evidence even if both decryption shares are valid. The ordinary `verify` command checks the original, narrower contract.
+
+The [process rehearsal](../../test/experiments/witness-store.test.ts) tests all five stores, including a holder who supplies a missing receipt before close of appeals. An operator who can copy both trustee secrets can ignore this software. Keep the operators and their backups separate.
+
+## Recount with Ruby and OpenSSL
+
+The [second reader](../../examples/research/confidential/reader.rb) reconstructs the election ID, LSAG chain, choice proofs, inclusion, witness commitments, two share proofs and result from the synthetic [shared vector](../../examples/research/confidential/example.json). Run from the repository root with Ruby and its OpenSSL extension.
+
+```sh
+ruby examples/research/confidential/replay.rb
+npm run build
+node --import tsx examples/research/confidential/vector.ts | ruby examples/research/confidential/replay.rb /dev/stdin
+```
+
+Expect two ayes, one no and eleven rejected changes on both the saved and fresh transcripts. The Ruby reader treats the fixture as its source of agreed terms. It is a second implementation by the same project for controlled test vectors. The private witness set uses the same hash convention as the transcript above. Hash `private-receipts` with the string `encrypted`, E, collector, ordered witness array, opening, closing, appeal deadline and sorted member array. Hash `witnessed-close` with that digest and the sorted array of receipt digests. Each witness signs the resulting 32 bytes.
+
 ## Limits and stop conditions
 
 - One host can see every synthetic choice and both keys. Real separation, trustworthy clocks, authenticated briefs and confidential intake require independent operators. The exercise makes no network requests. Only the command-line rehearsal persists records. Keep records private and discard the worker after the exercise. JavaScript provides no reliable memory erasure or constant-time guarantee here.
 - A key represents one place on a visible roster. It establishes no unique person. Receipts, acceptance times, transport metadata and within-round key images can link activity. A unanimous or small tally can expose choices. The three-vote floor provides no general protection against inference, collusion, coercion or a voter revealing their randomness. A valid binary proof cannot establish that a device encrypted the intended choice.
-- A collector can refuse a submission, backdate a receipt or show different sets to different people. An unobserved omission can pass if everyone is given the same incomplete evidence. The CLI persists a trustee’s approved receipt set and share. It provides no independent witness log, clock authority, appeal service or recovery from lost trustee state. Stop on disagreement or loss of a trustee. Avoid opening competing subsets, since comparing results can expose a vote.
-- Before any sensitive use, require independent cryptographic and privacy review, a second implementation with shared vectors, separate devices and operators, agreement on a single closing set, recovery and adversarial tests at the actual storage and transport boundaries. Keep this experiment separate from the [public advisory voting profile](../../src/profiles/voting.ts).
+- A collector can refuse a submission, backdate a receipt or show different sets to different people. An unobserved omission can pass if everyone is given the same incomplete evidence. The CLI persists a trustee’s approved receipt set and share. The observed mode adds two witness stores and a challenge window. It supplies no trusted clock, appeal adjudicator or recovery from lost trustee state. Stop on disagreement or loss of a trustee. Avoid opening competing subsets, since comparing results can expose a vote.
+- Before any sensitive use, require independent cryptographic and privacy review, review of the two readers and their shared vectors, separate devices and operators, agreement on a single closing set, recovery and adversarial tests at the actual storage and transport boundaries. Keep this experiment separate from the [public advisory voting profile](../../src/profiles/voting.ts).

@@ -7,6 +7,7 @@ describe('bounded round participation', () => {
     const report = runScale()
     expect(report).toMatchObject({ accepted: 2048, chunks: 64, missingRejected: true,
       duplicateRejected: true, alteredRejected: true, budgetRejected: true, priorRoundRejected: true })
+    expect(report.privateSample).toMatchObject({ accepted: 9, eligible: 2048, missingRejected: true })
     expect(report.largestBytes).toBeLessThan(8192)
     expect(report.totalBytes).toBeLessThan(430000)
     expect(report.checkMs).toBeGreaterThan(0)

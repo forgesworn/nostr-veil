@@ -3,7 +3,8 @@ import { lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { schnorr } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
-import { cast, electionId, openBox, readTally, type ConfidentialElection } from '../confidential.js'
+import { cast, electionId, openBox, readTally, votingPlan, type ConfidentialElection, type Receipt } from '../confidential.js'
+import { agreement, planId, type Plan, type Seal } from '../inclusion/witness.js'
 import { clock, initialise, transact } from './store.js'
 
 function read<T>(file: string): T {
@@ -53,16 +54,32 @@ function run([command, path, ...args]: string[]) {
     if (command === 'prepare' && (args.length === 3 || (args.length === 4 && args[3] === '--fork'))) {
       return prepare(path, args[0], args[1], args[2], args[3] === '--fork')
     }
+    if (command === 'verify-observed' && args.length === 4) {
+      const { election, plan } = read<{ election: ConfidentialElection, plan: Plan }>(path)
+      const { receipts, seals } = read<{ receipts: Receipt[], seals: Seal[] }>(args[0])
+      const now = clock()
+      if (planId(plan) !== planId(votingPlan(election, plan.witnesses, plan.appealsUntil))) throw new Error('Wrong witness plan')
+      agreement(plan, receipts, seals, now)
+      return readTally(election, read(args[1]), receipts, [read(args[2]), read(args[3])], now)
+    }
     if (command === 'verify' && args.length === 4) {
       return readTally(read(path), read(args[1]), read(args[0]), [read(args[2]), read(args[3])], clock())
     }
     if (args.length === 1) {
+      if (command === 'pin-observed') {
+        const { election, plan } = read<{ election: ConfidentialElection, plan: Plan }>(args[0])
+        return transact(path, { action: command, election, plan })
+      }
+      if (command === 'agree') {
+        const { receipts, seals } = read<{ receipts: Receipt[], seals: Seal[] }>(args[0])
+        return transact(path, { action: command, receipts, seals })
+      }
       if (command === 'pin') return transact(path, { action: command, election: read(args[0]) })
       if (command === 'witness') return transact(path, { action: command, receipts: read(args[0]) })
       if (command === 'release') return transact(path, { action: command, ballots: read(args[0]) })
     }
   }
-  throw new Error('Expected key, prepare, pin, witness, release or verify with documented arguments')
+  throw new Error('Expected key, prepare, pin, pin-observed, witness, agree, release, verify or verify-observed with documented arguments')
 }
 
 try {

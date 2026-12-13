@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "walk": "node --import tsx walkthrough.ts",
+    "sample": "node --import tsx crowd.ts sample",
     "rehearse": "node --import tsx rehearse.ts"
   },
   "dependencies": {
@@ -15,5 +18,9 @@
   },
   "overrides": {
     "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/snarkjs": "0.7.9"
   }
 }

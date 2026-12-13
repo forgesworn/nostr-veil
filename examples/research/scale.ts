@@ -1,3 +1,5 @@
+import { checkAnonymousCount } from './scale/anonymous.js'
+import sample from './scale/anonymous.json' with { type: 'json' }
 import { checkCount, close } from './scale/check.js'
 import fixture from './scale/fixture.json' with { type: 'json' }
 export { checkCount } from './scale/check.js'
@@ -16,8 +18,16 @@ export function runScale() {
   const rows = JSON.parse(altered[0])
   rows[0][1] = rows[1][1]
   altered[0] = JSON.stringify(rows)
+  const beforePrivate = performance.now()
+  const privateSample = {
+    accepted: checkAnonymousCount(sample.opening, sample.packets, 9),
+    checkMs: Math.round(performance.now() - beforePrivate),
+    eligible: sample.opening.roster.size,
+    bytes: sample.packets.reduce((total, p) => total + p.length, 0),
+    missingRejected: checkAnonymousCount(sample.opening, sample.packets.slice(1), 9) === undefined,
+  }
   return {
-    accepted, checkMs, chunks: packets.length, largestBytes: Math.max(...bytes),
+    privateSample, accepted, checkMs, chunks: packets.length, largestBytes: Math.max(...bytes),
     totalBytes: bytes.reduce((a, b) => a + b, 0),
     missingRejected: checkCount(policy, packets.slice(1)) === undefined,
     duplicateRejected: checkCount({ ...policy, close: close(duplicate) }, duplicate) === undefined,

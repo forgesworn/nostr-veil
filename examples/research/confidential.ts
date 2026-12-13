@@ -1,4 +1,5 @@
 // Local synthetic experiment. Neither a Veil profile nor a production election.
+import { agreement, planId, seal, type Plan } from './inclusion/witness.js'
 import { computeKeyImage, lsagSign, lsagVerify } from '@forgesworn/ring-sig'
 import { schnorr, secp256k1 } from '@noble/curves/secp256k1.js'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
@@ -70,6 +71,15 @@ type Context = ReturnType<typeof context>
 
 export function electionId(election: ConfidentialElection) {
   return context(election).id
+}
+
+export function votingPlan(election: ConfidentialElection, witnesses: string[], appealsUntil: number): Plan {
+  const { collector, opensAt, closesAt, voters, trustees } = election
+  const plan: Plan = { kind: 'encrypted', subject: electionId(election), collector, witnesses,
+    opensAt, closesAt, appealsUntil, members: [...voters].sort() }
+  planId(plan)
+  if (trustees.some(t => witnesses.includes(t.point.slice(2)))) throw new Error('Trustee cannot witness')
+  return plan
 }
 
 function message(id: string, image: string, { pad, data, proof }: Ciphertext) {
@@ -285,14 +295,21 @@ export function runConfidential(): ConfidentialReport {
   const replayRejected = rejected('Ballot replay', () => box.submit(cast(election, voters[0], 0), 15))
   const ballots = box.ballots()
   const earlyReleaseRejected = rejected('Poll has not closed', () => trustees[0].release(election, ballots, receipts, 19))
-  const shares = trustees.map(t => t.release(election, ballots, receipts, 20))
-  const singleShareRejected = rejected('Two shares required', () => readTally(election, ballots, receipts, shares.slice(0, 1), 20))
-  const omissionRejected = rejected('Incomplete inclusion evidence', () => readTally(election, ballots.slice(1), receipts, shares, 20))
-  const count = readTally(election, ballots, receipts, shares, 20)
+  const witnesses = [fresh(), fresh()]
+  const plan = votingPlan(election, witnesses.map(publicKey), 30)
+  const seals = witnesses.map(k => seal(plan, receipts, k, 30))
+  const different = box.submit(cast(election, voters[3], 1), 16)
+  const fork = seal(plan, [...receipts.slice(1), different], witnesses[1], 30)
+  const splitRejected = rejected('Unconfirmed inclusion', () => agreement(plan, receipts, [seals[0], fork], 30))
+  agreement(plan, receipts, seals, 30)
+  const shares = trustees.map(t => t.release(election, ballots, receipts, 30))
+  const singleShareRejected = rejected('Two shares required', () => readTally(election, ballots, receipts, shares.slice(0, 1), 30))
+  const omissionRejected = rejected('Incomplete inclusion evidence', () => readTally(election, ballots.slice(1), receipts, shares, 30))
+  const count = readTally(election, ballots, receipts, shares, 30)
   const verified = count.ayes === votes.filter(Boolean).length && count.turnout === votes.length
     && submissions.every((ballot, i) => receiptMatches(election, ballot, receipts[i]))
   return {
-    eligible: voters.length, ...count, threshold, trustees: trustees.length, verified,
+    eligible: voters.length, ...count, splitRejected, witnesses: witnesses.length, threshold, trustees: trustees.length, verified,
     singleShareRejected, earlyReleaseRejected, replayRejected, omissionRejected, invalidChoiceRejected,
   }
 }

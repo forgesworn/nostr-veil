@@ -44,6 +44,8 @@ export interface ConfidentialReport {
   ayes: number
   noes: number
   threshold: number
+  witnesses: number
+  splitRejected: boolean
   trustees: number
   verified: boolean
   singleShareRejected: boolean

@@ -6,6 +6,10 @@ import { verifySignedEvent } from '../../src/signing.js'
 import { runReader } from '../../examples/research/reader.js'
 
 describe('the same rating in NIP-85 and Veil', () => {
+  it('detects a different contributor even when the new rating is otherwise valid and has the same median', () => {
+    expect(runReader().inclusion).toEqual({ rank: 78, alternateRank: 78, proofValid: true, substitutionRefused: true })
+  })
+
   it('uses the reader’s signed provider choice and a real event as subject', () => {
     const { declaration, subject, original, plain } = runReader()
     expect(validateProviderDeclarationStrict(declaration).valid).toBe(true)

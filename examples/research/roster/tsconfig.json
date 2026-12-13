@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "nostr-veil": ["../../../src/index.ts"],
+      "nostr-veil/*": ["../../../src/*/index.ts"]
+    }
+  },
+  "include": ["../**/*.ts"],
+  "exclude": ["node_modules"]
+}

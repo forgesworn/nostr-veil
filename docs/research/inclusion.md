@@ -94,3 +94,28 @@ The [storage checks](../../test/experiments/inclusion-store.test.ts) race two pr
 The browser uses a simulated clock and no disk. Separate local processes exercise storage recovery. Independent operators, separate devices, power loss, trusted time, independent implementations and protocol and privacy review remain untested. An operator can lie about time, withhold a receipt, restore an older authentic database or hide a conflicting close from a witness. Only evidence reaching the witness in time can affect its decision. A witness whose own log is rolled back can forget a dispute.
 
 Receipts and snapshots are transferable evidence. The key image links an acceptance time to a public choice. Someone holding a published contribution could request the corresponding receipt from an operator, so keep collector commands private. The files, databases and possible backups contain clear text. Agree who holds each copy and when to delete it. The browser returns counts and outcomes only. This experiment is unsuitable for secret or coercion-sensitive ballots.
+
+## Independent witnesses for ratings and encrypted votes
+
+A publisher can swap a rating of 91 for a different member's 91. The median stays 78. Try **Swap a rating** in the NIP-85 exercise. The new publisher signature and Veil proof both pass. Two signed receipt sets identify the substitution. The [reader](../../examples/research/inclusion/witness.ts) compares the precise contributions, including the LSAG signatures, with what the collector acknowledged. The rating remains a normal signed kind 30383 assertion.
+
+The [observer commands](../../examples/research/inclusion/observer-cli.ts) give the collector and each witness a separate database. This is a different arrangement from the two advisory collectors above. Here one collector signs the individual receipts. Two witnesses each receive receipts privately, allow time for challenges and sign their own final set. No witness needs to receive the rating or ciphertext in order to record a receipt. A witness with access to a published rating can match receipts to contributions. Keep receipts private.
+
+```sh
+npm run build
+npm test -- test/experiments/witness.test.ts test/experiments/witness-store.test.ts
+```
+
+The [process test](../../test/experiments/witness-store.test.ts) shows the complete sequence, including a timely appeal, a lost reply, the trustee handoff and a second read. It runs local commands with a fixture clock. For a manual rehearsal use Node 24 and `node --import tsx examples/research/inclusion/observer-cli.ts ROLE COMMAND DIRECTORY`. Supply one private JSON object on stdin, up to 16 KiB. Output is JSON after commit. Each role uses its own owner-only directory.
+
+| Step | Command and private input | Expected result |
+| --- | --- | --- |
+| Appoint roles | Run `init` with `{}` once for `collector` and once for each of two `witness` directories. | Three fresh public keys. Keep all role keys separate from the three to sixteen members. |
+| Agree terms | Make a plan with `ratingPlan` or `votingPlan`. Each witness uses `pin` with that plan. The collector pins `{ "plan": … }` and, for an encrypted vote, also the agreed `election`. | Compare the returned plan digest independently before submitting. The plan names the subject, collector, two ordered witnesses, members, opening, closing and appeal deadline. |
+| Submit | Send `submit` the original v2 rank contribution or encrypted ballot. Check the original against the reply with `ratingReceiptMatches` or `receiptMatches`. | A signed ID and acceptance time. Retrying the exact original returns the same receipt. A fresh contribution under a spent image fails. Use `recover` with the original after close. |
+| Witness and appeal | Deliver each receipt to both `record` commands independently. Present a missing receipt during the appeal period through a private route. | Each witness checks the collector signature and time. An identical retry keeps one entry. Contradictory signed times for an ID or too many distinct receipts put the store on hold. |
+| Freeze | At close use collector `close`. Use witness `seal` only once the appeal deadline arrives. | One signed rating or one set of ciphertexts, plus two signed commitments to the private receipt set. Repeated closes return the original output. |
+| Decide | Use `readRating` with the agreed plan, circle, receipts, both seals and signed event, or follow the [observed vote](./confidential.md#require-both-witnesses). | A missing, added or substituted contribution withholds the result. A missing witness or early decision also stops it. |
+| Retire | After the appeal deadline and any agreed review, use `purge` on all three stores. | The operator loses the ability to recover the records. Erase transfer copies and handle backups separately. |
+
+A witness can have missed a receipt, or two roles may share an operator. A matching pair of seals only covers the receipts that reached them. Keep a direct challenge route, agree who adjudicates failures and stop on a missing, conflicting or restored store. These processes have been tested together on one host. Independent operators, protected transport, custody, trustworthy clocks and human review remain open.

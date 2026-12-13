@@ -51,7 +51,11 @@ jobs:
           node-version: 24.19.0
       - run: npm ci --ignore-scripts
       - run: npm --prefix examples/research/roster ci --ignore-scripts
+      - run: npm --prefix examples/research/roster run typecheck
       - run: npm --prefix examples/research/roster run rehearse
+      - run: npm --prefix examples/research/roster run walk
+      - run: npm --prefix examples/research/roster run sample
+      - run: ruby examples/research/confidential/replay.rb
 
   demo-browser:
     name: Demo privacy in Chromium
