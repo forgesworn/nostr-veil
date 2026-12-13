@@ -1,55 +1,96 @@
 # Did the organiser include my advisory ballot?
 
-**Local experiment.** A witness holding a signed acceptance receipt can check whether the exact ballot appears in a particular signed result. The experiment uses synthetic keys and a simulated clock. It adds no event kind, public tag, network service or library export.
+**Local experiment with synthetic keys only.** A witness checks the exact ballots in a signed result against two collectors’ signed records and any receipts submitted during an appeal period. A valid total can still fail this check. The browser and the offline command-line exercise use the [same decision code](../../examples/research/inclusion.ts). They add no public tag, event kind, library export or network service.
 
 ## Reproduce the comparison
 
-From the repository root, with dependencies installed, run the tests against source. The second command uses the local package build, so run `npm run build` first if that build is absent or out of date.
+Use Node 24 with the development dependencies installed. The [SQLite commands](../../examples/research/inclusion/cli.ts) require Node’s built-in `node:sqlite` module, which may print an experimental warning. Run from the repository root.
 
 ```sh
-npm test -- test/experiments/inclusion.test.ts
+npm ci
+npm run build
+npm test -- test/experiments/inclusion.test.ts test/experiments/inclusion-store.test.ts
 node --import tsx --input-type=module -e "import { runInclusion } from './examples/research/inclusion.ts'; console.log(await runInclusion())"
 ```
 
-The [experiment](../../examples/research/inclusion.ts) runs in one process or browser worker. Four voters are eligible, two are needed for quorum and the witness uses three receipts from the first collector to check the candidate results. Each result has a valid organiser signature and passes Veil's advisory tally checks.
+In the browser, open **Research → Inclusion**. A single worker simulates four eligible voters, a quorum of two, a witness and two collectors. The witness checks three receipts from the first collector against three alternatives. Each tally has a valid organiser signature and passes Veil's advisory checks.
 
-| Candidate | Ayes (`rank`) | Noes | Matched receipts | Missing ballots | Ballots without a matching receipt |
+| Candidate | Ayes (`rank`) | Noes | Matched receipts | Missing ballots | Unwitnessed ballots |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | All three witnessed ballots | 2 | 1 | 3 | 0 | 0 |
 | One aye omitted | 1 | 1 | 2 | 1 | 0 |
 | Another member's aye substituted | 2 | 1 | 2 | 1 | 1 |
 
-The substitution preserves both turnout and outcome. A witness looking only at totals would miss it. A missing ballot means the witness holds the collector's signed acknowledgement and cannot match it in that result. An unwitnessed ballot might simply have a receipt the witness never saw.
+The substitution preserves turnout and outcome. A missing ballot means the witness cannot match an acknowledged contribution in the result. An unwitnessed ballot could have a receipt the witness never saw.
 
-## Do two collectors agree?
+In a separate comparison the collectors take the same two ballots in opposite orders, restore their snapshots, then each takes a different third aye. They share two ballots and each has one the other lacks. Equal totals cannot settle the discrepancy.
 
-Two simulated collectors use different keys and separate stores for the same motion. They accept the same aye and no in opposite orders and at different times. Each restores its own signed snapshot. After one voter retries, both collectors still acknowledge exactly the same pair (`agreedAfterRestore` is true).
+## Run two collectors and a witness
 
-Now one collector accepts a third voter's aye and the other accepts a fourth voter's aye. `compareCollectors` reports **two shared ballots, one only at the first collector and one only at the second**. The organiser uses these separate sets to build the first and third results above. The comparison neither merges the sets nor chooses a winner.
+The following shell block runs a complete rehearsal in about a minute. It makes fresh private directories under your home directory, starts a new process for every command and waits for two real deadlines. Run it as one block. The organiser makes the synthetic ballots for convenience. Each collector creates its own key and keeps its own [SQLite store](../../examples/research/inclusion/store.ts). The witness has a third store and needs no secret key. The `publish` command only writes a signed event to standard output.
 
-The witness pins each collector's public key separately. Each collector signs the sorted set of key images and commitments for that motion, alongside individual signed receipts. The witness verifies every receipt, removes duplicate deliveries and checks each set signature. Removing one distinct receipt in transit invalidates the set. Order, acceptance time and receipt signatures can differ between collectors. A shared image with a different ballot commitment counts as one difference on each side.
+```sh
+(
+  set -eu
+  umask 077
+  lab=$(mktemp -d "$HOME/.veil-inclusion-XXXXXXXX")
+  printf 'Private synthetic files in %s\n' "$lab"
+  inclusion_cli() { node --import tsx examples/research/inclusion/cli.ts "$@"; }
+  wait_for_deadline() {
+    node -e 'setTimeout(() => {}, require(process.argv[1])[process.argv[2]] * 1000 - Date.now())' "$lab/times.json" "$1"
+  }
 
-These signatures authenticate what each collector chose to report. Either can omit a receipt before signing its set, present different sets to different witnesses or replay an older signed set. Agreement establishes neither completeness nor freshness. Comparing sets also exposes matching key images across collectors. The single-worker rehearsal provides no evidence of independent operation on separate devices.
+  first=$(inclusion_cli key "$lab/a")
+  second=$(inclusion_cli key "$lab/b")
+  inclusion_cli prepare "$lab/organiser" "$first" "$second" 30 30 > "$lab/times.json"
+  brief="$lab/organiser/brief.json"
+  inclusion_cli pin "$lab/a" "$brief"
+  inclusion_cli pin "$lab/b" "$brief"
+  inclusion_cli watch "$lab/witness" "$brief"
+  for box in a b; do
+    for i in 1 2 3; do
+      inclusion_cli submit "$lab/$box" "$lab/organiser/ballot-$i.json" > "$lab/$box-$i.json"
+    done
+  done
+  inclusion_cli check "$brief" "$first" "$lab/organiser/ballot-1.json" "$lab/a-1.json"
 
-## Who checks what
+  wait_for_deadline closesAt
+  for box in a b; do
+    inclusion_cli seal "$lab/$box" > "$lab/$box-seal.json"
+    inclusion_cli record "$lab/witness" seal "$lab/$box-seal.json"
+  done
+  inclusion_cli records "$lab/a" > "$lab/records.json"
+  inclusion_cli publish "$lab/organiser" "$lab/records.json" > "$lab/tally.json"
+  inclusion_cli record "$lab/witness" tally "$lab/tally.json"
+  inclusion_cli record "$lab/witness" appeal "$lab/a-1.json"
+  wait_for_deadline appealUntil
+  inclusion_cli decision "$lab/witness"
+)
+```
 
-1. The **organiser** signs the motion and the candidate results. Participants pin the organiser key, exact motion and electorate. They agree the collector's public key separately. The motion does not appoint the collector.
-2. A **voter** signs one binary contribution with Veil's v2 LSAG proof. The **collector** checks the ballot through `acceptBallot` and stores one ballot and receipt per key image for the motion. The collector signs the acceptance time, motion ID, key image and ballot commitment with its separate Schnorr key. The voter can call `receiptMatches` with the original contribution to verify the acknowledgement.
-3. The **witness** retains receipts independently of the collector's snapshot. It needs no secret key. `reconcile` verifies the signed advisory tally and applies strict NIP-85 validation before comparing receipts. The public assertion is kind **30383**. Both `d` and `e` identify the signed motion. The advisory profile requires each ballot's `rank` to be 0 or 1 and the aggregate to be their sum. The electorate is capped at 100 so the count fits the NIP-85 rank range.
-4. The witness checks the collector signature, motion and time window on every receipt. Repeated copies count once. Conflicting acknowledgements for one image stop the comparison. For each verified `veil-sig`, the witness reconstructs the commitment from the key image, challenge, election ID, signed message, responses and domain. The signed message binds the circle and choice. A different contribution from the same image fails to match. JSON property order does not affect the commitment.
+Expect `true` for the voter's acknowledgement check, `incomplete` while evidence is missing, `appeals-open` while the matching receipt is checked and finally `accepted` with the exact event ID from `tally.json`. To try a split, repeat in a fresh directory and give collector B ballot 4 instead of ballot 3. The witness should report `collector-disagreement`. Delete the printed rehearsal directory and all transferred copies after the exercise.
 
-The experiment hashes UTF-8 JSON tuples with SHA-256, separating ballots, receipts, intake sets and snapshots by purpose under `nostr-veil:research:inclusion:v1`. This encoding is experimental. The NIP-85 tags alone carry no promise of inclusion.
+**For separate operators**, install the same revision on each machine, allow longer windows with the two durations in seconds on `prepare`, and exchange only the necessary files over a private authenticated channel. The shell block uses one machine to show the order. Each operator keeps their own directory, key and database. Send the two public keys to the organiser. Before `pin` and `watch`, independently compare the full `brief.json` across participants, including the organiser key, motion ID, electorate, ordered collector keys and appeal deadline. The signed motion alone appoints no collector and sets no appeal deadline. A substituted brief could appoint an attacker's keys.
 
-## Retry, recovery and privacy
+Deliver each original signed ballot to both collectors. Return each receipt to the voter for `check`. Give the witness both seals and every candidate closing event. The organiser needs one collector's recorded ballots to construct a candidate. Keep the witness available to receive appeals independently of the organiser.
 
-Within the open window, resending the original signed contribution returns the original receipt, including its signature and time. Keep the original bytes for a retry. Signing a new ballot can produce a different proof even for the same choice. A conflicting proof for an occupied image is refused. Submissions stop at the exclusive closing time.
+## Retry, appeal and decision
 
-The collector can serialise a signed JSON snapshot. Restoration with the same collector key checks the snapshot signature, motion, receipts and ballot proofs. The [tests](../../test/experiments/inclusion.test.ts) also restore an **older authentic snapshot**. An earlier snapshot can silently discard a later acceptance. Only a separately retained receipt reveals that gap here. This is an in-memory simulation with no disk writes, atomic cross-process store, trusted clock or rollback protection.
+- **Before close**, resend the same signed contribution with `submit` after a lost reply. The original receipt includes the same signature and acceptance time. Signing the same choice again can create a conflicting proof. The collector refuses another contribution for that image.
+- **At or after close**, `recover COLLECTOR_DIR BALLOT_FILE` can retrieve an existing receipt for the exact contribution without adding a ballot. Contact the witness privately and use `record WITNESS_DIR appeal RECEIPT_FILE` for either collector's receipt. The witness checks the signature, motion, acceptance time, key image and commitment. A forged receipt fails the command. A missing or changed acknowledged contribution blocks the decision. No appeal adds a vote.
+- **From close until the exclusive appeal deadline**, record both seals, each signed tally and any appeals. The witness timestamps arrival itself. A second valid event ID blocks the decision even for identical ballots. Two different valid sets sealed by the same collector also block it. A repeated delivery counts once. Check command success and retry failed transfers promptly. Late evidence is refused.
+- **At the deadline**, only `accepted` together with the matching event ID permits reliance on this local comparison. Stop on `incomplete`, `collector-disagreement`, `forked-close`, `receipt-conflict` or `ballot-mismatch`. Preserve the evidence privately for the agreed dispute period. If the discrepancy cannot be explained, discard the round and start a fresh motion. This procedure has no automatic merge or majority override.
 
-Receipts are transferable evidence. The key image links a receipt and its time to a public ballot and its choice. A voter sharing a receipt can expose their vote. A snapshot contains the ballots and receipts in clear text. Keep receipts, intake sets and snapshots private. The worker returns counts and check outcomes only. This experiment is unsuitable for coercion-sensitive or secret ballots.
+## What the checks establish
 
-## Decision gates
+The voter signs a binary contribution with Veil's v2 LSAG proof. The collector calls `acceptBallot` and signs a receipt with a separate Schnorr key. The witness calls `reconcile` to verify the organiser's signature, advisory tally and strict NIP-85 syntax. Kind **30383** carries the signed motion ID in both `d` and `e`. This agreement uses `rank` for a sum of binary votes. A standard NIP-85 reader cannot infer voting semantics from that field.
 
-- **Stay experimental** until separate implementations agree on receipt encoding, key appointment, duplicate handling and how to resolve conflicting signed results. A collector can lie about acceptance or time. Two parties can be shown different results.
-- **Before a live rehearsal**, test independent witnesses, delivery failure, lost replies, concurrent writes, crashes and rollback with a durable store that commits the deadline check, uniqueness and receipt together. Establish who retains evidence, for how long and how a voter challenges an omission without unwanted disclosure.
-- **Limit the claim to witnessed receipts.** No comparison can account for a submission the collector never acknowledged or a receipt no witness saw. Independent review of the privacy and coercion risks is needed before considering use beyond synthetic advisory votes.
+The [browser checks](../../test/experiments/inclusion.test.ts) reconstruct the ballot commitment from the verified key image, challenge, election ID, signed message, responses and domain. JSON object key order does not matter. Each collector signs its set of key images and commitments. A separate closing signature binds the motion, both appointed collectors, appeal deadline, closing collector and sorted set including individual acceptance times. The two collectors' times can differ. The experiment hashes UTF-8 JSON tuples with SHA-256, separating purposes under `nostr-veil:research:inclusion:v1`.
+
+The [storage checks](../../test/experiments/inclusion-store.test.ts) race two processes, kill a writer just before and just after SQLite commit, cross deadlines during writes, restore older databases, substitute a ballot and present conflicting signed closes. The store serialises writers with `BEGIN IMMEDIATE`, verifies the previous signed collector snapshot and commits the updated snapshot with its receipts before replying. It checks the local clock inside the transaction and again immediately before commit. A deadline does not bound the time the disk takes to finish a commit. Use local storage with reliable locking. This small example limits ballot files to 16 KiB, other inputs to 128 KiB and the witness to 32 distinct statements for four synthetic voters.
+
+## Limits and privacy
+
+The browser uses a simulated clock and no disk. Separate local processes exercise storage recovery. Independent operators, separate devices, power loss, trusted time, independent implementations and protocol and privacy review remain untested. An operator can lie about time, withhold a receipt, restore an older authentic database or hide a conflicting close from a witness. Only evidence reaching the witness in time can affect its decision. A witness whose own log is rolled back can forget a dispute.
+
+Receipts and snapshots are transferable evidence. The key image links an acceptance time to a public choice. Someone holding a published contribution could request the corresponding receipt from an operator, so keep collector commands private. The files, databases and possible backups contain clear text. Agree who holds each copy and when to delete it. The browser returns counts and outcomes only. This experiment is unsuitable for secret or coercion-sensitive ballots.
