@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Example } from './catalogue.js'
+import { relatedDestination, type Example } from './catalogue.js'
 import type { Run } from './example-worker.js'
 import ExampleWorker from './example-worker.ts?worker'
 import { colours, Icon } from './Icons.js'
-import { github, portable, site } from './links.js'
+import { destinationLink, github, portable, site } from './links.js'
 
 function Outcome({ example, run }: { example: Example, run: Run }) {
   const [mode, setMode] = useState<'original' | 'more' | 'change'>('original')
@@ -52,6 +52,7 @@ function Outcome({ example, run }: { example: Example, run: Run }) {
 type Browse = { current: number, total: number, step: (direction: number) => void }
 
 export function ExampleDialog({ example, close, browse }: { example: Example, close: () => void, browse?: Browse }) {
+  const related = relatedDestination(example.slug)
   const dialog = useRef<HTMLDialogElement>(null)
   const [round, setRound] = useState(0)
   const [run, setRun] = useState<Run | null>()
@@ -105,6 +106,9 @@ export function ExampleDialog({ example, close, browse }: { example: Example, cl
       {run ? <Outcome run={run} example={example} /> : run === null
         ? <p role="alert">Couldn’t finish verification. Check that the example loaded and try again.</p>
         : <p role="status" className="nv-progress">Creating and checking signatures…</p>}
+      {related && <p className="nv-note">{related.stage} · <a href={destinationLink(related.href).href}>
+        {related.title}{destinationLink(related.href).online && ' (online)'} <Icon name="arrow" size={14}/>
+      </a></p>}
       <div className="nv-dialog-links">
         <button disabled={run === undefined} onClick={() => { setRun(undefined); setRound(n => n + 1) }}>
           {run === null ? 'Try again' : 'Run again'}</button>

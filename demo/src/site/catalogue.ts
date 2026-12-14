@@ -1,3 +1,5 @@
+import { labs, type Exercise } from './research-results.js'
+
 // Keep the prompts short. The executable examples own the numbers, keys and rules.
 export const topics = ['Publishing', 'Governance', 'Identity', 'Technology', 'Reviews', 'Alerts', 'Research'] as const
 export type Topic = typeof topics[number]
@@ -112,7 +114,8 @@ const vocabulary: Record<string, string> = {
   'member-surveys': 'poll polls members feedback club questions',
   'privacy-preserving-onboarding': 'join joining group ring invite new members membership access',
   'relay-community-admission': 'join joining group access membership invite moderators',
-  'coalition-head-counts': 'membership vote voting committee chapters quorum overlap',
+  'co-signed-advisories-statements': 'kithmoot collective requests recap break meeting follow up',
+  'coalition-head-counts': 'workshop agreement membership vote voting committee chapters quorum overlap',
   'rolling-rosters': 'membership changes renewal committee',
   'team-pulses': 'employee staff feedback polls anonymous survey workplace',
   'employer-staff-review': 'staff feedback jobs employee workplace',
@@ -141,9 +144,69 @@ const indexed = examples.map(example => {
   return { example, text: normalise([title, topic, prompt, meaning, slug, vocabulary[slug]].join(' ')) }
 })
 
-export function findExamples(query: string, topic: Topic | 'All') {
+function matches(query: string) {
   const words = normalise(query).split(' ')
   const terms = words.filter(word => !['how', 'can', 'do', 'i', 'we', 'my', 'a', 'the', 'to', 'our', 'for'].includes(word))
+  return (text: string) => (terms.length ? terms : words).every(term => text.includes(term))
+}
+
+export function findExamples(query: string, topic: Topic | 'All') {
+  const match = matches(query)
   return indexed.filter(({example, text}) => (topic === 'All' || example.topic === topic)
-    && (terms.length ? terms : words).every(term => text.includes(term))).map(item => item.example)
+    && match(text)).map(item => item.example)
+}
+
+// Keep the additional destinations separate from the executable profile
+// catalogue. The example count, next/previous buttons and offline URLs
+// always refer to the same set of supported profiles.
+const labTerms: Record<Exercise, [Topic, string]> = {
+  reader: ['Publishing', 'publisher NIP 85 provider score'],
+  inclusion: ['Governance', 'receipt receipts inclusion missing ballot audit'],
+  blind: ['Identity', 'blind enrollment tickets joining ring'],
+  hidden: ['Identity', 'credentials eligibility entrance'],
+  roster: ['Identity', 'private membership admission invitation recovery renewal guest list'],
+  confidential: ['Governance', 'secret ballot encrypted vote voting trustees'],
+  scale: ['Technology', 'anonymous count hidden roster private confirmations phones 2048'],
+}
+
+export const exercises = (Object.keys(labs) as Exercise[]).map(id => ({
+  ...labs[id], href: '?research=' + id, topic: labTerms[id][0], terms: labTerms[id][1],
+}))
+
+const destinations = [
+  { title: 'KithMoot collective requests', href: '#requests', topic: 'Governance', stage: 'Working pilot',
+    question: 'Can we ask for a recap without speaking up first?',
+    terms: 'written recap short break secret ballot follow up meeting host threshold' },
+  { title: 'Joint workshop', href: '?workshop', topic: 'Governance', stage: 'Supported example',
+    question: 'Did both chapters agree to the workshop?',
+    terms: 'cross group agreement chapters shared keys coalition headcounts' },
+  { title: 'The newsroom demo', href: '?demo', topic: 'Publishing', stage: 'Supported example',
+    question: 'How much do eight journalists trust a source?',
+    terms: 'WoTathon NosFabrica journalism journalist source rating trust' },
+  { title: 'Joining a ring', href: '?join', topic: 'Identity', stage: 'Supported example',
+    question: 'Who decides which keys can take part?',
+    terms: 'enrolment enrollment membership appeal invitation revoke keys' },
+  ...exercises,
+]
+
+const related: Record<string, string> = {
+  'co-signed-advisories-statements': '#requests',
+  'coalition-head-counts': '?workshop',
+  'source-corroboration': '?demo',
+  'privacy-preserving-onboarding': '?join',
+  'anonymous-group-decisions': '?research=inclusion',
+  'sharded-counts': '?research=scale',
+  'rolling-rosters': '?research=roster',
+}
+
+export function relatedDestination(slug: string) {
+  return destinations.find(item => item.href === related[slug])
+}
+
+export function findDestinations(query: string, topic: Topic | 'All') {
+  if (!normalise(query)) return []
+  const match = matches(query)
+  return destinations.filter(item =>
+    (topic === 'All' || topic === item.topic || (topic === 'Research' && item.href.startsWith('?research=')))
+    && match(normalise([item.title, item.question, item.stage, item.terms, 'intro' in item ? item.intro : ''].join(' '))))
 }

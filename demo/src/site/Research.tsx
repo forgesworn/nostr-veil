@@ -21,11 +21,11 @@ const guide = [roadmap, inclusion, blind, hidden, roster, confidential, scale, r
   .replace(/\]\((\.[^)]+)\)/g, (_, path) => '](' + new URL(path, github + '/blob/main/docs/research/').href + ')')
 
 const phases = [
-  ['Verifiable inclusion', 'Experiment', 'A meeting organiser can leave out an accepted vote. Try the receipt check above. Two simulated collectors can agree on the total while holding different ballots. Compare both signed closing records or challenge an omission with a receipt. The guide also walks through a two-collector rehearsal on disk.'],
-  ['Private membership', 'Experiment', 'Separate ticket checks from enrolment. Walk through invitation, recovery and appeal at two doors without showing either a member number. Compare an issuer’s promise with a proof against a fixed roster, then try adding a late guest.'],
-  ['Confidential contributions', 'Experiment', 'Open an encrypted count with two trustees. Each checks that the witnessed ballots came from eligible keys and contain only an allowed choice. Check both signed witness records before agreeing a closing set. Independent review remains open.'],
-  ['Repeat participation', 'Open', 'Give each member three questions per meeting without linking them. Then try private attendance records, reputation and delegation. A fourth question must fail even if two rooms receive it at once.'],
-  ['Larger groups', 'Experiment', 'Time 2,048 individual checks. A reader missing one packet withholds the count. Compare a second group where nine members prove participation without showing a roster.'],
+  ['Verifiable inclusion', 'Research prototype', 'A meeting organiser can leave out an accepted vote. Try the receipt check above. Two simulated collectors can agree on the total while holding different ballots. Compare both signed closing records or challenge an omission with a receipt. The guide also walks through a two-collector rehearsal on disk.'],
+  ['Private membership', 'Research prototype', 'Separate ticket checks from enrolment. Walk through invitation, recovery and appeal at two doors without showing either a member number. Compare an issuer’s promise with a proof against a fixed roster, then try adding a late guest.'],
+  ['Confidential contributions', 'Research prototype', 'Open an encrypted count with two trustees. Each checks that the witnessed ballots came from eligible keys and contain only an allowed choice. Check both signed witness records before agreeing a closing set. Independent review remains open.'],
+  ['Repeat participation', 'Open question', 'Give each member three questions per meeting without linking them. Then try private attendance records, reputation and delegation. A fourth question must fail even if two rooms receive it at once.'],
+  ['Larger groups', 'Research prototype', 'Time 2,048 individual checks. A reader missing one packet withholds the count. Compare a second group where nine members prove participation without showing a roster.'],
 ]
 
 function selected(): Exercise {
@@ -133,6 +133,9 @@ function Experiment({ id }: {id: Exercise}) {
       <h3>{['hidden', 'roster', 'confidential', 'scale'].includes(id) ? 'What stays private' : 'What NIP-85 carries'}</h3>
       <p>{lab.boundary}</p>
       <div>
+        {id === 'scale' && <a href={github + '/blob/main/docs/research/scale.md#reproduce-the-measurements'}>
+          Read the phone measurements <Icon name="external" size={15}/>
+        </a>}
         <a href={github + '/blob/main/examples/research/' + id + '.ts'}>Source <Icon name="external" size={15}/></a>
         {result && <button onClick={retry}>{id === 'roster' || id === 'scale' ? 'Verify again' : 'Run with fresh keys'}</button>}
       </div>
@@ -168,7 +171,7 @@ export function Research() {
         <Weave/>
         <small>Research lab</small>
         <h1>How far can a <em>proof</em> go?</h1>
-        <p>Start with a signed NIP-85 rating. Try six experiments with synthetic data. Every check runs in your browser.</p>
+        <p>Try a supported NIP-85 rating and six research prototypes. Every check uses synthetic data in your browser.</p>
       </section>
       <div className="lab-tabs" role="group" aria-label="Choose an exercise">
         {(Object.keys(labs) as Exercise[]).map(key => <button key={key} onClick={() => choose(key)} aria-pressed={id === key}>
@@ -181,8 +184,9 @@ export function Research() {
         <div>
           <small>Capability roadmap</small>
           <h2>What comes next?</h2>
-          <p>Each experiment tests one idea with synthetic data. The open questions still need design, implementation and independent review.</p>
+          <p>The prototypes run here and in the source examples. They await independent review before use with real members or ballots. Open questions still need a working design.</p>
           <a href={github + '/blob/main/docs/research/README.md'}>Read the full roadmap <Icon name="external" size={15}/></a>
+          <a href={github + '/blob/main/docs/research/review.md'}>What still needs review <Icon name="external" size={15}/></a>
           <a download="veil-research.md" href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(guide)}>
             Save research guide <Icon name="download" size={15}/>
           </a>
