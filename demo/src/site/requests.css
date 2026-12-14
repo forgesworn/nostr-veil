@@ -1,0 +1,74 @@
+.nv-requests {
+  --teal:#84e4cf;
+  display:grid; grid-template-columns:.88fr 1.12fr; align-items:center;
+  gap:clamp(2rem,6vw,5.25rem); padding-block:clamp(2.5rem,5vw,4.25rem); position:relative;
+  border-top:1px solid var(--line);
+}
+.nv-requests > * { min-width:0; }
+.rq-story small, .rq-story a, .rq-desk header, .rq-controls, .rq-controls button, .rq-host strong, .rq-desk a {
+  display:flex; align-items:center; gap:.5rem;
+}
+.rq-story small span { color:var(--teal); border-left:1px solid #47415b; padding-left:.85rem; margin-left:.3rem; }
+.rq-story h2 {
+  font:400 clamp(2.6rem,4.1vw,4.1rem)/1.06 Georgia,serif;
+  letter-spacing:-.045em; margin:1.1rem 0 1.35rem; text-wrap:initial;
+}
+.rq-story em { color:#bda7ff; white-space:nowrap; }
+.rq-story > p { color:#c5c4d6; margin:.85rem 0; font-size:clamp(1rem,1.25vw,1.1rem); }
+.rq-privacy { margin-top:1.65rem; padding-left:1.1rem; border-left:2px solid #5c4e86; }
+.rq-privacy h3 { font-size:1rem; letter-spacing:-.02em; }
+.rq-privacy p { margin:.4rem 0 .65rem; font-size:.9rem; }
+.nv-requests a, .rq-desk button { color:#cbb8f6; font-size:.88rem; font-weight:500; width:fit-content; }
+.nv-requests a:hover { text-decoration:underline; }
+.rq-desk {
+  border:1px solid #413957; border-radius:1.25rem; padding:clamp(1.1rem,2.4vw,2rem);
+  background:radial-gradient(ellipse at 92% 3%,#38275d52,transparent 70%),#14141f;
+  box-shadow:0 12px 70px #120c2e50;
+}
+.rq-desk header { justify-content:space-between; margin-bottom:.85rem; }
+.rq-desk header button { min-height:40px; flex-shrink:0; }
+.rq-pick { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.rq-pick button {
+  border-radius:.5rem; border:1px solid #383445; font-size:.83rem; padding:.45rem .15rem;
+  min-height:42px; width:100%; color:#c4bfd1; background:#12121e;
+}
+.rq-pick button[aria-pressed=true] { color:#e1d5ff; background:#352852; border-color:#876abe; }
+.nv .rq-question { text-align:center; margin:1.45rem auto .55rem; color:var(--pale); font-size:1.1rem; line-height:1.4; max-width:25em; text-wrap:pretty; }
+.rq-seals { display:block; width:100%; max-width:470px; margin:auto; color:#8762c8; mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent); }
+.rq-seals g[data-lit=true] { color:var(--teal); filter:drop-shadow(0 0 4px #73d8db66); }
+.rq-desk [role=status] { color:#c3b4ea; text-align:center; font:.8rem/1.5 var(--mono); margin-top:.45rem; }
+.rq-desk [role=alert] { color:#ffbdab; }
+.rq-controls { justify-content:center; gap:.35rem 1.2rem; flex-wrap:wrap; margin:1.15rem 0; }
+.rq-controls button { min-height:44px; }
+.rq-controls button:first-child { background:var(--teal); color:#0a2425; border-radius:.6rem; font-weight:600; padding:.65rem 1.25rem; }
+.rq-controls button:first-child:hover { color:#110f1e; background:#a1f6e4; }
+.rq-host { padding:.85rem 1.1rem; background:#0d0e18; border:1px solid #2e2b40; border-radius:.7rem; margin-top:1.1rem; }
+.rq-host small { font-size:.67rem; color:#c7bcde; }
+.rq-host p, .rq-desk details { font-size:.89rem; }
+.rq-host[data-ready=true] { border-color:#356c66; background:#122125; }
+.rq-host strong { color:var(--teal); font-weight:560; margin:.28rem 0; }
+.rq-desk .rq-note { font-size:.78rem; text-align:center; margin-top:.9rem; }
+.rq-controls button[aria-disabled=true] { opacity:.7; cursor:wait; }
+.rq-challenges { margin-top:1rem; }
+.rq-challenges p:not(:empty) { color:#ffbd9c; margin-top:.7rem; font-size:.88rem; }
+.rq-desk summary { cursor:pointer; color:#cbb8f6; padding:.8rem 0; }
+.rq-desk details a { margin:.6rem 0; }
+.rq-desk pre { font: .73rem/1.6 var(--mono); background:#0b0b13; max-height:220px; overflow:auto; padding:1rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (prefers-reduced-motion:no-preference) {
+  .rq-mark { animation:rq-stamp .45s ease-out; }
+  @keyframes rq-stamp { from { transform:scale(.35) rotate(-40deg); opacity:.15; } }
+}
+@media (min-width:821px) and (max-width:1060px), (max-width:560px) {
+  .rq-pick { grid-template-columns:1fr 1fr; }
+}
+@media (max-width:820px) {
+  .nv-requests { grid-template-columns:1fr; gap:1.35rem; padding-block:2rem; }
+  .rq-privacy { margin-top:1rem; }
+}
+@media (max-width:420px) {
+  .rq-desk { padding:.9rem; }
+  .rq-desk h3 { font-size:1.06rem; }
+  .rq-desk header button { font-size:.8rem; }
+  .rq-story small { font-size:.66rem; }
+  .nv .rq-question { font-size:1rem; }
+}

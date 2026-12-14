@@ -103,7 +103,7 @@ test('a guide deep link opens the right example and a failed worker can be retri
   await page.getByRole('link', { name: 'Run in browser' }).click()
   await expect(page.getByRole('alert')).toContainText('Couldn’t finish')
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('status')).toContainText('Proof verified', {timeout:15000})
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('Proof verified', {timeout:15000})
   await expect(page.getByRole('dialog').getByText('7', {exact:true})).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)

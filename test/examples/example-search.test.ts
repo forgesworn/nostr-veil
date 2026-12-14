@@ -25,3 +25,11 @@ it('respects topics and exact titles, including existing example URLs', () => {
     expect(findExamples(example.slug, 'All')).toContain(example)
   }
 })
+
+it('finds related supported profiles for applications and keeps the 75-profile count', () => {
+  expect(examples).toHaveLength(75)
+  for (const query of ['KithMoot', 'collective requests', 'recap', 'break']) {
+    expect(findExamples(query, 'Publishing').map(item => item.slug)).toContain('co-signed-advisories-statements')
+  }
+  expect(findExamples('workshop', 'Governance').map(item => item.slug)).toContain('coalition-head-counts')
+})

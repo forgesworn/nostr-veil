@@ -3,39 +3,39 @@ import type { ResearchRun } from './research-worker.js'
 export type Exercise = ResearchRun['id']
 export const labs = {
   reader: {
-    title: 'NIP-85', stage: 'Supported today', question: 'Who stands behind this score?',
+    title: 'NIP-85', stage: 'Supported', question: 'Who stands behind this score?',
     intro: 'Three reviewers rate a field guide. A publisher signs the median. Compare what a Nostr client can read with what Veil can check.',
     boundary: 'A reader’s kind 10040 declaration selects a provider for 30383:rank. The assertion identifies the rated event in its d tag. Veil adds the public ring and signed ratings.',
   },
   inclusion: {
-    title: 'Inclusion', stage: 'Experiment 01', question: 'Did every ballot make it in?',
+    title: 'Inclusion', stage: 'Research prototype', question: 'Did every ballot make it in?',
     intro: 'A club votes on an earlier meeting time. A witness keeps three signed receipts. Compare them with three versions of the final tally.',
     boundary: 'Veil’s advisory profile interprets rank as the yes count. NIP-85 alone gives it no voting meaning. Receipts stay separate and can reveal a ballot to anyone who obtains them.',
   },
   blind: {
-    title: 'Blind enrolment', stage: 'Experiment 02', question: 'Can a ticket stay off the roster?',
+    title: 'Blind enrolment', stage: 'Research prototype', question: 'Can a ticket stay off the roster?',
     intro: 'Three workshop guests each claim a pass. A ticket desk signs a concealed request. A separate registrar checks the pass and registers a fresh public key.',
     boundary: 'Only the rating and its Veil proof belong in the assertion. The ring keys are public and all three sign here. An operator could still link visits using timing or network records.',
   },
   hidden: {
-    title: 'Private membership', stage: 'Experiment 03', question: 'Can I get in without showing my ID?',
+    title: 'Private membership', stage: 'Research prototype', question: 'Can I get in without showing my ID?',
     intro: 'A reading room asks for proof of club membership. Two members can show the same group and expiry while keeping their individual numbers hidden.',
     boundary: 'This private BBS credential check emits no NIP-85 event. You trust the issuer. A copied credential could work too. Compare this with the fixed roster, where two stewards agree who was eligible at close.',
   },
   roster: {
-    title: 'Fixed roster', stage: 'Experiment 04', question: 'Can the issuer slip in a late guest?',
+    title: 'Fixed roster', stage: 'Research prototype', question: 'Can the issuer slip in a late guest?',
     intro: 'Two stewards approve one version of a 2,048-member list. Check four genuine proofs against that decision. The room receives no list or member number.',
     boundary: 'These saved test proofs use the Semaphore circuit. A one-use code links repeat attempts within the same round. The door needs an independent copy of the latest approved roster digest.',
   },
   confidential: {
-    title: 'Confidential vote', stage: 'Experiment 05', question: 'Open the reading room on Sunday?',
+    title: 'Confidential vote', stage: 'Research prototype', question: 'Open the reading room on Sunday?',
     intro: 'Three members cast encrypted ballots. Two trustees each supply a share to open the combined count. Try taking one share away.',
     boundary: 'One browser plays every role here. Both trustees acting together could read individual choices. A small group can also infer votes from a total. Use fictional ballots only.',
   },
   scale: {
-    title: 'Large groups', stage: 'Experiment 06', question: 'Can this device check 2,048 signatures?',
+    title: 'Large groups', stage: 'Research prototype', question: 'Can this device check 2,048 signatures?',
     intro: 'Each guest signs once with a disposable key. Your device checks the whole count against the agreed list and the exact closing record.',
-    boundary: 'This count exposes which round keys took part. It gives up ring anonymity to keep each packet below 8 KiB. The clock measures local checks on saved data, excluding delivery.',
+    boundary: 'This count exposes which round keys took part. It gives up ring anonymity to keep each packet below 8 KiB. Choose Hide the roster to check nine private confirmations separately. A full private count of 2,048 took about four to six minutes on two charging Android phones. Those tests excluded delivery.',
   },
 } satisfies Record<Exercise, { title: string, stage: string, question: string, intro: string, boundary: string }>
 
