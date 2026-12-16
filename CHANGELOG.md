@@ -1,3 +1,16 @@
+## 0.73.0 (2026-12-16)
+
+### Features
+
+- demonstrate KithMoot collective requests and surface Veil research in search
+- rehearse private membership and witnessed decisions across devices
+
+### Bug Fixes
+
+- issue separate path challenges without querying membership
+- bind door recovery to roster changes and align participation readers
+- keep shared runtime dependencies in release inventories
+
 ## 0.72.0 (2026-12-13)
 
 ### Features
