@@ -33,7 +33,7 @@
   "files": [
     "dist",
     "bin",
-    "LICENCE",
+    "LICENSE",
     "llms.txt",
     "llms-full.txt"
   ],
