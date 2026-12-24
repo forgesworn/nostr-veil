@@ -30,12 +30,18 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         with:
           repository: forgesworn/anvil
-          ref: ac7727cccb5d4ac7ad0aa71b1b775e6120a369b3 # v0
+          ref: 1904d5c155904eda35b802402c0690b7a7e12163 # v0.13.0
           path: .anvil
           persist-credentials: false
+      # Only commits that touch the package count towards the version and the
+      # changelog. A feat that changes only the demo, the website or the
+      # research no longer releases a new minor version of the package.
       - id: parse
         if: steps.diff.outputs.changed == 'true'
-        run: bash .anvil/steps/parse-commits.sh
+        run: |
+          COMMIT_PATHS=$(bash scripts/package-changes.sh --paths)
+          export COMMIT_PATHS
+          bash .anvil/steps/parse-commits.sh
       - name: Push the release commit and tag together
         if: steps.parse.outputs.next_version != '' && steps.parse.outputs.bump != 'none'
         env:
