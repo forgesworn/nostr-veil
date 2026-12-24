@@ -71,7 +71,13 @@ export interface VerifyLimits {
    * election id holds the subject and is itself limited to 512 bytes.
    */
   maxSubjectLength?: number
-  /** Per-proof ceiling on ring size times the number of signature tags. */
+  /**
+   * Per-proof ceiling on ring size times the number of signature tags, which
+   * is what verification time follows. The default, 10,000, allows 100 members
+   * with 100 signers; the other limits alone would allow a million units.
+   * Raise it for a larger circle, lower it for a slow device, or pass
+   * `Infinity` to lift it.
+   */
   maxSignatureWork?: number
 }
 

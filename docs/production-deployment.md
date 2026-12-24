@@ -485,7 +485,9 @@ A production verifier should reject, or move to manual review, when:
 Bound the size of incoming events at your transport and choose a signature
 verification budget for the devices that consume them. Pass
 `limits.maxSignatureWork` to your verifier to bound ring members times
-signature tags per proof. Use a worker for interactive browser verification
+signature tags per proof. The default is 10,000 units. At the rate measured
+below, about 7 ms a unit on that phone, the default allows over a minute of
+verification, so set a lower budget for interactive use. Use a worker for interactive browser verification
 and bound concurrent requests or batches at the application boundary.
 
 On a Pixel 10 Pro XL running Vanadium, three valid proof runs per size gave

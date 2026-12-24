@@ -358,13 +358,20 @@ The root entry point re-exports `nostr-veil/nip85`, `nostr-veil/proof`, `nostr-v
 | `requireAggregate` | `'median' \| 'mean' \| 'sum' \| 'min' \| 'max' \| 'custom'` | Reject the event unless its `veil-agg` tag names this function, with `veil-agg is "max" but "median" is required`. An event with no `veil-agg` tag reads as `median`. When this names a built-in function the metric tags are recomputed with it, whatever `aggregateFn` is passed. Recommended: the publisher chooses the tag |
 | `contributionBounds` | `Record<string, { min?, max?, integer?, required? }>` | Reject the event if any contribution's value for a named metric is outside its bounds. Needed under `sum`, `mean`, `min` and `max`. Malformed bounds fail the proof; they are never ignored. Bounds given as a `Map`, `Set`, `WeakMap` or `WeakSet`, or one bound given as one, are malformed, as a value that is not an object is |
 | `rejectSubjectInRing` | `boolean` | Fail with `Subject is a veil-ring member` when the d-tag subject is a ring member. Default `false`; `subjectInRing` is reported either way |
-| `limits` | `Partial<VerifyLimits>` | Override `DEFAULT_VERIFY_LIMITS`: `maxRingSize` 1000, `maxSigPayloadBytes` 128000, `maxSignedMessageBytes` 16384, `maxMetricCount` 128, `maxMetricNameLength` 64, `maxSubjectLength` 512 (UTF-16 code units of the `d` tag; no longer subject can be signed, as the LSAG election id holds it and is limited to 512 bytes), and `maxTagCount`, which, left out, is `maxRingSize + maxMetricCount + 72` (1,200), so it rises with the ring limit. A proof's signatures, distinct metric names and fixed tags must together be within it, so a proof whose members sign different metric names can need it raised. An event with more tags, a tag name longer than `maxMetricNameLength` (or 14, the longest proof tag name) that does not begin `veil-`, or a longer `d` tag fails before any tag is read. Each limit must be a non-negative number, `Infinity` to lift it, and any other value, such as `NaN` or a string, fails the proof |
+| `limits` | `Partial<VerifyLimits>` | Override `DEFAULT_VERIFY_LIMITS`: `maxRingSize` 1000, `maxSigPayloadBytes` 128000, `maxSignedMessageBytes` 16384, `maxMetricCount` 128, `maxMetricNameLength` 64, `maxSignatureWork` 10000 (ring size times signature tags, described below), `maxSubjectLength` 512 (UTF-16 code units of the `d` tag; no longer subject can be signed, as the LSAG election id holds it and is limited to 512 bytes), and `maxTagCount`, which, left out, is `maxRingSize + maxMetricCount + 72` (1,200), so it rises with the ring limit. A proof's signatures, distinct metric names and fixed tags must together be within it, so a proof whose members sign different metric names can need it raised. An event with more tags, a tag name longer than `maxMetricNameLength` (or 14, the longest proof tag name) that does not begin `veil-`, or a longer `d` tag fails before any tag is read. Each limit must be a non-negative number, `Infinity` to lift it, and any other value, such as `NaN` or a string, fails the proof |
 
-`limits.maxSignatureWork` optionally caps the ring size multiplied by the
-number of signature tags. For example, a proof with 25 members and 10 signers
-needs 250 units of work. The verifier checks this after confirming the circle
-and before parsing signatures. The aggregators honour the same budget when
-given. A federation applies it to each proof.
+`limits.maxSignatureWork` caps the ring size multiplied by the number of
+signature tags, which is what verification time follows. For example, a proof
+with 25 members and 10 signers needs 250 units of work. The default is 10,000
+units, which allows 100 members with 100 signers. Earlier releases had no
+default, and the other limits alone allow a ring of 1,000 with 1,000
+signatures: a million units. A proof over the budget fails with
+`Proof signature work 10100 exceeds the limit of 10000`. Raise the limit for a
+larger circle, lower it for a slow device, or pass `Infinity` to lift it. The
+verifier checks this after confirming the circle and before parsing
+signatures. An aggregator given any `limits` applies the same budget, default
+included; one given none applies no budget. A federation applies it to each
+proof.
 
 It returns `{ valid, circleSize, threshold, distinctSigners, subjectInRing, independentSigners, errors }`.
 
@@ -451,7 +458,7 @@ nostr-veil --help
 - `provider-declare` builds and signs a kind 10040 provider declaration. `--json` takes a JSON array of `{ kind, metric, servicePubkey, relayHint }` entries.
 - `assert` and `provider-declare` read the signing key from `NOSTR_SECRET_KEY` (64-char hex) or from the file named by `NOSTR_SECRET_KEY_FILE`, which takes precedence. They print the signed event as JSON on stdout, ready to pipe to a relay publisher.
 - `verify` needs no key. `<event-json>` is the event itself as an inline JSON string, not a file path (for a file use `nostr-veil verify "$(cat event.json)" --kind 30382`). The event must be a JSON object with a `tags` array. `--kind <n>` takes a non-negative integer and applies the `expectedKind` check; it is recommended for v1 proofs. `--aggregate <fn>` takes `median`, `mean`, `sum`, `min` or `max` and applies the `requireAggregate` check. Without it `verify` accepts whichever function the event names, and the publisher chooses that, so the same signatures also verify as a `max` or a `min`. An option may come before or after the event, written `--kind 30382` or `--kind=30382`. The command fails on unknown or duplicate options.
-- `--max-signature-work <n>` takes a non-negative safe integer. It refuses proofs whose ring size multiplied by signature count exceeds the limit. Use `--max-signature-work 48` to apply the tested interactive atlas budget. The library option is `limits: { maxSignatureWork: 48 }`.
+- `--max-signature-work <n>` takes a non-negative safe integer. It refuses proofs whose ring size multiplied by signature count exceeds the limit. Left out, the library's default of 10,000 applies. Use `--max-signature-work 48` to apply the tested interactive atlas budget. The library option is `limits: { maxSignatureWork: 48 }`.
 - `complete-admission` uses the trusted room configuration and the device's signed request to build a membership proof locally. Pipe the dedicated enrolment key in lowercase hex to stdin. The completed request is JSON on stdout, ready to paste into the device's membership prompt. [Admission CLI guide](./docs/use-case-pages/relay-community-admission.md#complete-the-membership-proof-with-the-cli)
 - `verify` prints the `verifyProof` result as JSON. It exits 0 even when `valid` is `false`, and exits 1 only for bad arguments or unparseable JSON, so read the `valid` field rather than the exit code.
 

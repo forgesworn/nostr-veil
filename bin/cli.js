@@ -30,7 +30,8 @@ Usage:
                                                             mean, sum, min or max. The publisher chooses it and
                                                             the circle does not sign it, so without the flag the
                                                             same signatures also verify as a max or a min.
-                                                            --max-signature-work caps ring size times signature count)
+                                                            --max-signature-work caps ring size times signature count;
+                                                            left out, the cap is 10000)
   nostr-veil complete-admission <gate.json> <signed-device-request.json>
                                                            Read the enrolment key from stdin and print the completed proof
   nostr-veil --help                                        Show this message

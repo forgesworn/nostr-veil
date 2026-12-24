@@ -5,6 +5,7 @@ import { createTrustCircle } from '../../src/proof/circle.js'
 import { contributeAssertion, contributeIdentifierAssertion } from '../../src/proof/contribute.js'
 import { aggregateContributions, aggregateIdentifierContributions } from '../../src/proof/aggregate.js'
 import { DEFAULT_VERIFY_LIMITS, verifyProof } from '../../src/proof/verify.js'
+import { resolveLimits } from '../../src/proof/limits.js'
 
 const keys = ['11', '22', '33'].map(byte => byte.repeat(32))
 const members = keys.map(key => bytesToHex(schnorr.getPublicKey(hexToBytes(key))))
@@ -45,6 +46,57 @@ describe('the signature verification work budget', () => {
     expect(aggregateContributions(circle, subject, contributions, {
       proofVersion: 'v2', limits: { maxSignatureWork: 9 },
     })).toEqual(sound)
+  })
+})
+
+describe('the default signature work budget', () => {
+  // A ring of 101 with one real signature. The budget is checked before any
+  // signature is parsed, so the rest of the signature tags need not be read
+  const manyKeys = Array.from({ length: 101 }, (_, i) => (i + 1).toString(16).padStart(64, '0'))
+  const manyMembers = manyKeys.map(key => bytesToHex(schnorr.getPublicKey(hexToBytes(key))))
+  const wide = createTrustCircle(manyMembers)
+  const one = aggregateContributions(wide, subject, [
+    contributeAssertion(wide, subject, { rank: 80 }, manyKeys[0], wide.members.indexOf(manyMembers[0]), { proofVersion: 'v2' }),
+  ], { proofVersion: 'v2' })
+  const signature = one.tags.find(tag => tag[0] === 'veil-sig')!
+  const withSignatures = (count: number) => ({
+    ...one,
+    tags: [...one.tags, ...Array.from({ length: count - 1 }, () => [signature[0], 'unreadable', ...signature.slice(2)])],
+  })
+  const overBudget = (errors: string[]) => errors.filter(error => error.includes('signature work'))
+
+  it('is 10,000 units', () => {
+    expect(DEFAULT_VERIFY_LIMITS.maxSignatureWork).toBe(10_000)
+    expect(verifyProof(one).valid).toBe(true)
+  })
+
+  it('turns away a proof over it where no budget is given', () => {
+    const error = 'Proof signature work 10100 exceeds the limit of 10000'
+    expect(verifyProof(withSignatures(100)).errors).toEqual([error])
+    expect(verifyProof(withSignatures(100), { limits: { maxRingSize: 500 } }).errors).toEqual([error])
+    expect(verifyProof(withSignatures(100), { limits: { maxSignatureWork: undefined } }).errors).toEqual([error])
+  })
+
+  it('reads a proof within it', () => {
+    // 101 members and 99 signature tags: 9,999 units
+    const errors = verifyProof(withSignatures(99)).errors
+    expect(errors.length).toBeGreaterThan(0)
+    expect(overBudget(errors)).toEqual([])
+  })
+
+  it('is raised by a larger budget and lifted by Infinity', () => {
+    for (const maxSignatureWork of [10_100, Number.POSITIVE_INFINITY]) {
+      const errors = verifyProof(withSignatures(100), { limits: { maxSignatureWork } }).errors
+      expect(errors.length).toBeGreaterThan(0)
+      expect(overBudget(errors)).toEqual([])
+    }
+  })
+
+  it('is what limits resolve to wherever the budget is left out', () => {
+    expect(resolveLimits(DEFAULT_VERIFY_LIMITS, undefined).maxSignatureWork).toBe(10_000)
+    expect(resolveLimits(DEFAULT_VERIFY_LIMITS, {}).maxSignatureWork).toBe(10_000)
+    expect(resolveLimits(DEFAULT_VERIFY_LIMITS, { maxRingSize: 2_000 }).maxSignatureWork).toBe(10_000)
+    expect(resolveLimits(DEFAULT_VERIFY_LIMITS, { maxSignatureWork: Number.POSITIVE_INFINITY }).maxSignatureWork).toBe(Number.POSITIVE_INFINITY)
   })
 })
 

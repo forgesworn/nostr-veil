@@ -13,6 +13,9 @@ export const DEFAULT_VERIFY_LIMITS: VerifyLimits = {
   maxMetricCount: 128,
   maxMetricNameLength: 64,
   maxSubjectLength: 512,
+  // Verification time follows ring size times signatures. The limits above
+  // alone allow a ring of 1,000 with 1,000 signatures: a million units.
+  maxSignatureWork: 10_000,
 }
 
 /**
