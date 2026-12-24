@@ -1,4 +1,4 @@
-import { lsagSign, lsagVerify, MAX_RING_SIZE, ValidationError } from '@forgesworn/ring-sig'
+import { lsagSign, lsagVerify, MAX_ELECTION_ID_BYTES, MAX_MESSAGE_BYTES, MAX_RING_SIZE, ValidationError } from '@forgesworn/ring-sig'
 import { secp256k1 } from '@noble/curves/secp256k1.js'
 import { hexToBytes } from '@noble/hashes/utils.js'
 import { NIP85_KINDS } from '../nip85/types.js'
@@ -179,10 +179,6 @@ function signingInputs(
 
 const HEX64_RE = /^[0-9a-f]{64}$/
 const KEY_IMAGE_RE = /^[0-9a-f]{66}$/
-/** The longest election id ring-sig signs or verifies, in UTF-8 bytes. It does not export it. */
-const MAX_ELECTION_ID_BYTES = 512
-/** The longest message ring-sig signs, in UTF-8 bytes. It does not export it either. */
-const MAX_MESSAGE_BYTES = 65_536
 
 const byteLength = (text: string): number => new TextEncoder().encode(text).length
 

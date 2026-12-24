@@ -15,7 +15,7 @@
     "postbuild": "npm run build:workshop && npm run build:trial && npm run build:joining && npm run build:portable"
   },
   "dependencies": {
-    "@forgesworn/ring-sig": "^3.0.0",
+    "@forgesworn/ring-sig": "^3.1.0",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@types/d3": "^7.4.3",

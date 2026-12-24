@@ -1,4 +1,4 @@
-import { lsagVerify, hasDuplicateKeyImage } from '@forgesworn/ring-sig'
+import { lsagVerify, hasDuplicateKeyImage, MAX_RING_SIZE } from '@forgesworn/ring-sig'
 import type { EventTemplate } from '../nip85/types.js'
 import { NIP85_KINDS } from '../nip85/types.js'
 import type {
@@ -213,6 +213,40 @@ function publisherTags(options: AggregateOptions | undefined): string[][] {
   return tags
 }
 
+/**
+ * Whether ring-sig verifies a signature read as its releases before 3.1.0 read
+ * one: a key image in either case, and `c0` and each response as the text they
+ * print as, so that a one-item list holding a scalar read as that scalar.
+ *
+ * 3.1.0 turns those away. verifyProof always did, and the aggregator has
+ * always named what verifyProof would turn away, once its other checks have
+ * run. A signature that fails ring-sig for nothing else is left to that check,
+ * so that it is refused with the error it was always refused with. One that
+ * fails for any other reason is an invalid signature, as it always was.
+ */
+function soundAsReadBefore(signature: object, ringSize: number): boolean {
+  // ring-sig verifies no ring over its limit, so nothing is read for one
+  if (!(ringSize <= MAX_RING_SIZE)) return false
+  try {
+    const keyImage = field(signature, 'keyImage')
+    const responses = field(signature, 'responses') as { length?: unknown, [index: number]: unknown } | null | undefined
+    if (typeof keyImage !== 'string' || responses?.length !== ringSize) return false
+    // The seven fields ring-sig reads, each read as it reads them, so that an
+    // inherited one counts here as it did in the call before
+    return lsagVerify({
+      keyImage: keyImage.toLowerCase(),
+      c0: String(field(signature, 'c0')),
+      responses: Array.from({ length: ringSize }, (_, i) => String(responses[i])),
+      message: field(signature, 'message'),
+      electionId: field(signature, 'electionId'),
+      ring: field(signature, 'ring'),
+      domain: field(signature, 'domain') ?? DEFAULT_LSAG_DOMAIN,
+    } as Parameters<typeof lsagVerify>[0])
+  } catch {
+    return false
+  }
+}
+
 function sameStringArray(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index])
 }
@@ -402,6 +436,10 @@ function aggregateContributionsWithSubjectTags(
     : electionIdV2(scope, subject, proofContext)
 
   // Validate all signatures
+  // The first contribution ring-sig refuses only for how a field is written.
+  // The check of each signature tag, further on, refuses one that arrives as
+  // JSON, and the guard after it refuses any other
+  let firstLeftToTagCheck: number | undefined
   for (let i = 0; i < contributions.length; i++) {
     const contribution = contributions[i]
     if (contribution.keyImage !== contribution.signature.keyImage) {
@@ -428,7 +466,10 @@ function aggregateContributionsWithSubjectTags(
       if (violations.length > 0) throw new Error(`Contribution index ${i} ${violations.join('; ')}`)
     }
     if (!lsagVerify(forRingSig(contribution.signature))) {
-      throw new Error(`Invalid LSAG signature at contribution index ${i}`)
+      if (!soundAsReadBefore(contribution.signature, circle.members.length)) {
+        throw new Error(`Invalid LSAG signature at contribution index ${i}`)
+      }
+      firstLeftToTagCheck ??= i
     }
   }
 
@@ -487,6 +528,12 @@ function aggregateContributionsWithSubjectTags(
     if (domain !== undefined && domain !== DEFAULT_LSAG_DOMAIN) {
       throw new Error(`Contribution index ${i} is signed under an LSAG domain nostr-veil does not use`)
     }
+  }
+  // No contribution ring-sig refused is published. The loop above refuses each
+  // that arrives as JSON; an object that writes itself out as a sound tag, as
+  // one with a toJSON of its own can, is refused here
+  if (firstLeftToTagCheck !== undefined) {
+    throw new Error(`Invalid LSAG signature at contribution index ${firstLeftToTagCheck}`)
   }
 
   // The caller's limits are read and applied only now, after every check
