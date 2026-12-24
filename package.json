@@ -93,7 +93,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@forgesworn/ring-sig": "^3.0.3",
+    "@forgesworn/ring-sig": "^3.1.0",
     "@noble/curves": "^2.2.0",
     "@noble/hashes": "^2.0.1"
   },

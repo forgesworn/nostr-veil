@@ -231,6 +231,25 @@ describe('aggregating contributions as verifyProof reads them', () => {
     expect(event.tags).toContainEqual(['veil-threshold', '2', '4'])
   })
 
+  it('refuses a signature ring-sig turns away that writes itself out as a sound tag', () => {
+    // c0 prints, and is written to the tag, as its scalar: verifyProof would
+    // read the tag, and ring-sig turns the object away
+    const contribution = fromMember({ rank: 50 }, 0)
+    const c0 = contribution.signature.c0
+    ;(contribution.signature as unknown as { c0: unknown }).c0 = { toString: () => c0, toJSON: () => c0 }
+    expect(() => aggregateContributions(circle, subject, [contribution, ...received().slice(1)]))
+      .toThrow(/^Invalid LSAG signature at contribution index 0$/)
+  })
+
+  it('reads an inherited field of a signature as ring-sig reads it', () => {
+    // Signed under ring-sig's own domain, and inheriting another, which is the one ring-sig reads
+    const signed = fromMember({ rank: 50 }, 0)
+    const inherited = Object.assign(Object.create({ domain: 'another-app' }) as object, signed.signature) as typeof signed.signature
+    expect(Object.hasOwn(inherited, 'domain')).toBe(false)
+    expect(() => aggregateContributions(circle, subject, [{ ...signed, signature: inherited }, ...received().slice(1)]))
+      .toThrow(/^Invalid LSAG signature at contribution index 0$/)
+  })
+
   it('keeps the error it gave before for a contribution it already refused', () => {
     const twice = rewrittenKeyImage(fromMember({ rank: 50 }, 0))
     expect(() => aggregateContributions(circle, subject, [twice, asJson(twice), ...received().slice(1)])).toThrow(/^Duplicate key image detected/)
