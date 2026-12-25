@@ -1,3 +1,10 @@
+## 0.73.1 (2026-12-25)
+
+### Bug Fixes
+
+- take ring-sig 3.1.0 and keep the aggregator's errors as they were
+- ship one licence file
+
 ## 0.73.0 (2026-12-16)
 
 ### Features
